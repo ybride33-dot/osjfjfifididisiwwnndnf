@@ -1,0 +1,187 @@
+{
+  "pre_sp_tier2_pass1": 5,
+  "post_sp_tier2_pass1": 16,
+  "rounds": [
+    {
+      "round": 1,
+      "newly_discovered": 20,
+      "cumulative_discovered": 20,
+      "total_challenges": 24
+    },
+    {
+      "round": 2,
+      "newly_discovered": 1,
+      "cumulative_discovered": 21,
+      "total_challenges": 24
+    },
+    {
+      "round": 3,
+      "newly_discovered": 2,
+      "cumulative_discovered": 23,
+      "total_challenges": 24
+    }
+  ],
+  "discovered_asts": {
+    "sp_pos_sum": [
+      "SIG_ARR_TO_INT",
+      "ARR_SUM",
+      "ARR_FILTER",
+      "PRED_POS",
+      "ARG0"
+    ],
+    "sp_odd_square_sum": [
+      "SIG_ARR_TO_INT",
+      "ARR_SUM",
+      "ARR_MAP",
+      "FN_SQ",
+      "ARR_FILTER",
+      "PRED_ODD",
+      "ARG0"
+    ],
+    "sp_neg_abs_max": [
+      "SIG_ARR_TO_INT",
+      "ARR_MAX",
+      "ARR_MAP",
+      "FN_ABS",
+      "ARR_FILTER",
+      "PRED_NEG",
+      "ARG0"
+    ],
+    "sp_even_double_arr": [
+      "SIG_ARR_TO_ARR",
+      "ARR_UNIQ",
+      "ARR_MAP",
+      "FN_DBL",
+      "ARR_FILTER",
+      "PRED_EVEN",
+      "ARG0"
+    ],
+    "sp_uniq_sort_desc": [
+      "SIG_ARR_TO_ARR",
+      "ARR_SORT_DESC",
+      "ARR_UNIQ",
+      "ARG0"
+    ],
+    "sp_top_k_desc": [
+      "SIG_ARR_INT_TO_ARR",
+      "ARR_TAKE",
+      "ARR_SORT_DESC",
+      "ARG0",
+      "ARG1"
+    ],
+    "sp_prime_filter_sum": [
+      "SIG_ARR_TO_INT",
+      "ARR_SUM",
+      "ARR_FILTER",
+      "PRED_PRIME",
+      "ARG0"
+    ],
+    "sp_prime_count_arr": [
+      "SIG_ARR_TO_INT",
+      "ARR_COUNT_IF",
+      "PRED_PRIME",
+      "ARG0"
+    ],
+    "sp_sum_squares_2": [
+      "SIG_INT2_TO_INT",
+      "ADD",
+      "SQ",
+      "ARG0",
+      "SQ",
+      "ARG1"
+    ],
+    "sp_trim_upper": [
+      "SIG_STR_TO_STR",
+      "STR_UPPER",
+      "STR_TRIM",
+      "ARG0"
+    ],
+    "sp_trim_lower": [
+      "SIG_STR_TO_STR",
+      "STR_LOWER",
+      "STR_TRIM",
+      "ARG0"
+    ],
+    "sp_rev_words_space": [
+      "SIG_STR_TO_STR",
+      "SARR_JOIN_SPACE",
+      "SARR_REV",
+      "STR_WORDS",
+      "ARG0"
+    ],
+    "sp_uniq_len": [
+      "SIG_ARR_TO_INT",
+      "ARR_LIS_LEN",
+      "ARG0"
+    ],
+    "sp_all_pos": [
+      "SIG_ARR_TO_BOOL",
+      "ARR_ALL",
+      "PRED_POS",
+      "ARG0"
+    ],
+    "sp3_intersect_sort_asc": [
+      "SIG_ARR2_TO_ARR",
+      "ARR_SORT_ASC",
+      "ARR_INTERSECT",
+      "ARG0",
+      "ARG1"
+    ],
+    "sp3_union_len": [
+      "SIG_ARR2_TO_INT",
+      "ARR_LEN",
+      "ARR_UNION",
+      "ARG0",
+      "ARG1"
+    ],
+    "sp3_relu_clamp_zero": [
+      "SIG_INT_TO_INT",
+      "IF_INT",
+      "IS_NEG",
+      "ARG0",
+      "C_0",
+      "ARG0"
+    ],
+    "sp3_rle_len": [
+      "SIG_STR_TO_INT",
+      "STR_LEN",
+      "STR_RLE",
+      "ARG0"
+    ],
+    "sp3_reverse_int_diff": [
+      "SIG_INT_TO_INT",
+      "ABS_DIFF",
+      "ARG0",
+      "INT_REVERSE",
+      "ARG0"
+    ],
+    "sp3_even_first_take": [
+      "SIG_ARR_INT_TO_ARR",
+      "ARR_TAKE",
+      "ARR_EVEN_FIRST",
+      "ARG0",
+      "ARG1"
+    ],
+    "sp3_lcp_len": [
+      "SIG_STR2_TO_INT",
+      "STR_LEN",
+      "STR_LCP",
+      "ARG0",
+      "ARG1"
+    ],
+    "sp3_zip_add_max": [
+      "SIG_ARR2_TO_INT",
+      "ARR_MAX",
+      "ARR_ZIP_ADD",
+      "ARG0",
+      "ARG1"
+    ],
+    "sp3_diff_set_sum": [
+      "SIG_ARR2_TO_INT",
+      "ARR_SUM",
+      "ARR_DIFF_SET",
+      "ARG0",
+      "ARG1"
+    ]
+  }
+}
