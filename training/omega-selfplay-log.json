@@ -1,0 +1,231 @@
+{
+  "metadata": {
+    "model": "jarvis-omega-coding-transformer-v2",
+    "parameters": 157359,
+    "layers": 3,
+    "dimension": 64,
+    "heads": 4,
+    "ff": 160,
+    "features": 384,
+    "ctx": 20,
+    "vocab_tokens": 142,
+    "seed": 20261128,
+    "supervised_tasks": 62,
+    "supervised_prompts": 1736,
+    "validation_total": 186,
+    "initial_validation_loss": 5.118848,
+    "pre_selfplay_validation_loss": 0.039921,
+    "pre_selfplay_validation_exact": 186,
+    "supervised_steps_run": 3600,
+    "supervised_selected_step": 3200,
+    "final_validation_loss": 0.042591,
+    "final_validation_exact": 186,
+    "weight_change_l1": 9556.3734,
+    "selfplay": {
+      "rounds": 3,
+      "steps_per_round": 800,
+      "challenges": 14,
+      "discovered_tasks": 13,
+      "discovered_ids": [
+        "sp_all_pos",
+        "sp_even_double_arr",
+        "sp_neg_abs_max",
+        "sp_odd_square_sum",
+        "sp_pos_sum",
+        "sp_prime_count_arr",
+        "sp_prime_filter_sum",
+        "sp_rev_words_space",
+        "sp_top_k_desc",
+        "sp_trim_lower",
+        "sp_trim_upper",
+        "sp_uniq_len",
+        "sp_uniq_sort_desc"
+      ],
+      "history": [
+        {
+          "round": 1,
+          "search_budget": 0,
+          "proposed_candidates": 1431,
+          "newly_found_neural": 5,
+          "newly_found_expert": 0,
+          "discovered_cumulative": 5,
+          "validation_loss": 0.041177
+        },
+        {
+          "round": 2,
+          "search_budget": 1800,
+          "proposed_candidates": 1352,
+          "newly_found_neural": 2,
+          "newly_found_expert": 5,
+          "discovered_cumulative": 12,
+          "validation_loss": 0.041505
+        },
+        {
+          "round": 3,
+          "search_budget": 4800,
+          "proposed_candidates": 1196,
+          "newly_found_neural": 0,
+          "newly_found_expert": 1,
+          "discovered_cumulative": 13,
+          "validation_loss": 0.042591
+        }
+      ]
+    }
+  },
+  "selfplay_discoveries": {
+    "sp_all_pos": {
+      "tokens": [
+        "SIG_ARR_TO_BOOL",
+        "ARR_ALL",
+        "PRED_POS",
+        "ARG0"
+      ],
+      "round": 2,
+      "source": "expert_search",
+      "matches_audit_ref": true
+    },
+    "sp_even_double_arr": {
+      "tokens": [
+        "SIG_ARR_TO_ARR",
+        "ARR_MAP",
+        "FN_DBL",
+        "ARR_FILTER",
+        "PRED_EVEN",
+        "ARG0"
+      ],
+      "round": 2,
+      "source": "expert_search",
+      "matches_audit_ref": true
+    },
+    "sp_neg_abs_max": {
+      "tokens": [
+        "SIG_ARR_TO_INT",
+        "ABS",
+        "ARR_MIN",
+        "ARR_FILTER",
+        "PRED_NEG",
+        "ARG0"
+      ],
+      "round": 3,
+      "source": "expert_search",
+      "matches_audit_ref": false
+    },
+    "sp_odd_square_sum": {
+      "tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_SUM",
+        "ARR_MAP",
+        "FN_SQ",
+        "ARR_FILTER",
+        "PRED_ODD",
+        "ARG0"
+      ],
+      "round": 1,
+      "source": "neural_rollout",
+      "matches_audit_ref": true
+    },
+    "sp_pos_sum": {
+      "tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_SUM",
+        "ARR_FILTER",
+        "PRED_POS",
+        "ARG0"
+      ],
+      "round": 1,
+      "source": "neural_rollout",
+      "matches_audit_ref": true
+    },
+    "sp_prime_count_arr": {
+      "tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_COUNT_IF",
+        "PRED_PRIME",
+        "ARG0"
+      ],
+      "round": 2,
+      "source": "expert_search",
+      "matches_audit_ref": true
+    },
+    "sp_prime_filter_sum": {
+      "tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_SUM",
+        "ARR_FILTER",
+        "PRED_PRIME",
+        "ARG0"
+      ],
+      "round": 2,
+      "source": "expert_search",
+      "matches_audit_ref": true
+    },
+    "sp_rev_words_space": {
+      "tokens": [
+        "SIG_STR_TO_STR",
+        "SARR_JOIN_SPACE",
+        "SARR_REV",
+        "STR_WORDS",
+        "STR_LOWER",
+        "ARG0"
+      ],
+      "round": 2,
+      "source": "neural_rollout",
+      "matches_audit_ref": false
+    },
+    "sp_top_k_desc": {
+      "tokens": [
+        "SIG_ARR_INT_TO_ARR",
+        "ARR_TAKE",
+        "ARR_SORT_DESC",
+        "ARG0",
+        "ARG1"
+      ],
+      "round": 2,
+      "source": "neural_rollout",
+      "matches_audit_ref": true
+    },
+    "sp_trim_lower": {
+      "tokens": [
+        "SIG_STR_TO_STR",
+        "STR_LOWER",
+        "STR_COMPACT_SPACE",
+        "ARG0"
+      ],
+      "round": 1,
+      "source": "neural_rollout",
+      "matches_audit_ref": false
+    },
+    "sp_trim_upper": {
+      "tokens": [
+        "SIG_STR_TO_STR",
+        "STR_UPPER",
+        "STR_TRIM",
+        "ARG0"
+      ],
+      "round": 1,
+      "source": "neural_rollout",
+      "matches_audit_ref": true
+    },
+    "sp_uniq_len": {
+      "tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_LIS_LEN",
+        "ARG0"
+      ],
+      "round": 1,
+      "source": "neural_rollout",
+      "matches_audit_ref": false
+    },
+    "sp_uniq_sort_desc": {
+      "tokens": [
+        "SIG_ARR_TO_ARR",
+        "ARR_SORT_DESC",
+        "ARR_UNIQ",
+        "ARG0"
+      ],
+      "round": 2,
+      "source": "expert_search",
+      "matches_audit_ref": true
+    }
+  }
+}
