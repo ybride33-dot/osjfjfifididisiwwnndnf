@@ -59,7 +59,12 @@ const SIGNATURES = [
   { name:'SIG_STR2_TO_BOOL', params:['str','str'], ret:'bool', jsParams:['a','b'], desc:'(문자열, 문자열) → 불리언' },
   { name:'SIG_STR2_TO_INT', params:['str','str'], ret:'int', jsParams:['a','b'], desc:'(문자열, 문자열) → 정수' },
   { name:'SIG_SARR_TO_STR', params:['sarr'], ret:'str', jsParams:['arr'], desc:'(문자열배열) → 문자열' },
-  { name:'SIG_STR_TO_SARR', params:['str'], ret:'sarr', jsParams:['s'], desc:'(문자열) → 문자열배열' }
+  { name:'SIG_STR_TO_SARR', params:['str'], ret:'sarr', jsParams:['s'], desc:'(문자열) → 문자열배열' },
+  { name:'SIG_ARR2_TO_INT', params:['arr','arr'], ret:'int', jsParams:['a','b'], desc:'(정수배열, 정수배열) → 정수' },
+  { name:'SIG_ARR2_TO_ARR', params:['arr','arr'], ret:'arr', jsParams:['a','b'], desc:'(정수배열, 정수배열) → 정수배열' },
+  { name:'SIG_ARR2_TO_BOOL', params:['arr','arr'], ret:'bool', jsParams:['a','b'], desc:'(정수배열, 정수배열) → 불리언' },
+  { name:'SIG_STR2_TO_STR', params:['str','str'], ret:'str', jsParams:['a','b'], desc:'(문자열, 문자열) → 문자열' },
+  { name:'SIG_STR_INT_TO_STR', params:['str','int'], ret:'str', jsParams:['s','k'], desc:'(문자열, 정수) → 문자열' }
 ];
 
 const OPS = [
@@ -199,7 +204,33 @@ const OPS = [
   { name:'SARR_UNIQ', kind:'op', args:['sarr'], ret:'sarr' },
   { name:'SARR_JOIN_SPACE', kind:'op', args:['sarr'], ret:'str' },
   { name:'SARR_JOIN_HYPHEN', kind:'op', args:['sarr'], ret:'str' },
-  { name:'SARR_LEN', kind:'op', args:['sarr'], ret:'int' }
+  { name:'SARR_LEN', kind:'op', args:['sarr'], ret:'int' },
+  // Stage 3 Extended Algorithmic, Loop, Two-Array & String Ops
+  { name:'INT_POPCOUNT', kind:'op', args:['int'], ret:'int', nullable:true },
+  { name:'INT_COLLATZ', kind:'op', args:['int'], ret:'int', nullable:true },
+  { name:'INT_REVERSE', kind:'op', args:['int'], ret:'int' },
+  { name:'INT_NEXT_PRIME', kind:'op', args:['int'], ret:'int', nullable:true },
+  { name:'POW_MOD_10007', kind:'op', args:['int','int'], ret:'int', nullable:true },
+  { name:'ARR_DOT', kind:'op', args:['arr','arr'], ret:'int' },
+  { name:'ARR_HAMMING', kind:'op', args:['arr','arr'], ret:'int' },
+  { name:'ARR_ZIP_ADD', kind:'op', args:['arr','arr'], ret:'arr' },
+  { name:'ARR_INTERSECT', kind:'op', args:['arr','arr'], ret:'arr' },
+  { name:'ARR_UNION', kind:'op', args:['arr','arr'], ret:'arr' },
+  { name:'ARR_DIFF_SET', kind:'op', args:['arr','arr'], ret:'arr' },
+  { name:'ARR_MERGE_SORTED', kind:'op', args:['arr','arr'], ret:'arr' },
+  { name:'ARR_EQUAL', kind:'op', args:['arr','arr'], ret:'bool' },
+  { name:'ARR_IS_SUBSET', kind:'op', args:['arr','arr'], ret:'bool' },
+  { name:'ARR_SLIDING_MAX', kind:'op', args:['arr','int'], ret:'int', nullable:true },
+  { name:'ARR_INVERSIONS', kind:'op', args:['arr'], ret:'int' },
+  { name:'ARR_RUN_MAX', kind:'op', args:['arr'], ret:'arr' },
+  { name:'ARR_ALT_SUM', kind:'op', args:['arr'], ret:'int' },
+  { name:'ARR_EVEN_FIRST', kind:'op', args:['arr'], ret:'arr' },
+  { name:'STR_RLE', kind:'op', args:['str'], ret:'str' },
+  { name:'STR_MAX_PAREN_DEPTH', kind:'op', args:['str'], ret:'int' },
+  { name:'STR_FIRST_UNIQ_IDX', kind:'op', args:['str'], ret:'int' },
+  { name:'STR_LCP', kind:'op', args:['str','str'], ret:'str' },
+  { name:'STR_IS_SUBSEQ', kind:'op', args:['str','str'], ret:'bool' },
+  { name:'STR_CAESAR', kind:'op', args:['str','int'], ret:'str' }
 ];
 
 const TOKENS = [];
@@ -743,6 +774,173 @@ function evalAST(parsed, args){
       case 'SARR_JOIN_SPACE': return checkWorkStr(vals[0].join(' '));
       case 'SARR_JOIN_HYPHEN': return checkWorkStr(vals[0].join('-'));
       case 'SARR_LEN': return vals[0].length;
+      case 'INT_POPCOUNT': {
+        let n = vals[0];
+        if (n < 0) return null;
+        let c = 0;
+        while (n > 0) { c += n % 2; n = Math.trunc(n / 2); }
+        return c;
+      }
+      case 'INT_COLLATZ': {
+        let n = vals[0];
+        if (n <= 0 || n > 10000) return null;
+        let st = 0;
+        while (n !== 1) {
+          tick(1);
+          n = n % 2 === 0 ? n / 2 : 3 * n + 1;
+          if (!Number.isSafeInteger(n)) return null;
+          st++;
+          if (st > 1000) return null;
+        }
+        return st;
+      }
+      case 'INT_REVERSE': {
+        const sign = vals[0] < 0 ? -1 : 1;
+        let x = Math.abs(vals[0]), rev = 0;
+        while (x > 0) { rev = safeInt(rev * 10 + (x % 10)); x = Math.trunc(x / 10); }
+        return safeInt(sign * rev);
+      }
+      case 'INT_NEXT_PRIME': {
+        const start = Math.max(2, vals[0]);
+        if (start > 10000) return null;
+        for (let x = start; x <= 10200; x++) {
+          tick(1);
+          if (isPrimeInt(x)) return x;
+        }
+        return null;
+      }
+      case 'POW_MOD_10007': {
+        const mod = 10007;
+        let base = ((vals[0] % mod) + mod) % mod;
+        let exp = vals[1];
+        if (exp < 0) return null;
+        let res = 1;
+        while (exp > 0) {
+          if (exp % 2 === 1) res = (res * base) % mod;
+          base = (base * base) % mod;
+          exp = Math.trunc(exp / 2);
+        }
+        return res;
+      }
+      case 'ARR_DOT': {
+        const a = vals[0], b = vals[1], m = Math.min(a.length, b.length);
+        let s = 0;
+        for (let i = 0; i < m; i++) s = safeInt(s + safeInt(a[i] * b[i]));
+        return s;
+      }
+      case 'ARR_HAMMING': {
+        const a = vals[0], b = vals[1], m = Math.min(a.length, b.length);
+        let d = Math.abs(a.length - b.length);
+        for (let i = 0; i < m; i++) if (a[i] !== b[i]) d++;
+        return d;
+      }
+      case 'ARR_ZIP_ADD': {
+        const a = vals[0], b = vals[1], m = Math.min(a.length, b.length), out = [];
+        for (let i = 0; i < m; i++) out.push(safeInt(a[i] + b[i]));
+        return out;
+      }
+      case 'ARR_INTERSECT': {
+        const setB = new Set(vals[1]), seen = new Set(), out = [];
+        for (const x of vals[0]) if (setB.has(x) && !seen.has(x)) { seen.add(x); out.push(x); }
+        return out;
+      }
+      case 'ARR_UNION': return checkWorkArr([...new Set(vals[0].concat(vals[1]))]);
+      case 'ARR_DIFF_SET': {
+        const setB = new Set(vals[1]), seen = new Set(), out = [];
+        for (const x of vals[0]) if (!setB.has(x) && !seen.has(x)) { seen.add(x); out.push(x); }
+        return out;
+      }
+      case 'ARR_MERGE_SORTED': return checkWorkArr(vals[0].concat(vals[1]).sort((a, b) => a - b));
+      case 'ARR_EQUAL': return vals[0].length === vals[1].length && vals[0].every((x, i) => x === vals[1][i]);
+      case 'ARR_IS_SUBSET': {
+        const setB = new Set(vals[1]);
+        return vals[0].every(x => setB.has(x));
+      }
+      case 'ARR_SLIDING_MAX': {
+        const a = vals[0], k = vals[1];
+        if (k <= 0 || k > a.length) return null;
+        let win = 0;
+        for (let i = 0; i < k; i++) win = safeInt(win + a[i]);
+        let best = win;
+        for (let i = k; i < a.length; i++) {
+          win = safeInt(win + a[i] - a[i - k]);
+          if (win > best) best = win;
+        }
+        return best;
+      }
+      case 'ARR_INVERSIONS': {
+        const a = vals[0];
+        tick(Math.min(1000, a.length * a.length));
+        let inv = 0;
+        for (let i = 0; i < a.length; i++) {
+          for (let j = i + 1; j < a.length; j++) if (a[i] > a[j]) inv++;
+        }
+        return inv;
+      }
+      case 'ARR_RUN_MAX': {
+        const a = vals[0];
+        if (!a.length) return [];
+        let cur = a[0];
+        return a.map(x => { if (x > cur) cur = x; return normZero(cur); });
+      }
+      case 'ARR_ALT_SUM': {
+        let s = 0;
+        for (let i = 0; i < vals[0].length; i++) s = safeInt(s + (i % 2 === 0 ? vals[0][i] : -vals[0][i]));
+        return s;
+      }
+      case 'ARR_EVEN_FIRST': return vals[0].filter(x => x % 2 === 0).concat(vals[0].filter(x => x % 2 !== 0));
+      case 'STR_RLE': {
+        const chs = Array.from(vals[0]);
+        if (!chs.length) return '';
+        let out = '', cur = chs[0], cnt = 1;
+        for (let i = 1; i < chs.length; i++) {
+          if (chs[i] === cur) cnt++;
+          else { out += cur + cnt; cur = chs[i]; cnt = 1; }
+        }
+        return checkWorkStr(out + cur + cnt);
+      }
+      case 'STR_MAX_PAREN_DEPTH': {
+        const st = [], pair = { ')':'(', ']':'[', '}':'{' };
+        let best = 0;
+        for (const ch of vals[0]) {
+          if (ch === '(' || ch === '[' || ch === '{') {
+            st.push(ch);
+            if (st.length > best) best = st.length;
+          } else if (ch === ')' || ch === ']' || ch === '}') {
+            if (st.pop() !== pair[ch]) return -1;
+          }
+        }
+        return st.length === 0 ? best : -1;
+      }
+      case 'STR_FIRST_UNIQ_IDX': {
+        const chs = Array.from(vals[0]), freq = new Map();
+        for (const c of chs) freq.set(c, (freq.get(c) || 0) + 1);
+        for (let i = 0; i < chs.length; i++) if (freq.get(chs[i]) === 1) return i;
+        return -1;
+      }
+      case 'STR_LCP': {
+        const a = Array.from(vals[0]), b = Array.from(vals[1]), m = Math.min(a.length, b.length);
+        let i = 0;
+        while (i < m && a[i] === b[i]) i++;
+        return a.slice(0, i).join('');
+      }
+      case 'STR_IS_SUBSEQ': {
+        const a = Array.from(vals[0]), b = Array.from(vals[1]);
+        let i = 0;
+        for (let j = 0; j < b.length && i < a.length; j++) if (a[i] === b[j]) i++;
+        return i === a.length;
+      }
+      case 'STR_CAESAR': {
+        const shift = ((vals[1] % 26) + 26) % 26;
+        let out = '';
+        for (const ch of vals[0]) {
+          const cp = ch.codePointAt(0);
+          if (cp >= 97 && cp <= 122) out += String.fromCodePoint(97 + ((cp - 97 + shift) % 26));
+          else if (cp >= 65 && cp <= 90) out += String.fromCodePoint(65 + ((cp - 65 + shift) % 26));
+          else out += ch;
+        }
+        return checkWorkStr(out);
+      }
       default:
         throw new Error('지원하지 않는 AST 연산: ' + op);
     }
@@ -929,6 +1127,31 @@ function compileToJS(tokensOrParsed){
         case 'SARR_JOIN_SPACE': return `(${vars[0]}).join(' ')`;
         case 'SARR_JOIN_HYPHEN': return `(${vars[0]}).join('-')`;
         case 'SARR_LEN': return `(${vars[0]}).length`;
+        case 'INT_POPCOUNT': return `((n => { if (n < 0) return null; let c = 0; while (n > 0) { c += n % 2; n = Math.trunc(n / 2); } return c; })(${vars[0]}))`;
+        case 'INT_COLLATZ': return `((n => { if (n <= 0 || n > 10000) return null; let s = 0; while (n !== 1) { n = n % 2 === 0 ? n / 2 : 3 * n + 1; if (!Number.isSafeInteger(n) || ++s > 1000) return null; } return s; })(${vars[0]}))`;
+        case 'INT_REVERSE': needZ(); return `((n => { const sg = n < 0 ? -1 : 1; let x = Math.abs(n), r = 0; while (x > 0) { r = r * 10 + (x % 10); x = Math.trunc(x / 10); } return _z(sg * r); })(${vars[0]}))`;
+        case 'INT_NEXT_PRIME': needPrime(); return `((n => { const st = Math.max(2, n); if (st > 10000) return null; for (let x = st; x <= 10200; x++) if (_isPrime(x)) return x; return null; })(${vars[0]}))`;
+        case 'POW_MOD_10007': return `(((a, b) => { if (b < 0) return null; const m = 10007; let x = ((a % m) + m) % m, e = b, r = 1; while (e > 0) { if (e % 2 === 1) r = (r * x) % m; x = (x * x) % m; e = Math.trunc(e / 2); } return r; })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_DOT': needZ(); return `(((a, b) => { const m = Math.min(a.length, b.length); let s = 0; for (let i = 0; i < m; i++) s = _z(s + a[i] * b[i]); return s; })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_HAMMING': return `(((a, b) => { const m = Math.min(a.length, b.length); let d = Math.abs(a.length - b.length); for (let i = 0; i < m; i++) if (a[i] !== b[i]) d++; return d; })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_ZIP_ADD': needZ(); return `(((a, b) => { const m = Math.min(a.length, b.length), o = []; for (let i = 0; i < m; i++) o.push(_z(a[i] + b[i])); return o; })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_INTERSECT': return `(((a, b) => { const sb = new Set(b), sn = new Set(), o = []; for (const x of a) if (sb.has(x) && !sn.has(x)) { sn.add(x); o.push(x); } return o; })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_UNION': return `[...new Set((${vars[0]}).concat(${vars[1]}))]`;
+        case 'ARR_DIFF_SET': return `(((a, b) => { const sb = new Set(b), sn = new Set(), o = []; for (const x of a) if (!sb.has(x) && !sn.has(x)) { sn.add(x); o.push(x); } return o; })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_MERGE_SORTED': return `(${vars[0]}).concat(${vars[1]}).sort((x, y) => x - y)`;
+        case 'ARR_EQUAL': return `(((a, b) => a.length === b.length && a.every((x, i) => x === b[i]))(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_IS_SUBSET': return `(((a, b) => { const sb = new Set(b); return a.every(x => sb.has(x)); })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_SLIDING_MAX': needZ(); return `(((a, k) => { if (k <= 0 || k > a.length) return null; let w = 0; for (let i = 0; i < k; i++) w += a[i]; let b = w; for (let i = k; i < a.length; i++) { w += a[i] - a[i - k]; if (w > b) b = w; } return _z(b); })(${vars[0]}, ${vars[1]}))`;
+        case 'ARR_INVERSIONS': return `((a => { let c = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (a[i] > a[j]) c++; return c; })(${vars[0]}))`;
+        case 'ARR_RUN_MAX': needZ(); return `((a => { if (!a.length) return []; let m = a[0]; return a.map(x => { if (x > m) m = x; return _z(m); }); })(${vars[0]}))`;
+        case 'ARR_ALT_SUM': needZ(); return `((a => { let s = 0; for (let i = 0; i < a.length; i++) s = _z(s + (i % 2 === 0 ? a[i] : -a[i])); return s; })(${vars[0]}))`;
+        case 'ARR_EVEN_FIRST': return `((a => a.filter(x => x % 2 === 0).concat(a.filter(x => x % 2 !== 0)))(${vars[0]}))`;
+        case 'STR_RLE': return `((s => { const c = Array.from(s); if (!c.length) return ''; let o = '', cur = c[0], n = 1; for (let i = 1; i < c.length; i++) { if (c[i] === cur) n++; else { o += cur + n; cur = c[i]; n = 1; } } return o + cur + n; })(${vars[0]}))`;
+        case 'STR_MAX_PAREN_DEPTH': return `((s => { const st = [], p = { ')':'(', ']':'[', '}':'{' }; let b = 0; for (const c of s) { if ('([{'.includes(c)) { st.push(c); if (st.length > b) b = st.length; } else if (')]}'.includes(c) && st.pop() !== p[c]) return -1; } return st.length === 0 ? b : -1; })(${vars[0]}))`;
+        case 'STR_FIRST_UNIQ_IDX': return `((s => { const c = Array.from(s), m = new Map(); for (const x of c) m.set(x, (m.get(x) || 0) + 1); for (let i = 0; i < c.length; i++) if (m.get(c[i]) === 1) return i; return -1; })(${vars[0]}))`;
+        case 'STR_LCP': return `(((x, y) => { const a = Array.from(x), b = Array.from(y), m = Math.min(a.length, b.length); let i = 0; while (i < m && a[i] === b[i]) i++; return a.slice(0, i).join(''); })(${vars[0]}, ${vars[1]}))`;
+        case 'STR_IS_SUBSEQ': return `(((x, y) => { const a = Array.from(x), b = Array.from(y); let i = 0; for (let j = 0; j < b.length && i < a.length; j++) if (a[i] === b[j]) i++; return i === a.length; })(${vars[0]}, ${vars[1]}))`;
+        case 'STR_CAESAR': return `(((s, k) => { const sh = ((k % 26) + 26) % 26; let o = ''; for (const c of s) { const p = c.codePointAt(0); if (p >= 97 && p <= 122) o += String.fromCodePoint(97 + ((p - 97 + sh) % 26)); else if (p >= 65 && p <= 90) o += String.fromCodePoint(65 + ((p - 65 + sh) % 26)); else o += c; } return o; })(${vars[0]}, ${vars[1]}))`;
         default: throw new Error('컴파일 미지원 연산: ' + op);
       }
     }

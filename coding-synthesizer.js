@@ -91,10 +91,10 @@ function makeRng(seed){
   };
 }
 
-const PROBE_POOL = {
+  const PROBE_POOL = {
   int: [0, 1, 2, 3, 4, 5, 6, 7, 10, 12, -1, -2, -3, -6, 15, 121],
   bool: [false, true],
-  str: ['', 'a', 'aba', 'abc', 'Hello World', '  hi  ', 'a+(b[2])', '([)]', 'listen', 'silent', 'a1b23', 'race car'],
+  str: ['', 'a', 'aba', 'abc', 'aaabbc', 'Hello World', '  hi  ', 'a+(b[2])', '([)]', 'listen', 'silent', 'a1b23', 'swiss', 'flower'],
   arr: [
     [], [0], [1], [-2], [1, 2, 3], [3, 1, 2], [-3, 2, 4, -1],
     [2, 2, 1, 3], [1, 3, 5, 7], [-4, -1, -7], [4, 2, 4, 2, 5], [1, 4, 2, 6, 3, 8]
@@ -196,7 +196,8 @@ function synthesizeForSig(sig, examples, options){
   const tokenPrior = opts.tokenPrior || null; // Map/Object: opName -> bonus in [0, 0.85]
 
   const usesStr = sig.params.includes('str') || sig.params.includes('sarr') || sig.ret === 'str' || sig.ret === 'sarr';
-  const usesArr = sig.params.includes('arr') || sig.ret === 'arr' || sig.params.includes('int');
+  const nativeArr = sig.params.includes('arr') || sig.ret === 'arr';
+  const usesArr = nativeArr || sig.params.includes('int');
 
   const byTypeAndSize = Object.create(null);
   const types = ['int', 'bool', 'arr', 'str', 'sarr', 'fn1', 'pred1'];
@@ -315,13 +316,15 @@ function synthesizeForSig(sig, examples, options){
       const isTrueBinary = effectiveArity(op) === 2;
       if (isTrueBinary && binaryEvalsThisLevel >= maxBinaryThisLevel) continue;
       if (op.args.length === 1) {
+        const domainPenalty = (!nativeArr && (op.ret === 'arr' || op.args[0] === 'arr')) ? 0.65 : 0;
         const children = byTypeAndSize[op.args[0]][targetSize - 1];
         for (const c of children) {
           if (evaluated >= maxEvals) break;
           if (!c.hasArg) continue; // Do not waste evaluations folding pure constants
-          registerExpr(op.ret, targetSize, [op.name, ...c.tokens], c.cost + 1.0 - opBonus(op.name), true);
+          registerExpr(op.ret, targetSize, [op.name, ...c.tokens], c.cost + 1.0 + domainPenalty - opBonus(op.name), true);
         }
       } else if (op.args.length === 2) {
+        const domainPenalty = (!nativeArr && (op.ret === 'arr' || op.args.includes('arr'))) ? 0.65 : 0;
         const t0 = op.args[0], t1 = op.args[1];
         const minS0 = (t0 === 'fn1' || t0 === 'pred1') ? 0 : 1;
         const maxS0 = (t0 === 'fn1' || t0 === 'pred1') ? 0 : targetSize - 2;
@@ -342,7 +345,7 @@ function synthesizeForSig(sig, examples, options){
                 continue;
               }
               const before = evaluated;
-              registerExpr(op.ret, targetSize, [op.name, ...c0.tokens, ...c1.tokens], c0.cost + c1.cost + 1.05 - opBonus(op.name), true);
+              registerExpr(op.ret, targetSize, [op.name, ...c0.tokens, ...c1.tokens], c0.cost + c1.cost + 1.05 + domainPenalty - opBonus(op.name), true);
               if (isTrueBinary) binaryEvalsThisLevel += (evaluated - before);
             }
           }
@@ -352,8 +355,184 @@ function synthesizeForSig(sig, examples, options){
     if (matches.length >= maxMatches && targetSize >= 3) break;
   }
 
+  function recordFullCandidate(exprTokens, size, rawCost){
+    const fullTokens = [sig.name, ...exprTokens];
+    if (fullTokens.length > 24) return;
+    const parsed = AST_MOD.parseAST(fullTokens);
+    if (parsed.error) return;
+    for (let i = 0; i < examples.length; i++) {
+      try {
+        if (!AST_MOD.deepEqual(AST_MOD.run(parsed, examples[i].args), examples[i].output)) return;
+      } catch (_) {
+        return;
+      }
+    }
+    const candCost = Number((rawCost + (usesAllParams(exprTokens) ? -0.35 : 0)).toFixed(4));
+    const entry = {
+      sig: sig.name,
+      tokens: fullTokens,
+      size,
+      cost: candCost,
+      js: AST_MOD.compileToJS(parsed),
+      ast: AST_MOD.formatAST(parsed)
+    };
+    for (let idx = 0; idx < matchDiffSigs.length; idx++) {
+      if (!findDistinguishingInput(matchDiffSigs[idx], parsed)) {
+        if (candCost < matches[idx].cost) {
+          matchDiffSigs[idx] = parsed;
+          matches[idx] = entry;
+        }
+        return;
+      }
+    }
+    if (matches.length >= maxMatches * 2) return;
+    matchDiffSigs.push(parsed);
+    matches.push(entry);
+  }
+
+  function collectPool(type){
+    const all = [];
+    for (let s = 1; s <= maxSize; s++) {
+      for (const item of byTypeAndSize[type][s]) {
+        if (item.outputs) all.push(Object.assign({ size:s }, item));
+      }
+    }
+    all.sort((a, b) => a.cost - b.cost);
+    return all;
+  }
+
+  // Phase 2: O(1) Algebraic Inverse Meet-in-the-Middle (synthesizes size 6..11 root joins without O(N^2) VM blowup)
+  if (matches.length < maxMatches && examples.length >= 1) {
+    if (sig.ret === 'int' && examples.every(e => typeof e.output === 'number' && Number.isSafeInteger(e.output))) {
+      const intPool = collectPool('int').filter(x => x.outputs.every(v => typeof v === 'number' && Number.isSafeInteger(v)));
+      const vecMap = new Map();
+      for (const item of intPool) {
+        const k = JSON.stringify(item.outputs);
+        if (!vecMap.has(k)) vecMap.set(k, item);
+      }
+      const normZ = n => (n === 0 ? 0 : n);
+      for (const left of intPool) {
+        if (!left.hasArg) continue;
+        // ADD(left, right) == target => right = target - left
+        const needAdd = examples.map((e, i) => normZ(e.output - left.outputs[i]));
+        const rAdd = vecMap.get(JSON.stringify(needAdd));
+        if (rAdd && (left.hasArg || rAdd.hasArg)) {
+          recordFullCandidate(['ADD', ...left.tokens, ...rAdd.tokens], 1 + left.size + rAdd.size, left.cost + rAdd.cost + 1.05 - opBonus('ADD'));
+        }
+        // SUB(left, right) == target => right = left - target
+        const needSub = examples.map((e, i) => normZ(left.outputs[i] - e.output));
+        const rSub = vecMap.get(JSON.stringify(needSub));
+        if (rSub && rSub.tokens.join(',') !== left.tokens.join(',')) {
+          recordFullCandidate(['SUB', ...left.tokens, ...rSub.tokens], 1 + left.size + rSub.size, left.cost + rSub.cost + 1.05 - opBonus('SUB'));
+        }
+        // MUL(left, right) == target when all left[i] !== 0 and left[i] | target[i]
+        if (left.outputs.every((v, i) => v !== 0 && examples[i].output % v === 0)) {
+          const needMul = examples.map((e, i) => normZ(Math.trunc(e.output / left.outputs[i])));
+          const rMul = vecMap.get(JSON.stringify(needMul));
+          if (rMul) {
+            recordFullCandidate(['MUL', ...left.tokens, ...rMul.tokens], 1 + left.size + rMul.size, left.cost + rMul.cost + 1.05 - opBonus('MUL'));
+          }
+        }
+        if (matches.length >= maxMatches * 2) break;
+      }
+      // Top-K vector scan for non-invertible int joins (MAX2, MIN2, ABS_DIFF, GCD, LCM)
+      const topInt = intPool.filter(x => x.hasArg).slice(0, 48);
+      for (let i = 0; i < topInt.length && matches.length < maxMatches * 2; i++) {
+        const a = topInt[i];
+        for (let j = i; j < topInt.length; j++) {
+          const b = topInt[j];
+          if (examples.every((e, k) => Math.abs(a.outputs[k] - b.outputs[k]) === e.output)) {
+            recordFullCandidate(['ABS_DIFF', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('ABS_DIFF'));
+          }
+          if (examples.every((e, k) => Math.max(a.outputs[k], b.outputs[k]) === e.output)) {
+            recordFullCandidate(['MAX2', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('MAX2'));
+          }
+          if (examples.every((e, k) => Math.min(a.outputs[k], b.outputs[k]) === e.output)) {
+            recordFullCandidate(['MIN2', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('MIN2'));
+          }
+        }
+      }
+    } else if (sig.ret === 'str' && examples.every(e => typeof e.output === 'string')) {
+      const strPool = collectPool('str');
+      const strMap = new Map();
+      for (const item of strPool) {
+        const k = JSON.stringify(item.outputs);
+        if (!strMap.has(k)) strMap.set(k, item);
+      }
+      for (const left of strPool) {
+        if (!left.hasArg) continue;
+        if (examples.every((e, i) => e.output.startsWith(left.outputs[i]))) {
+          const needRight = examples.map((e, i) => e.output.slice(left.outputs[i].length));
+          const rStr = strMap.get(JSON.stringify(needRight));
+          if (rStr) {
+            recordFullCandidate(['STR_CONCAT', ...left.tokens, ...rStr.tokens], 1 + left.size + rStr.size, left.cost + rStr.cost + 1.05 - opBonus('STR_CONCAT'));
+          }
+        }
+      }
+    } else if (sig.ret === 'bool') {
+      const intPool = collectPool('int').slice(0, 56);
+      for (let i = 0; i < intPool.length && matches.length < maxMatches * 2; i++) {
+        const a = intPool[i];
+        for (let j = 0; j < intPool.length; j++) {
+          if (i === j) continue;
+          const b = intPool[j];
+          if (!a.hasArg && !b.hasArg) continue;
+          if (i < j && examples.every((e, k) => (a.outputs[k] === b.outputs[k]) === e.output)) {
+            recordFullCandidate(['EQ_INT', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('EQ_INT'));
+          }
+          if (examples.every((e, k) => (a.outputs[k] < b.outputs[k]) === e.output)) {
+            recordFullCandidate(['LT_INT', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('LT_INT'));
+          }
+          if (examples.every((e, k) => (a.outputs[k] <= b.outputs[k]) === e.output)) {
+            recordFullCandidate(['LTE_INT', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('LTE_INT'));
+          }
+        }
+      }
+    }
+  }
+
+  // Phase 3: STUN Piecewise-Conditional Unification for IF_INT(cond, thenExpr, elseExpr)
+  if (sig.ret === 'int' && matches.length < maxMatches && examples.length >= 2 && examples.length <= 20) {
+    const boolPool = collectPool('bool').filter(b => b.hasArg);
+    const intPool = collectPool('int');
+    const fullMask = (1 << examples.length) - 1;
+    const withMask = [];
+    for (const item of intPool) {
+      let m = 0;
+      for (let i = 0; i < examples.length; i++) {
+        if (AST_MOD.deepEqual(item.outputs[i], examples[i].output)) m |= (1 << i);
+      }
+      if (m > 0 && m < fullMask) withMask.push({ item, mask:m });
+    }
+    for (const cond of boolPool) {
+      let tMask = 0, fMask = 0;
+      for (let i = 0; i < examples.length; i++) {
+        if (cond.outputs[i] === true) tMask |= (1 << i);
+        else if (cond.outputs[i] === false) fMask |= (1 << i);
+      }
+      if (tMask === 0 || fMask === 0 || (tMask | fMask) !== fullMask) continue;
+      let bestThen = null, bestElse = null;
+      for (const cand of withMask) {
+        if (!bestThen && (cand.mask & tMask) === tMask) bestThen = cand.item;
+        if (!bestElse && (cand.mask & fMask) === fMask) bestElse = cand.item;
+        if (bestThen && bestElse) break;
+      }
+      if (bestThen && bestElse) {
+        const totalSize = 1 + cond.size + bestThen.size + bestElse.size;
+        if (totalSize <= 15) {
+          recordFullCandidate(
+            ['IF_INT', ...cond.tokens, ...bestThen.tokens, ...bestElse.tokens],
+            totalSize,
+            cond.cost + bestThen.cost + bestElse.cost + 1.35 - opBonus('IF_INT')
+          );
+          if (matches.length >= maxMatches) break;
+        }
+      }
+    }
+  }
+
   matches.sort((a, b) => a.cost - b.cost);
-  return { matches, evaluated };
+  return { matches: matches.slice(0, maxMatches), evaluated };
 }
 
 function synthesizeFromExamples(examples, options){

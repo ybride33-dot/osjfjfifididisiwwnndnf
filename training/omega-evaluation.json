@@ -1,48 +1,73 @@
 {
-  "schema": 1,
-  "note": "Semantic functional evaluation on all 6 oracle_tests per Omega benchmark case (only 3 examples shown to Beam@8 and CEGIS). v2 curriculum covers 62 base families, so v1 50-case comparison is not architecture-isolated.",
+  "schema": 3,
+  "note": "Omega v3 evaluation across 162 frozen test cases: 72-case Omega v1 benchmark + 40-case Stage-3/4 Hard benchmark + 50-case v1 benchmark.",
   "omega_summary": {
     "total": 72,
     "tier1_total": 32,
     "tier1_pass1": 16,
-    "tier1_pass8": 25,
-    "tier1_cegis": 31,
+    "tier1_pass8": 23,
+    "tier1_cegis": 30,
     "tier2_total": 20,
-    "tier2_pre_sp_pass1": 0,
-    "tier2_pass1": 15,
-    "tier2_pass8": 17,
-    "tier2_cegis": 18,
+    "tier2_pre_sp_pass1": 5,
+    "tier2_pass1": 16,
+    "tier2_pass8": 19,
+    "tier2_cegis": 20,
     "tier3_total": 20,
-    "tier3_pass1": 0,
-    "tier3_pass8": 6,
-    "tier3_cegis": 13
+    "tier3_pass1": 18,
+    "tier3_pass8": 19,
+    "tier3_cegis": 20
+  },
+  "hard_summary": {
+    "total": 40,
+    "tier4a_total": 20,
+    "tier4a_pass1": 13,
+    "tier4a_pass8": 17,
+    "tier4a_cegis": 19,
+    "tier4b_total": 20,
+    "tier4b_pass1": 6,
+    "tier4b_pass8": 11,
+    "tier4b_cegis": 15
   },
   "v1_summary": {
     "total": 50,
-    "pass1": 33,
+    "pass1": 36,
     "cegis": 50
   },
   "tiers": {
     "tier1_seen": {
       "total": 32,
-      "pre_sp_pass1": 16,
+      "pre_sp_pass1": 0,
       "pass1": 16,
-      "pass8": 25,
-      "cegis": 31
+      "pass8": 23,
+      "cegis": 30
     },
     "tier2_selfplay": {
       "total": 20,
       "pre_sp_pass1": 0,
-      "pass1": 15,
-      "pass8": 17,
-      "cegis": 18
+      "pass1": 16,
+      "pass8": 19,
+      "cegis": 20
     },
     "tier3_novel": {
       "total": 20,
       "pre_sp_pass1": 0,
-      "pass1": 0,
-      "pass8": 6,
-      "cegis": 13
+      "pass1": 18,
+      "pass8": 19,
+      "cegis": 20
+    }
+  },
+  "hard_tiers": {
+    "tier4a_algos": {
+      "total": 20,
+      "pass1": 13,
+      "pass8": 17,
+      "cegis": 19
+    },
+    "tier4b_novel": {
+      "total": 20,
+      "pass1": 6,
+      "pass8": 11,
+      "cegis": 15
     }
   },
   "omega_details": [
@@ -52,12 +77,16 @@
       "prompt": "전달받은 두 정수를 합쳐서 결과를 내보내 줘",
       "pre_sp_pass1": false,
       "pass1": false,
-      "pass8": false,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
         "ADD",
+        "MIN2",
+        "ARG0",
+        "ARG1",
+        "MAX2",
         "ARG0",
         "ARG1"
       ],
@@ -72,11 +101,11 @@
       "id": "subtract",
       "tier": "tier1_seen",
       "prompt": "앞 숫자에서 뒤 숫자를 차감한 값을 계산해 줘",
-      "pre_sp_pass1": true,
-      "pass1": true,
+      "pre_sp_pass1": false,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
         "SUB",
@@ -94,7 +123,7 @@
       "id": "multiply",
       "tier": "tier1_seen",
       "prompt": "두 정수를 서로 곱셈하여 반환하는 코드를 짜 줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -117,12 +146,16 @@
       "tier": "tier1_seen",
       "prompt": "음이 아닌 정수 n이 주어질 때 n! 값을 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": true,
-      "pass8": true,
-      "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "debugger_repaired",
       "selected_tokens": [
         "SIG_INT_TO_INT",
+        "IF_INT",
+        "IS_NEG",
+        "ARG0",
+        "C_0",
         "FACTORIAL",
         "ARG0"
       ],
@@ -136,11 +169,11 @@
       "id": "gcd",
       "tier": "tier1_seen",
       "prompt": "두 자연수 혹은 정수의 최대공약수를 찾아 반환해 줘",
-      "pre_sp_pass1": true,
-      "pass1": true,
+      "pre_sp_pass1": false,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
         "GCD",
@@ -158,13 +191,17 @@
       "id": "lcm",
       "tier": "tier1_seen",
       "prompt": "주어진 두 정수의 최소공배수를 구해 돌려줘",
-      "pre_sp_pass1": true,
-      "pass1": true,
-      "pass8": true,
+      "pre_sp_pass1": false,
+      "pass1": false,
+      "pass8": false,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "debugger_repaired",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
+        "MAX2",
+        "LCM",
+        "ARG0",
+        "ARG1",
         "LCM",
         "ARG0",
         "ARG1"
@@ -180,7 +217,7 @@
       "id": "is_prime",
       "tier": "tier1_seen",
       "prompt": "입력된 숫자가 소수에 해당하는지 참·거짓으로 알려줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -200,7 +237,7 @@
       "id": "fib",
       "tier": "tier1_seen",
       "prompt": "피보나치 수열에서 n번째 위치의 숫자를 구해 줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -221,10 +258,10 @@
       "tier": "tier1_seen",
       "prompt": "정수 각 자리의 숫자를 전부 합한 값을 반환해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_INT_TO_INT",
         "DIGIT_SUM",
@@ -241,10 +278,10 @@
       "tier": "tier1_seen",
       "prompt": "1부터 입력 정수 n까지 차례대로 더한 합을 구해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_INT_TO_INT",
         "SUM_1_TO_N",
@@ -268,7 +305,7 @@
       "selected_tokens": [
         "SIG_INT2_TO_BOOL",
         "IS_EVEN",
-        "SUM_1_TO_N",
+        "PRIME_COUNT",
         "ARG1"
       ],
       "reference_tokens": [
@@ -282,7 +319,7 @@
       "id": "abs_diff",
       "tier": "tier1_seen",
       "prompt": "두 수 a, b가 얼마나 떨어져 있는지 절댓값 차이를 구해 줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -304,16 +341,14 @@
       "id": "array_sum",
       "tier": "tier1_seen",
       "prompt": "정수 배열 안의 숫자를 빠짐없이 더한 합계를 알려줘",
-      "pre_sp_pass1": true,
-      "pass1": false,
+      "pre_sp_pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
-        "ARR_FILTER",
-        "PRED_NONZERO",
         "ARG0"
       ],
       "reference_tokens": [
@@ -327,10 +362,10 @@
       "tier": "tier1_seen",
       "prompt": "목록에 담긴 모든 정수를 곱한 결과를 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_PROD",
@@ -347,10 +382,10 @@
       "tier": "tier1_seen",
       "prompt": "배열에서 중복을 제외하고 두 번째로 큰 숫자를 찾아 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SECOND_MAX",
@@ -368,9 +403,9 @@
       "prompt": "정수 배열의 연속 구간들 가운데 합이 가장 큰 값을 구해 줘",
       "pre_sp_pass1": false,
       "pass1": false,
-      "pass8": true,
+      "pass8": false,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "cegis_synthesized",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_MAX_SUBARRAY",
@@ -386,11 +421,11 @@
       "id": "lis_len",
       "tier": "tier1_seen",
       "prompt": "순서를 유지하며 점차 커지는 부분수열의 최대 길이를 반환해 줘",
-      "pre_sp_pass1": true,
-      "pass1": true,
-      "pass8": true,
+      "pre_sp_pass1": false,
+      "pass1": false,
+      "pass8": false,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "cegis_synthesized",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_LIS_LEN",
@@ -407,13 +442,14 @@
       "tier": "tier1_seen",
       "prompt": "숫자 목록에서 빈도가 제일 높은 최빈 원소를 반환해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_MODE",
+        "ARR_EVEN_FIRST",
         "ARG0"
       ],
       "reference_tokens": [
@@ -446,7 +482,7 @@
       "id": "two_sum",
       "tier": "tier1_seen",
       "prompt": "배열의 서로 다른 두 위치 원소를 더해 target이 되는지 알려줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -468,7 +504,7 @@
       "id": "binary_search",
       "tier": "tier1_seen",
       "prompt": "오름차순 배열에서 값 k가 처음 등장하는 인덱스를 이진탐색으로 찾아 줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -492,9 +528,9 @@
       "prompt": "입력 정수 n 이하인 소수들을 모두 배열에 담아 돌려줘",
       "pre_sp_pass1": false,
       "pass1": false,
-      "pass8": true,
+      "pass8": false,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "cegis_synthesized",
       "selected_tokens": [
         "SIG_INT_TO_ARR",
         "PRIME_LIST",
@@ -510,14 +546,15 @@
       "id": "palindrome",
       "tier": "tier1_seen",
       "prompt": "주어진 텍스트가 앞뒤 대칭인 회문인지 판별해 줘",
-      "pre_sp_pass1": true,
-      "pass1": false,
+      "pre_sp_pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_STR_TO_BOOL",
         "STR_IS_PALINDROME",
+        "STR_TRIM",
         "ARG0"
       ],
       "reference_tokens": [
@@ -550,7 +587,7 @@
       "id": "anagram",
       "tier": "tier1_seen",
       "prompt": "두 단어가 글자 구성만 바꾼 애너그램 관계인지 확인해 줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -572,11 +609,11 @@
       "id": "edit_distance",
       "tier": "tier1_seen",
       "prompt": "첫 문자열을 두 번째 문자열로 바꾸는 최소 편집 거리를 구해 줘",
-      "pre_sp_pass1": true,
-      "pass1": true,
+      "pre_sp_pass1": false,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_STR2_TO_INT",
         "STR_EDIT_DIST",
@@ -598,7 +635,7 @@
       "pass1": false,
       "pass8": false,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "debugger_repaired",
       "selected_tokens": [
         "SIG_STR_TO_INT",
         "STR_VOWEL_COUNT",
@@ -614,11 +651,11 @@
       "id": "even_square_sum",
       "tier": "tier1_seen",
       "prompt": "정수 배열에서 짝수만 추려 제곱한 값들의 총합을 반환해 줘",
-      "pre_sp_pass1": true,
-      "pass1": true,
+      "pre_sp_pass1": false,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -643,10 +680,10 @@
       "tier": "tier1_seen",
       "prompt": "배열 속 양수 원소들을 두 배로 불린 다음 모두 합쳐 줘",
       "pre_sp_pass1": false,
-      "pass1": true,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -672,13 +709,13 @@
       "prompt": "목록의 중복 숫자를 지우고 작은 값부터 차례로 정렬해 줘",
       "pre_sp_pass1": false,
       "pass1": false,
-      "pass8": true,
+      "pass8": false,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "cegis_synthesized",
       "selected_tokens": [
         "SIG_ARR_TO_ARR",
-        "ARR_SORT_ASC",
         "ARR_UNIQ",
+        "ARR_SORT_ASC",
         "ARG0"
       ],
       "reference_tokens": [
@@ -693,10 +730,10 @@
       "tier": "tier1_seen",
       "prompt": "띄어쓰기와 대소문자 차이를 무시했을 때 회문인지 검사해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_STR_TO_BOOL",
         "STR_IS_PALINDROME",
@@ -716,7 +753,7 @@
       "id": "reverse_words_hyphen",
       "tier": "tier1_seen",
       "prompt": "문장을 소문자 단어로 나눈 뒤 역순으로 하이픈 연결해 줘",
-      "pre_sp_pass1": true,
+      "pre_sp_pass1": false,
       "pass1": true,
       "pass8": true,
       "cegis": true,
@@ -743,10 +780,10 @@
       "tier": "tier2_selfplay",
       "prompt": "숫자 목록에서 0보다 큰 양수 값들만 합산해 알려줘",
       "pre_sp_pass1": false,
-      "pass1": true,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -819,10 +856,10 @@
       "tier": "tier2_selfplay",
       "prompt": "배열 안의 홀수 원소들을 제곱하여 전부 합친 값을 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": true,
+      "pass1": false,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_top1_verified",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -853,8 +890,9 @@
       "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
-        "ABS",
-        "ARR_MIN",
+        "ARR_MAX",
+        "ARR_MAP",
+        "FN_ABS",
         "ARR_FILTER",
         "PRED_NEG",
         "ARG0"
@@ -880,6 +918,7 @@
       "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_ARR",
+        "ARR_UNIQ",
         "ARR_MAP",
         "FN_DBL",
         "ARR_FILTER",
@@ -906,6 +945,7 @@
       "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_ARR",
+        "ARR_UNIQ",
         "ARR_MAP",
         "FN_DBL",
         "ARR_FILTER",
@@ -926,10 +966,10 @@
       "tier": "tier2_selfplay",
       "prompt": "중복된 숫자를 한 번씩만 남기고 큰 순서대로 정렬한 배열을 구해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_SORT_DESC",
@@ -1048,7 +1088,10 @@
       "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
-        "ARR_COUNT_IF",
+        "ARR_LEN",
+        "ARR_MAP",
+        "FN_DBL",
+        "ARR_FILTER",
         "PRED_PRIME",
         "ARG0"
       ],
@@ -1064,14 +1107,16 @@
       "tier": "tier2_selfplay",
       "prompt": "입력된 두 정수 각각의 제곱을 더해 반환해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
         "ADD",
+        "SQ",
         "ARG0",
+        "SQ",
         "ARG1"
       ],
       "reference_tokens": [
@@ -1088,14 +1133,17 @@
       "tier": "tier2_selfplay",
       "prompt": "a 제곱 더하기 b 제곱 값을 계산하는 함수를 작성해 줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
-        "SIG_INT_TO_INT",
+        "SIG_INT2_TO_INT",
+        "ADD",
         "SQ",
-        "ARG0"
+        "ARG0",
+        "SQ",
+        "ARG1"
       ],
       "reference_tokens": [
         "SIG_INT2_TO_INT",
@@ -1140,7 +1188,7 @@
       "selected_tokens": [
         "SIG_STR_TO_STR",
         "STR_LOWER",
-        "STR_COMPACT_SPACE",
+        "STR_TRIM",
         "ARG0"
       ],
       "reference_tokens": [
@@ -1164,7 +1212,6 @@
         "SARR_JOIN_SPACE",
         "SARR_REV",
         "STR_WORDS",
-        "STR_LOWER",
         "ARG0"
       ],
       "reference_tokens": [
@@ -1186,8 +1233,8 @@
       "solve_mode": "cegis_synthesized",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
-        "ARR_LIS_LEN",
-        "ARR_SORT_ASC",
+        "ARR_LEN",
+        "ARR_UNIQ",
         "ARG0"
       ],
       "reference_tokens": [
@@ -1224,10 +1271,10 @@
       "tier": "tier3_novel",
       "prompt": "배열에서 홀수 원소만 골라 두 배로 만든 뒤 모두 더한 합계를 구해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -1252,10 +1299,10 @@
       "tier": "tier3_novel",
       "prompt": "정수 목록 중 홀수만 2배 해서 합산한 값을 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -1280,15 +1327,15 @@
       "tier": "tier3_novel",
       "prompt": "배열에서 양수 원소들만 골라 제곱한 값 중 최댓값을 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
-        "ARR_SUM",
+        "ARR_MAX",
         "ARR_MAP",
-        "FN_DBL",
+        "FN_SQ",
         "ARR_FILTER",
         "PRED_POS",
         "ARG0"
@@ -1308,10 +1355,10 @@
       "tier": "tier3_novel",
       "prompt": "양수만 필터링해 제곱한 뒤 가장 큰 값을 돌려줘(없으면 null)",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_MAX",
@@ -1336,10 +1383,10 @@
       "tier": "tier3_novel",
       "prompt": "정수 배열 안에 들어 있는 짝수 원소의 개수를 세어 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
         "ARR_COUNT_IF",
@@ -1358,13 +1405,14 @@
       "tier": "tier3_novel",
       "prompt": "숫자 목록에서 짝수가 몇 개인지 카운트해 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_INT",
-        "ARR_COUNT_IF",
+        "ARR_LEN",
+        "ARR_FILTER",
         "PRED_EVEN",
         "ARG0"
       ],
@@ -1380,10 +1428,10 @@
       "tier": "tier3_novel",
       "prompt": "배열에서 음수 원소만 남긴 뒤 순서를 거꾸로 뒤집은 배열을 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_REV",
@@ -1428,14 +1476,16 @@
       "tier": "tier3_novel",
       "prompt": "첫 번째 정수의 세제곱에서 두 번째 정수의 세제곱을 뺀 값을 구해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
-        "ADD",
+        "SUB",
+        "CUBE",
         "ARG0",
+        "CUBE",
         "ARG1"
       ],
       "reference_tokens": [
@@ -1452,15 +1502,16 @@
       "tier": "tier3_novel",
       "prompt": "a의 세제곱 빼기 b의 세제곱(a^3 - b^3) 결과를 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
-        "SIG_ARR_INT_TO_ARR",
-        "ARR_TAKE",
-        "ARR_SORT_DESC",
+        "SIG_INT2_TO_INT",
+        "SUB",
+        "CUBE",
         "ARG0",
+        "CUBE",
         "ARG1"
       ],
       "reference_tokens": [
@@ -1477,12 +1528,16 @@
       "tier": "tier3_novel",
       "prompt": "두 정수의 최대공약수와 최소공배수를 더한 값을 구해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
+        "ADD",
+        "GCD",
+        "ARG0",
+        "ARG1",
         "LCM",
         "ARG0",
         "ARG1"
@@ -1503,13 +1558,17 @@
       "tier": "tier3_novel",
       "prompt": "a와 b의 GCD와 LCM의 합을 계산해 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "unverified_fallback",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_INT2_TO_INT",
         "ADD",
+        "GCD",
+        "ARG0",
+        "ARG1",
+        "LCM",
         "ARG0",
         "ARG1"
       ],
@@ -1529,10 +1588,10 @@
       "tier": "tier3_novel",
       "prompt": "문자열 앞뒤 공백을 제거한 다음 글자 순서를 거꾸로 뒤집어 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_STR_TO_STR",
         "STR_REV",
@@ -1551,10 +1610,10 @@
       "tier": "tier3_novel",
       "prompt": "양끝 빈칸을 없앤 뒤 역순으로 뒤집은 텍스트를 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_STR_TO_STR",
         "STR_REV",
@@ -1573,14 +1632,16 @@
       "tier": "tier3_novel",
       "prompt": "문장을 소문자로 바꾼 뒤 중복을 제외한 고유 단어의 개수를 구해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "cegis_synthesized",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_STR_TO_INT",
-        "FIB",
-        "STR_WORD_COUNT",
+        "SARR_LEN",
+        "SARR_UNIQ",
+        "STR_WORDS",
+        "STR_LOWER",
         "ARG0"
       ],
       "reference_tokens": [
@@ -1597,10 +1658,10 @@
       "tier": "tier3_novel",
       "prompt": "대소문자 구분 없이 문장에 등장하는 서로 다른 단어 수를 세어 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_STR_TO_INT",
         "SARR_LEN",
@@ -1623,10 +1684,10 @@
       "tier": "tier3_novel",
       "prompt": "배열을 작은 수부터 오름차순 정렬한 뒤 앞에서 k개 원소를 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
+      "pass1": true,
       "pass8": true,
       "cegis": true,
-      "solve_mode": "beam_rerank_verified",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_INT_TO_ARR",
         "ARR_TAKE",
@@ -1648,9 +1709,9 @@
       "prompt": "정수 목록에서 가장 작은 값 순서대로 상위 k개를 추려 돌려줘",
       "pre_sp_pass1": false,
       "pass1": false,
-      "pass8": false,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_rerank_verified",
       "selected_tokens": [
         "SIG_ARR_INT_TO_ARR",
         "ARR_TAKE",
@@ -1671,10 +1732,10 @@
       "tier": "tier3_novel",
       "prompt": "정수 배열 안에 소수(prime)가 하나라도 포함되어 있는지 불리언으로 반환해줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
+      "pass1": true,
+      "pass8": true,
       "cegis": true,
-      "solve_mode": "cegis_synthesized",
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_BOOL",
         "ARR_ANY",
@@ -1693,14 +1754,14 @@
       "tier": "tier3_novel",
       "prompt": "숫자 목록 중 소수인 원소가 존재하는지 확인해 참·거짓을 돌려줘",
       "pre_sp_pass1": false,
-      "pass1": false,
-      "pass8": false,
-      "cegis": false,
-      "solve_mode": "beam_rerank_verified",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
       "selected_tokens": [
         "SIG_ARR_TO_BOOL",
-        "ARR_ALL",
-        "PRED_POS",
+        "ARR_ANY",
+        "PRED_PRIME",
         "ARG0"
       ],
       "reference_tokens": [
@@ -1711,14 +1772,639 @@
       ]
     }
   ],
+  "hard_details": [
+    {
+      "id": "t4a_popcount",
+      "tier": "tier4a_algos",
+      "prompt": "정수 n을 이진수로 나타냈을 때 1인 비트의 개수를 세어 반환해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": true,
+      "solve_mode": "cegis_synthesized",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "INT_POPCOUNT",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_collatz",
+      "tier": "tier4a_algos",
+      "prompt": "양의 정수 n이 콜라츠 규칙을 따라 1이 되기까지 몇 단계 걸리는지 구해줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "INT_COLLATZ",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_int_rev",
+      "tier": "tier4a_algos",
+      "prompt": "부호는 그대로 두고 정수의 십진수 자릿수만 반대로 뒤집은 수를 돌려줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "INT_REVERSE",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_next_prime",
+      "tier": "tier4a_algos",
+      "prompt": "주어진 정수 n 이상인 수 가운데 가장 작은 소수를 찾아 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "INT_NEXT_PRIME",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_pow_mod",
+      "tier": "tier4a_algos",
+      "prompt": "정수 a의 b거듭제곱을 10007로 나눈 나머지를 빠르게 계산해 돌려줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_INT2_TO_INT",
+        "POW_MOD_10007",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_dot",
+      "tier": "tier4a_algos",
+      "prompt": "두 정수 배열 a와 b의 같은 인덱스 원소끼리 곱해 모두 더한 내적을 구해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_INT",
+        "ARR_DOT",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_hamming",
+      "tier": "tier4a_algos",
+      "prompt": "두 정수 배열을 비교해 값이 다른 위치 개수(해밍 거리)를 계산해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_INT",
+        "ARR_HAMMING",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_intersect",
+      "tier": "tier4a_algos",
+      "prompt": "두 정수 배열에 모두 등장하는 공통 숫자를 중복 없이 순서대로 추려줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": true,
+      "solve_mode": "cegis_synthesized",
+      "selected_tokens": [
+        "SIG_ARR2_TO_ARR",
+        "ARR_INTERSECT",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_union",
+      "tier": "tier4a_algos",
+      "prompt": "두 정수 배열의 원소를 합치고 중복을 제거한 합집합 배열을 만들어줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_ARR",
+        "ARR_UNION",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_diff_set",
+      "tier": "tier4a_algos",
+      "prompt": "첫 번째 정수 배열 원소 중 두 번째 배열에는 없는 고유 원소만 남겨줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_ARR",
+        "ARR_DIFF_SET",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_merge_sorted",
+      "tier": "tier4a_algos",
+      "prompt": "두 정수 배열을 하나로 합쳐 작은 값부터 오름차순으로 정렬해 반환해줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_ARR",
+        "ARR_SORT_ASC",
+        "ARR_MERGE_SORTED",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_subset",
+      "tier": "tier4a_algos",
+      "prompt": "첫 번째 배열의 모든 숫자가 두 번째 배열에 들어 있는지 부분집합 여부를 알려줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_BOOL",
+        "ARR_IS_SUBSET",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_sliding_max",
+      "tier": "tier4a_algos",
+      "prompt": "배열에서 연속된 k개 원소의 구간 합 중 가장 큰 값을 구해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR_INT_TO_INT",
+        "ARR_SLIDING_MAX",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_inversions",
+      "tier": "tier4a_algos",
+      "prompt": "배열에서 앞 숫자가 뒤 숫자보다 큰 역전 쌍(inversion)이 몇 개인지 세어줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "debugger_repaired",
+      "selected_tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_INVERSIONS",
+        "ARR_MAP",
+        "FN_ABS",
+        "ARR_FILTER",
+        "PRED_NONZERO",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_run_max",
+      "tier": "tier4a_algos",
+      "prompt": "배열 맨 앞부터 각 위치까지의 누적 최댓값을 차례대로 담은 배열을 구해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR_TO_ARR",
+        "ARR_RUN_MAX",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_alt_sum",
+      "tier": "tier4a_algos",
+      "prompt": "배열 첫 원소부터 더하기와 빼기를 번갈아 계산한 교대합을 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR_TO_INT",
+        "ARR_ALT_SUM",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_rle",
+      "tier": "tier4a_algos",
+      "prompt": "문자열에서 연속으로 반복되는 글자를 문자+개수 형식으로 런렝스 압축해줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_STR_TO_STR",
+        "STR_RLE",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_paren_depth",
+      "tier": "tier4a_algos",
+      "prompt": "괄호 문자열이 올바르면 최대 중첩 깊이를, 짝이 틀리면 -1을 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_STR_TO_INT",
+        "STR_MAX_PAREN_DEPTH",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4a_lcp",
+      "tier": "tier4a_algos",
+      "prompt": "두 문자열이 맨 앞에서부터 공통으로 가지는 가장 긴 접두사를 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_STR2_TO_STR",
+        "STR_LCP",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4a_caesar",
+      "tier": "tier4a_algos",
+      "prompt": "문자열의 영문 알파벳을 k칸 뒤로 순환 이동한 시저 암호 문자열을 만들어줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_STR_INT_TO_STR",
+        "STR_CAESAR",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_dot_abs",
+      "tier": "tier4b_novel",
+      "prompt": "두 정수 배열의 내적(dot product)을 구한 뒤 그 절댓값을 반환해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": true,
+      "solve_mode": "cegis_synthesized",
+      "selected_tokens": [
+        "SIG_ARR2_TO_INT",
+        "ABS",
+        "ARR_DOT",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_intersect_sum",
+      "tier": "tier4b_novel",
+      "prompt": "두 정수 배열에 공통으로 존재하는 교집합 고유 원소들의 합계를 구해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_INT",
+        "ARR_SUM",
+        "ARR_INTERSECT",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_union_sort_desc",
+      "tier": "tier4b_novel",
+      "prompt": "두 정수 배열의 합집합(중복 제거)을 구해 큰 수부터 내림차순 정렬해줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_ARR",
+        "ARR_SORT_DESC",
+        "ARR_UNION",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_diff_set_len",
+      "tier": "tier4b_novel",
+      "prompt": "첫 번째 배열에만 있고 두 번째 배열에는 없는 고유 숫자의 개수를 세어줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_INT",
+        "ARR_LEN",
+        "ARR_DIFF_SET",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_zip_add_sum",
+      "tier": "tier4b_novel",
+      "prompt": "두 배열의 같은 인덱스 원소끼리 더한 배열의 전체 원소 합계를 구해줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_INT",
+        "ARR_SUM",
+        "ARR_ZIP_ADD",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_merge_uniq",
+      "tier": "tier4b_novel",
+      "prompt": "두 정수 배열을 오름차순으로 병합한 뒤 중복 원소를 제거한 배열을 돌려줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_ARR2_TO_ARR",
+        "ARR_UNIQ",
+        "ARR_MERGE_SORTED",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_caesar_upper",
+      "tier": "tier4b_novel",
+      "prompt": "문자열을 k칸 시저 암호로 변환한 다음 모든 영문자를 대문자로 바꿔줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_STR_INT_TO_STR",
+        "STR_CAESAR",
+        "STR_UPPER",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_trim_rle",
+      "tier": "tier4b_novel",
+      "prompt": "문자열 앞뒤 공백을 제거한 뒤 런렝스 인코딩(RLE)으로 압축한 문자열을 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_STR_TO_STR",
+        "STR_RLE",
+        "STR_TRIM",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_lower_first_uniq",
+      "tier": "tier4b_novel",
+      "prompt": "대소문자 구분 없이(소문자 변환 후) 한 번만 등장하는 첫 고유 문자의 인덱스를 구해줘",
+      "pass1": false,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_rerank_verified",
+      "selected_tokens": [
+        "SIG_STR_TO_INT",
+        "STR_FIRST_UNIQ_IDX",
+        "STR_LOWER",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_lower_lcp",
+      "tier": "tier4b_novel",
+      "prompt": "두 문자열을 모두 소문자로 바꾼 뒤 최장 공통 접두사(LCP)를 구해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "debugger_repaired",
+      "selected_tokens": [
+        "SIG_STR2_TO_STR",
+        "STR_LCP",
+        "STR_LOWER",
+        "ARG0",
+        "ARG1"
+      ]
+    },
+    {
+      "id": "t4b_even_square_else_dbl",
+      "tier": "tier4b_novel",
+      "prompt": "정수 n이 짝수이면 제곱(n^2)을, 홀수이면 두 배(2n)를 반환하는 함수를 작성해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "IF_INT",
+        "IS_EVEN",
+        "ARG0",
+        "SQ",
+        "ARG0",
+        "DBL",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_pos_sum1n_else_zero",
+      "tier": "tier4b_novel",
+      "prompt": "정수 n이 양수이면 1부터 n까지의 합을 반환하고, 0 이하이면 0을 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "IF_INT",
+        "IS_POS",
+        "ARG0",
+        "SUM_1_TO_N",
+        "ARG0",
+        "C_0"
+      ]
+    },
+    {
+      "id": "t4b_empty_neg1_else_max",
+      "tier": "tier4b_novel",
+      "prompt": "정수 배열이 비어 있으면 -1을 반환하고, 원소가 있으면 최댓값을 반환해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "cegis_synthesized",
+      "selected_tokens": [
+        "SIG_ARR_TO_INT",
+        "SUB",
+        "CUBE",
+        "ARR_LIS_LEN",
+        "ARG0",
+        "ARR_PROD",
+        "ARR_FILTER",
+        "PRED_NEG",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_popcount_even",
+      "tier": "tier4b_novel",
+      "prompt": "음이 아닌 정수 n의 이진수 1비트 개수(팝카운트)가 짝수인지 판별해줘(짝수 패리티)",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "cegis_synthesized",
+      "selected_tokens": [
+        "SIG_INT_TO_BOOL",
+        "IS_PAL_NUM",
+        "FACTORIAL",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_next_prime_diff",
+      "tier": "tier4b_novel",
+      "prompt": "양의 정수 n에서 n 이상인 최소 소수까지 얼마를 더해야 하는지(nextPrime(n) - n) 구해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": true,
+      "solve_mode": "debugger_repaired",
+      "selected_tokens": [
+        "SIG_INT_TO_INT",
+        "ABS_DIFF",
+        "ARG0",
+        "INT_NEXT_PRIME",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_run_max_uniq",
+      "tier": "tier4b_novel",
+      "prompt": "배열의 왼쪽 누적 최댓값 배열을 구한 뒤 중복을 제거해 최댓값 갱신 기록만 남겨줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": true,
+      "solve_mode": "debugger_repaired",
+      "selected_tokens": [
+        "SIG_ARR_TO_ARR",
+        "ARR_UNIQ",
+        "ARR_RUN_MAX",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_even_first_rev",
+      "tier": "tier4b_novel",
+      "prompt": "짝수를 앞쪽, 홀수를 뒤쪽에 모은 배열을 다시 역순으로 뒤집은 배열을 반환해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "debugger_repaired",
+      "selected_tokens": [
+        "SIG_ARR_TO_ARR",
+        "ARR_REV",
+        "ARR_EVEN_FIRST",
+        "ARR_MAP",
+        "FN_ABS",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_inversions_zero",
+      "tier": "tier4b_novel",
+      "prompt": "정수 배열에 역전 쌍(inversion)이 0개인지(즉 비내림차순 정렬 상태인지) 판별해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": true,
+      "solve_mode": "cegis_synthesized",
+      "selected_tokens": [
+        "SIG_ARR_TO_BOOL",
+        "IS_EVEN",
+        "ARR_INVERSIONS",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_abs_diff_sum_alt",
+      "tier": "tier4b_novel",
+      "prompt": "정수 배열의 전체 합계에서 부호 교대합을 뺀 값을 구해줘",
+      "pass1": false,
+      "pass8": false,
+      "cegis": false,
+      "solve_mode": "debugger_repaired",
+      "selected_tokens": [
+        "SIG_ARR_TO_INT",
+        "DBL",
+        "ARR_INVERSIONS",
+        "ARG0"
+      ]
+    },
+    {
+      "id": "t4b_gcd_lcm_diff",
+      "tier": "tier4b_novel",
+      "prompt": "두 정수의 최소공배수(LCM)에서 최대공약수(GCD)를 뺀 차이를 반환해줘",
+      "pass1": true,
+      "pass8": true,
+      "cegis": true,
+      "solve_mode": "beam_top1_verified",
+      "selected_tokens": [
+        "SIG_INT2_TO_INT",
+        "SUB",
+        "LCM",
+        "ARG0",
+        "ARG1",
+        "GCD",
+        "ARG0",
+        "ARG1"
+      ]
+    }
+  ],
   "v1_details": [
     {
       "id": "add",
       "group": "기존 10유형",
       "prompt": "첫 번째와 두 번째 숫자를 합산해 반환하는 함수",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_INT2_TO_INT",
         "ADD",
@@ -1732,7 +2418,7 @@
       "prompt": "인자로 전달한 두 값을 덧셈해 돌려줘",
       "pass1": false,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_INT2_TO_INT",
         "ADD",
@@ -1744,9 +2430,9 @@
       "id": "subtract",
       "group": "기존 10유형",
       "prompt": "첫 인자에서 다음 인자를 빼는 자바스크립트 함수",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_INT2_TO_INT",
         "SUB",
@@ -1760,7 +2446,7 @@
       "prompt": "숫자 a에서 숫자 b를 뺀 결과를 반환해",
       "pass1": false,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_INT2_TO_INT",
         "SUB",
@@ -1800,9 +2486,9 @@
       "id": "square",
       "group": "기존 10유형",
       "prompt": "입력받은 숫자를 자기 자신과 곱해 반환하는 함수",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "beam_rerank_verified",
       "tokens": [
         "SIG_INT_TO_INT",
         "SQ",
@@ -1839,9 +2525,9 @@
       "id": "absolute",
       "group": "기존 10유형",
       "prompt": "음수 또는 양수의 절댓값을 구하는 함수",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_INT_TO_INT",
         "ABS",
@@ -1936,7 +2622,7 @@
       "prompt": "숫자 배열의 원소들을 모두 합한 값을 반환해",
       "pass1": false,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -1947,9 +2633,9 @@
       "id": "array_sum",
       "group": "기존 10유형",
       "prompt": "숫자 목록 전체를 더해서 결과를 알려줘",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "cegis_synthesized",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_INT",
         "ARR_SUM",
@@ -1960,9 +2646,9 @@
       "id": "reverse",
       "group": "기존 10유형",
       "prompt": "입력된 배열의 순서를 거꾸로 반환하는 함수",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "cegis_synthesized",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_REV",
@@ -1973,9 +2659,9 @@
       "id": "reverse",
       "group": "기존 10유형",
       "prompt": "목록의 요소 순서를 역순으로 돌려줘",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_REV",
@@ -1986,9 +2672,9 @@
       "id": "odd",
       "group": "추가 12유형",
       "prompt": "숫자가 홀수면 참인 함수를 만들어줘",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_INT_TO_BOOL",
         "IS_ODD",
@@ -1999,9 +2685,9 @@
       "id": "odd",
       "group": "추가 12유형",
       "prompt": "정수를 입력받아 홀수 여부를 판단해",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_INT_TO_BOOL",
         "IS_ODD",
@@ -2025,9 +2711,9 @@
       "id": "cube",
       "group": "추가 12유형",
       "prompt": "한 숫자의 세제곱을 구하는 함수를 작성해",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "beam_rerank_verified",
       "tokens": [
         "SIG_INT_TO_INT",
         "CUBE",
@@ -2040,11 +2726,11 @@
       "prompt": "배열 안에 들어 있는 원소의 개수를 반환해줘",
       "pass1": false,
       "cegis": true,
-      "mode": "cegis_synthesized",
+      "mode": "beam_rerank_verified",
       "tokens": [
         "SIG_ARR_TO_INT",
         "ARR_COUNT_IF",
-        "PRED_POS",
+        "PRED_NONZERO",
         "ARG0"
       ]
     },
@@ -2052,9 +2738,9 @@
       "id": "array_length",
       "group": "추가 12유형",
       "prompt": "리스트의 길이를 돌려주는 함수를 만들어줘",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_INT",
         "ARR_LEN",
@@ -2065,9 +2751,9 @@
       "id": "string_length",
       "group": "추가 12유형",
       "prompt": "영문 문자열의 길이를 돌려주는 함수를 작성해",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_STR_TO_INT",
         "STR_LEN",
@@ -2078,9 +2764,9 @@
       "id": "string_length",
       "group": "추가 12유형",
       "prompt": "입력된 영어 텍스트의 글자 수를 반환해",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_STR_TO_INT",
         "STR_LEN",
@@ -2208,9 +2894,9 @@
       "id": "array_min",
       "group": "추가 12유형",
       "prompt": "목록에서 가장 작은 수를 찾되 빈 목록이면 null",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_INT",
         "ARR_MIN",
@@ -2235,9 +2921,9 @@
       "id": "even_filter",
       "group": "추가 12유형",
       "prompt": "입력 배열에서 짝수 값만 추출하는 함수",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_FILTER",
@@ -2249,9 +2935,9 @@
       "id": "unique",
       "group": "추가 12유형",
       "prompt": "숫자 배열의 반복된 원소를 한 번씩만 반환해",
-      "pass1": false,
+      "pass1": true,
       "cegis": true,
-      "mode": "cegis_synthesized",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_UNIQ",
@@ -2262,9 +2948,9 @@
       "id": "unique",
       "group": "추가 12유형",
       "prompt": "리스트에서 중복된 항목을 없애는 함수",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "cegis_synthesized",
       "tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_UNIQ",
@@ -2343,7 +3029,7 @@
       "prompt": "숫자 배열의 원소를 모두 곱하는 함수를 만들어줘",
       "pass1": true,
       "cegis": true,
-      "mode": "beam_rerank_verified",
+      "mode": "beam_top1_verified",
       "tokens": [
         "SIG_ARR_TO_INT",
         "ARR_PROD",
@@ -2354,9 +3040,9 @@
       "id": "join_words",
       "group": "요청 학습 제외 6유형",
       "prompt": "단어 배열을 공백으로 이어 문자열을 만들어줘",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "beam_rerank_verified",
       "tokens": [
         "SIG_SARR_TO_STR",
         "SARR_JOIN_SPACE",
@@ -2367,9 +3053,9 @@
       "id": "positive_filter",
       "group": "요청 학습 제외 6유형",
       "prompt": "배열에서 양수만 남기는 함수를 만들어줘",
-      "pass1": true,
+      "pass1": false,
       "cegis": true,
-      "mode": "beam_top1_verified",
+      "mode": "beam_rerank_verified",
       "tokens": [
         "SIG_ARR_TO_ARR",
         "ARR_FILTER",
