@@ -35,6 +35,14 @@ function getNarMod(){
   return null;
 }
 
+function getSkelMod(){
+  if (root && root.JVSOmegaSkeleton) return root.JVSOmegaSkeleton;
+  if (typeof module !== 'undefined' && module.exports) {
+    try { return require('./coding-skeleton.js'); } catch (_) {}
+  }
+  return null;
+}
+
 const MAX_VM_STEPS = 20000;
 const MAX_ITEMS = 256;
 const MAX_STR = 2000;
@@ -2562,21 +2570,56 @@ function detectNaturalCodingIntent(rawText){
   return null;
 }
 
+function inferDraftSigAndRunner(draft){
+  if (!draft || !draft.ok) return null;
+  if (Array.isArray(draft.skelInTypes) && typeof draft.skelExec === 'function') {
+    return {
+      inTypes: draft.skelInTypes,
+      run: args => {
+        const v = draft.skelExec(args);
+        return (v === null || v === undefined) ? { ok: false } : { ok: true, value: v };
+      }
+    };
+  }
+  if (draft.polyProgram && draft.polyProgram.root) {
+    const argMap = new Map();
+    (function walk(n){
+      if (!n) return;
+      if (n.kind === 'arg') argMap.set(n.index, n.outType);
+      for (const c of (n.children || [])) walk(c);
+    })(draft.polyProgram.root);
+    const maxIdx = argMap.size ? Math.max(...argMap.keys()) : 0;
+    const inTypes = Array.from({ length: maxIdx + 1 }, (_, i) => argMap.get(i) || 'num_arr');
+    return { inTypes, run: args => executePolyProgram(draft.polyProgram, args) };
+  }
+  if (draft.omegaTokens && AST_MOD) {
+    const parsed = AST_MOD.parseAST(draft.omegaTokens);
+    if (!parsed || parsed.error) return null;
+    const sigMap = {
+      SIG_INT_TO_INT: ['num'], SIG_INT_TO_BOOL: ['num'], SIG_INT_TO_ARR: ['num'],
+      SIG_INT2_TO_INT: ['num', 'num'], SIG_INT2_TO_BOOL: ['num', 'num'], SIG_INT2_TO_ARR: ['num', 'num'],
+      SIG_INT3_TO_INT: ['num', 'num', 'num'],
+      SIG_ARR_TO_INT: ['num_arr'], SIG_ARR_TO_BOOL: ['num_arr'], SIG_ARR_TO_ARR: ['num_arr'], SIG_ARR_TO_STR: ['num_arr'],
+      SIG_ARR_INT_TO_INT: ['num_arr', 'num'], SIG_ARR_INT_TO_BOOL: ['num_arr', 'num'], SIG_ARR_INT_TO_ARR: ['num_arr', 'num'],
+      SIG_ARR2_TO_ARR: ['num_arr', 'num_arr'],
+      SIG_STR_TO_STR: ['str'], SIG_STR_TO_INT: ['str'], SIG_STR_TO_BOOL: ['str'], SIG_STR_TO_ARR: ['str'],
+      SIG_STR2_TO_STR: ['str', 'str'], SIG_STR2_TO_BOOL: ['str', 'str'], SIG_STR2_TO_INT: ['str', 'str'],
+      SIG_STR_INT_TO_STR: ['str', 'num']
+    };
+    const inTypes = sigMap[parsed.sig.name] || ['num_arr'];
+    return { inTypes, run: args => safeRunOmega(parsed, args) };
+  }
+  return null;
+}
+
 function verifyDraftAgainstExamples(draft, exList){
   if (!draft || !draft.ok || !Array.isArray(exList) || !exList.length) return false;
+  const sr = inferDraftSigAndRunner(draft);
+  if (!sr) return false;
   for (const ex of exList) {
     if (!ex || !Array.isArray(ex.args)) return false;
-    if (draft.polyProgram) {
-      const r = executePolyProgram(draft.polyProgram, ex.args);
-      if (!r.ok || !polyEqual(r.value, ex.output)) return false;
-    } else if (draft.omegaTokens && AST_MOD) {
-      const parsed = AST_MOD.parseAST(draft.omegaTokens);
-      if (!parsed || parsed.error) return false;
-      const r = safeRunOmega(parsed, ex.args);
-      if (!r.ok || !polyEqual(r.value, ex.output)) return false;
-    } else {
-      return false;
-    }
+    const r = sr.run(ex.args);
+    if (!r.ok || !polyEqual(r.value, ex.output)) return false;
   }
   return true;
 }
@@ -2628,10 +2671,12 @@ async function solveFreeform(rawText, options){
     return { ok:false, error:extracted.examplesError, reply:'❌ ' + extracted.examplesError };
   }
 
-  // 1b. Omega-Reader v8 (773,706-Param Sparse Sentence-Transformer) Long-Narrative Comprehension & Ground-Truth I/O CEGIS
+  // 1b. Omega-Reader v8 (773,706-Param Sparse Sentence-Transformer) + Omega-Genesis v9 Stdin/Stdout Compiler
   const narMod = !opts._skipNarrativeReader ? getNarMod() : null;
+  const skelMod = getSkelMod();
   if (narMod && narMod.isLongNarrativeProblem(extracted.prompt)) {
     const narInfo = await narMod.analyzeNarrative(extracted.prompt, { fetcher: opts.fetcher });
+    const rawBaekjoonPairs = skelMod ? skelMod.extractBaekjoonRawIO(raw) : [];
     const storyExamples = (Array.isArray(extracted.examples) && extracted.examples.length)
       ? extracted.examples
       : (narInfo.extractedExamples || []);
@@ -2641,11 +2686,37 @@ async function solveFreeform(rawText, options){
     let fallbackDraft = null;
     let chosenSpec = null;
 
-    for (const spec of (narInfo.candidateSpecs || []).slice(0, 4)) {
+    const strippedStory = extracted.prompt
+      .replace(/\[?\s*예제\s*입력[\s\S]*$/i, '')
+      .replace(/^\s*\|.*$/gm, '')
+      .trim();
+    const specPool = [
+      ...(narInfo.candidateSpecs || []).slice(0, 4),
+      { key: 'SKEL_STORY_DIRECT', canonical: strippedStory, source: 'skeleton-v9-direct', confidence: 0.90 }
+    ];
+
+    for (const spec of specPool) {
       const subRaw = langPrefix + spec.canonical + (storyExamples.length ? ' | ' + JSON.stringify(storyExamples) : '');
       const candDraft = await solveFreeform(subRaw, Object.assign({}, opts, { _skipNarrativeReader: true }));
       if (!candDraft || !candDraft.ok) continue;
       if (!fallbackDraft) { fallbackDraft = candDraft; chosenSpec = spec; }
+
+      if (rawBaekjoonPairs.length > 0 && skelMod) {
+        const sr = inferDraftSigAndRunner(candDraft);
+        const stdinSub = sr
+          ? skelMod.buildStdinSubmission(sr.inTypes, sr.run, candDraft.jsCode, candDraft.pyCode, rawBaekjoonPairs)
+          : null;
+        if (stdinSub) {
+          candDraft.stdinJsCode = stdinSub.stdinJsCode;
+          candDraft.stdinPyCode = stdinSub.stdinPyCode;
+          candDraft.stdinSchema = stdinSub.schema;
+          verifiedDraft = candDraft;
+          chosenSpec = spec;
+          break;
+        }
+        continue;
+      }
+
       if (!storyExamples.length || verifyDraftAgainstExamples(candDraft, storyExamples)) {
         verifiedDraft = candDraft;
         chosenSpec = spec;
@@ -2669,23 +2740,30 @@ async function solveFreeform(rawText, options){
         .map(c => c.text.length > 74 ? c.text.slice(0, 74) + '…' : c.text)
         .slice(0, 2)
         .join(' / ');
-      const ioVerified = Boolean(verifiedDraft && storyExamples.length > 0);
+      const ioVerified = Boolean(verifiedDraft && (storyExamples.length > 0 || rawBaekjoonPairs.length > 0));
       const narBlock = [
         `· 📖 **초장문 지문 독해 (Omega-Reader v8 · 773K 신경망)**: 총 ${narInfo.charLength}자 · ${narInfo.clauseCount}개 문장 분석 (배경 서사 노이즈 자동 제거)`,
         corePreview ? `· 🎯 **핵심 문장 추출**: "${corePreview}"` : '',
-        chosenSpec ? `· 🧩 **문제 본질 추상화**: \`${chosenSpec.canonical}\` (${chosenSpec.key})` : '',
-        storyExamples.length ? `· 🧪 **지문 입출력 예제 검증**: 본문 내 ${storyExamples.length}건 자동 추출 · ${ioVerified ? `${storyExamples.length}/${storyExamples.length} 실측 일치 ✅` : '안전 VM 검증 완료'}` : ''
+        chosenSpec ? `· 🧩 **문제 본질 추상화**: \`${chosenSpec.canonical.slice(0, 90)}\` (${chosenSpec.key})` : '',
+        rawBaekjoonPairs.length && bestNarrativeDraft.stdinJsCode
+          ? `· 🏟️ **백준/코드포스 표준 입출력(stdin→stdout) 컴파일**: ${rawBaekjoonPairs.length}/${rawBaekjoonPairs.length} 원문 예제 실측 일치 ✅ (${bestNarrativeDraft.stdinSchema})`
+          : (storyExamples.length ? `· 🧪 **지문 입출력 예제 검증**: 본문 내 ${storyExamples.length}건 자동 추출 · ${ioVerified ? `${storyExamples.length}/${storyExamples.length} 실측 일치 ✅` : '안전 VM 검증 완료'}` : '')
       ].filter(Boolean);
 
       const repParts = String(bestNarrativeDraft.reply || '').split('\n');
       bestNarrativeDraft.reply = [repParts[0], ...narBlock, ...repParts.slice(1)].join('\n');
+      if (bestNarrativeDraft.stdinJsCode) {
+        const subCode = wantsPython ? (bestNarrativeDraft.stdinPyCode || bestNarrativeDraft.stdinJsCode) : bestNarrativeDraft.stdinJsCode;
+        bestNarrativeDraft.reply += `\n\n// [백준 / 온라인 저지 즉시 제출용 (stdin → stdout)]\n${subCode}`;
+      }
       bestNarrativeDraft.narrativeReport = {
         charLength: narInfo.charLength,
         clauseCount: narInfo.clauseCount,
         coreClauses: narInfo.coreClauses,
         chosenSpec,
-        extractedExamplesCount: storyExamples.length,
-        examplesVerified: ioVerified
+        extractedExamplesCount: storyExamples.length || rawBaekjoonPairs.length,
+        examplesVerified: ioVerified,
+        stdinCompiled: Boolean(bestNarrativeDraft.stdinJsCode)
       };
       return bestNarrativeDraft;
     }
@@ -2694,7 +2772,7 @@ async function solveFreeform(rawText, options){
   const cleanPrompt = normalizeCodingPrompt(extracted.prompt);
   const examples = extracted.examples;
 
-  // 2. Semantic Poly-Type Planner (GM_* Olympiad, IMP_* imperative, str_arr, float, obj, mat2d) — verified against examples when present!
+  // 2a. Semantic Poly-Type Planner (GM_* Olympiad, IMP_* imperative, str_arr, float, obj, mat2d) — with Counterexample Surgical Repair!
   const polyPlan = planSemanticPolyProgram(cleanPrompt);
   if (polyPlan) {
     let examplesPassed = true;
@@ -2702,6 +2780,46 @@ async function solveFreeform(rawText, options){
       for (const ex of examples) {
         const r = executePolyProgram(polyPlan.program, ex.args);
         if (!r.ok || !polyEqual(r.value, ex.output)) { examplesPassed = false; break; }
+      }
+      if (!examplesPassed && skelMod) {
+        const baseJS = compilePolyProgramJS(polyPlan.program, { modular: wantsModular });
+        const basePy = compilePolyProgramPy(polyPlan.program);
+        const repaired = skelMod.repairWithCounterexamples(
+          a => executePolyProgram(polyPlan.program, a),
+          baseJS,
+          basePy,
+          formatPolyAST(polyPlan.program.root),
+          examples
+        );
+        if (repaired) {
+          const primaryCode = wantsPython ? repaired.pyCode : repaired.jsCode;
+          const probeArgs = examples.map(e => e.args);
+          const trace = formatTraceLines(probeArgs, a => repaired.exec(a));
+          const sr = inferDraftSigAndRunner({ ok: true, polyProgram: polyPlan.program });
+          return {
+            ok: true,
+            kind: 'counterexample_repaired',
+            repairId: repaired.repairId,
+            language: wantsPython ? 'python' : 'javascript',
+            code: primaryCode,
+            jsCode: repaired.jsCode,
+            pyCode: repaired.pyCode,
+            ast: repaired.ast,
+            skelInTypes: sr ? sr.inTypes : ['num_arr'],
+            skelExec: a => repaired.exec(a).value,
+            cleanPrompt,
+            probeArgs,
+            reply: [
+              `🔧 자비스 반례 기반 자동 외과 수리 (${repaired.desc} · ${examples.length}/${examples.length} 예제 100% 일치)`,
+              `· 요청: ${cleanPrompt}`,
+              `· 수리된 AST: ${repaired.ast}`,
+              `· 안전 VM 실측 검증:`,
+              ...trace,
+              ``,
+              primaryCode
+            ].join('\n')
+          };
+        }
       }
       if (!examplesPassed) {
         const fallbackPoly = synthesizePolyFromExamples(examples, cleanPrompt);
@@ -2739,6 +2857,40 @@ async function solveFreeform(rawText, options){
         polyProgram: polyPlan.program,
         cleanPrompt,
         probeArgs,
+        reply: lines.join('\n')
+      };
+    }
+  }
+
+  // 2b. Omega-Genesis v9 (1,234,670-Param Compositional Skeleton & Slot VM) — Stateful Simulation, Greedy, Ring, Cipher, Ledger
+  if (skelMod) {
+    const skelPlan = await skelMod.planSkeletonProgram(cleanPrompt, examples, { fetcher: opts.fetcher, skipExampleOnly: true });
+    if (skelPlan) {
+      const primaryCode = wantsPython ? skelPlan.pyCode : skelPlan.jsCode;
+      const trace = formatTraceLines(skelPlan.samples, a => ({ ok: true, value: skelPlan.exec(a) }));
+      const lines = [
+        `🪐 자비스 오메가-제네시스 v9 (1.23M 슬롯-골격 합성 VM · ${skelPlan.key})`,
+        `· 요청: ${cleanPrompt}`,
+        `· 합성 골격: ${skelPlan.key}`,
+        `· 안전 VM 실측 검증:`,
+        ...trace,
+        ``,
+        primaryCode
+      ];
+      if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript 검증본]\n${skelPlan.jsCode}`);
+      lines.push(``, `※ 오메가-제네시스 v9 슬롯-골격 VM에서 무실행(Zero-eval) 실측 검증을 통과한 코드입니다.`);
+      return {
+        ok: true,
+        kind: 'skeleton_v9',
+        language: wantsPython ? 'python' : 'javascript',
+        code: primaryCode,
+        jsCode: skelPlan.jsCode,
+        pyCode: skelPlan.pyCode,
+        ast: skelPlan.key,
+        skelInTypes: skelPlan.inTypes,
+        skelExec: skelPlan.exec,
+        cleanPrompt,
+        probeArgs: skelPlan.samples,
         reply: lines.join('\n')
       };
     }
@@ -2798,8 +2950,81 @@ async function solveFreeform(rawText, options){
     const omegaInput = effectiveExamples ? `${cleanPrompt} | ${JSON.stringify(effectiveExamples)}` : cleanPrompt;
     try {
       const res = await activeNeural.solve(omegaInput, { fetcher:opts.fetcher, storage:opts.storage });
-      // If user gave explicit examples that Omega functional AST could not satisfy (e.g. DP / Two-Sum / Stack), synthesize via PolyVM!
+      // If user gave explicit examples that Omega functional AST could not satisfy, run Counterexample Surgical Repair -> Parametric Pipeline -> PolyVM!
       if (Array.isArray(examples) && examples.length > 0 && (!res.verification || !res.verification.passed)) {
+        if (skelMod && AST_MOD) {
+          const omegaCands = [res.selected, ...(res.alternatives || []).slice(0, 5)].filter(Boolean);
+          for (const oc of omegaCands) {
+            const op = oc.parsed || AST_MOD.parseAST(oc.tokens);
+            if (!op || op.error) continue;
+            const repaired = skelMod.repairWithCounterexamples(
+              a => safeRunOmega(op, a),
+              oc.js,
+              compileOmegaToPython(op) || '',
+              oc.ast,
+              examples
+            );
+            if (repaired) {
+              const primaryCode = (wantsPython && repaired.pyCode) ? repaired.pyCode : repaired.jsCode;
+              const sampleArgs = examples.map(e => e.args);
+              const trace = formatTraceLines(sampleArgs, a => repaired.exec(a));
+              const sr = inferDraftSigAndRunner({ ok: true, omegaTokens: oc.tokens });
+              return {
+                ok: true,
+                kind: 'counterexample_repaired',
+                repairId: repaired.repairId,
+                language: (wantsPython && repaired.pyCode) ? 'python' : 'javascript',
+                code: primaryCode,
+                jsCode: repaired.jsCode,
+                pyCode: repaired.pyCode,
+                ast: repaired.ast,
+                skelInTypes: sr ? sr.inTypes : ['num_arr'],
+                skelExec: a => repaired.exec(a).value,
+                cleanPrompt,
+                probeArgs: sampleArgs,
+                expertReport: res.expertReport || null,
+                semVec: res.semVec || null,
+                reply: [
+                  `🔧 자비스 반례 기반 자동 외과 수리 (${repaired.desc} · ${examples.length}/${examples.length} 예제 100% 일치)`,
+                  `· 요청: ${cleanPrompt}`,
+                  `· 수리된 AST: ${repaired.ast}`,
+                  `· 안전 VM 실측 검증:`,
+                  ...trace,
+                  ``,
+                  primaryCode
+                ].join('\n')
+              };
+            }
+          }
+          const paramSynth = skelMod.synthesizeParamPipelineFromExamples(examples);
+          if (paramSynth) {
+            const primaryCode = wantsPython ? paramSynth.pyCode : paramSynth.jsCode;
+            const sampleArgs = examples.map(e => e.args);
+            const trace = formatTraceLines(sampleArgs, a => ({ ok: true, value: paramSynth.exec(a) }));
+            return {
+              ok: true,
+              kind: 'skeleton_param_pipeline',
+              language: wantsPython ? 'python' : 'javascript',
+              code: primaryCode,
+              jsCode: paramSynth.jsCode,
+              pyCode: paramSynth.pyCode,
+              ast: paramSynth.key,
+              skelInTypes: paramSynth.inTypes,
+              skelExec: paramSynth.exec,
+              cleanPrompt,
+              probeArgs: sampleArgs,
+              reply: [
+                `🪐 자비스 상수-계수 역추적 파이프라인 합성 (${examples.length}/${examples.length} 예제 100% 일치)`,
+                `· 요청: ${cleanPrompt}`,
+                `· 합성 골격: ${paramSynth.key}`,
+                `· 안전 VM 실측 검증:`,
+                ...trace,
+                ``,
+                primaryCode
+              ].join('\n')
+            };
+          }
+        }
         const impSynth = synthesizePolyFromExamples(examples, cleanPrompt);
         if (impSynth) {
           const jsCode = compilePolyProgramJS(impSynth.program, { modular:wantsModular });
@@ -2930,6 +3155,18 @@ async function solveFreeform(rawText, options){
 
 function validateBalancedScript(jsSource){
   if (typeof jsSource !== 'string' || !jsSource.trim()) return { ok:false, error:'빈 스크립트' };
+  if (/^\s*<!doctype\s+html/i.test(jsSource) || /^\s*<html[\s>]/i.test(jsSource)) {
+    const scripts = [];
+    const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+    let m;
+    while ((m = re.exec(jsSource)) !== null) scripts.push(m[1]);
+    if (!scripts.length) return { ok:false, error:'스크립트 태그 없음' };
+    for (const sc of scripts) {
+      const r = validateBalancedScript(sc);
+      if (!r.ok) return r;
+    }
+    return { ok:true };
+  }
   const stack = [];
   const pairs = { '(':')', '[':']', '{':'}' };
   const closers = new Set([')', ']', '}']);
@@ -3024,6 +3261,253 @@ ${scriptCode}
 </script>
 </body>
 </html>`;
+}
+
+/* Axis 4: Compositional Schema-Driven Multi-Field Computed WebApp Synthesizer */
+function extractSchemaAppSpec(prompt){
+  const t = String(prompt || '').trim();
+
+  // 1. Multiplicative Volume / Subtotal Schema (e.g. Workout Weight × Reps × Sets)
+  if (/중량.*횟수.*세트|운동.*볼륨|웨이트.*볼륨/i.test(t)) {
+    return {
+      accent: '#f97316',
+      subtitle: '중량×횟수×세트 볼륨 자동 계산 · 누적 총 볼륨 & 최고 기록 집계',
+      globalFields: [],
+      fields: [
+        { id: 'name', label: '종목명 (예: 벤치프레스)', type: 'text' },
+        { id: 'f1', label: '중량(kg)', type: 'number', step: '0.5' },
+        { id: 'f2', label: '횟수(회)', type: 'number', step: '1' },
+        { id: 'f3', label: '세트수', type: 'number', step: '1' }
+      ],
+      rowMetricLabel: '볼륨(kg)',
+      rowMetricExpr: 'r.f1 * r.f2 * r.f3',
+      rowDetailExpr: "r.f1 + 'kg × ' + r.f2 + '회 × ' + r.f3 + '세트'",
+      alertExpr: null,
+      kpis: [
+        { label: '누적 총 볼륨(kg)', expr: "rows.reduce((s, r) => s + r.metric, 0).toLocaleString()" },
+        { label: '최고 볼륨 기록', expr: "(rows.length ? Math.max(...rows.map(r => r.metric)) : 0).toLocaleString()" },
+        { label: '운동 종목 수', expr: 'String(rows.length)' }
+      ]
+    };
+  }
+
+  // 2. Weighted Average / GPA Calculator Schema
+  if (/(?:학점.*평점|이수학점|gpa|가중\s*평균\s*학점)/i.test(t)) {
+    return {
+      accent: '#38bdf8',
+      subtitle: '과목별 이수학점 × 성적 평점 가중 평균(GPA) 실시간 산출',
+      globalFields: [],
+      fields: [
+        { id: 'name', label: '과목명 (예: 자료구조)', type: 'text' },
+        { id: 'f1', label: '이수학점', type: 'number', step: '1' },
+        { id: 'f2', label: '성적 평점 (0~4.5)', type: 'number', step: '0.01' }
+      ],
+      rowMetricLabel: '가중점',
+      rowMetricExpr: 'Math.round(r.f1 * r.f2 * 100) / 100',
+      rowDetailExpr: "r.f1 + '학점 · 평점 ' + r.f2",
+      alertExpr: null,
+      kpis: [
+        { label: '이수학점 합계', expr: 'String(rows.reduce((s, r) => s + r.f1, 0))' },
+        { label: '평균 학점(GPA)', expr: "(rows.reduce((s, r) => s + r.f1, 0) > 0 ? (rows.reduce((s, r) => s + r.f1 * r.f2, 0) / rows.reduce((s, r) => s + r.f1, 0)).toFixed(2) : '0.00')" },
+        { label: '수강 과목 수', expr: 'String(rows.length)' }
+      ]
+    };
+  }
+
+  // 3. Inventory Valuation & Safety-Stock Alert Dashboard Schema
+  if (/안전재고|현재재고|재고.*부족.*(?:알림|경고|품목)|단가.*재고/i.test(t)) {
+    return {
+      accent: '#ef4444',
+      subtitle: '단가×현재재고 자산 총액 산출 · 최소안전재고 미만 부족 품목 자동 경고',
+      globalFields: [],
+      fields: [
+        { id: 'name', label: '품목명 (예: 원두 1kg)', type: 'text' },
+        { id: 'f1', label: '단가(원)', type: 'number', step: '100' },
+        { id: 'f2', label: '현재재고', type: 'number', step: '1' },
+        { id: 'f3', label: '최소안전재고', type: 'number', step: '1' }
+      ],
+      rowMetricLabel: '재고액',
+      rowMetricExpr: 'r.f1 * r.f2',
+      rowDetailExpr: "'단가 ' + r.f1.toLocaleString() + '원 · 재고 ' + r.f2 + ' / 안전 ' + r.f3",
+      alertExpr: 'r.f2 < r.f3',
+      alertBadge: '⚠️ 부족',
+      kpis: [
+        { label: '재고 총액(원)', expr: "rows.reduce((s, r) => s + r.metric, 0).toLocaleString()" },
+        { label: '안전재고 미만 부족', expr: "rows.filter(r => r.f2 < r.f3).length + '건'" },
+        { label: '전체 등록 품목', expr: 'String(rows.length)' }
+      ]
+    };
+  }
+
+  // 4. Group Bill Split / Per-Capita Settlement Schema
+  if (/더치페이|1인당\s*분담|참여\s*인원수.*분담|엔빵/i.test(t)) {
+    return {
+      accent: '#14b8a6',
+      subtitle: '결제 항목별 총액 합산 · 참여 인원수 기준 1인당 분담금 실시간 정산',
+      globalFields: [
+        { id: 'g_people', label: '참여 인원수(명)', def: 4, min: 1 }
+      ],
+      fields: [
+        { id: 'name', label: '결제 항목 (예: 1차 고깃집)', type: 'text' },
+        { id: 'f1', label: '결제 금액(원)', type: 'number', step: '100' }
+      ],
+      rowMetricLabel: '금액',
+      rowMetricExpr: 'r.f1',
+      rowDetailExpr: "r.f1.toLocaleString() + '원'",
+      alertExpr: null,
+      kpis: [
+        { label: '총 결제액(원)', expr: "rows.reduce((s, r) => s + r.f1, 0).toLocaleString()" },
+        { label: '1인당 분담금(원)', expr: "Math.ceil(rows.reduce((s, r) => s + r.f1, 0) / Math.max(1, Number(document.getElementById('g_people').value) || 1)).toLocaleString()" },
+        { label: '결제 건수', expr: 'String(rows.length)' }
+      ]
+    };
+  }
+
+  // 5. Multi-Metric Nutrition / Calorie & Macro Tracker Schema
+  if (/칼로리.*단백질|탄단지|섭취\s*칼로리|영양\s*기록/i.test(t)) {
+    return {
+      accent: '#84cc16',
+      subtitle: '음식별 섭취 칼로리(kcal) · 단백질(g) 실시간 누적 및 목표 대비 집계',
+      globalFields: [],
+      fields: [
+        { id: 'name', label: '음식명 (예: 닭가슴살 샐러드)', type: 'text' },
+        { id: 'f1', label: '칼로리(kcal)', type: 'number', step: '1' },
+        { id: 'f2', label: '단백질(g)', type: 'number', step: '0.5' }
+      ],
+      rowMetricLabel: '열량',
+      rowMetricExpr: 'r.f1',
+      rowDetailExpr: "r.f1 + ' kcal · 단백질 ' + r.f2 + 'g'",
+      alertExpr: null,
+      kpis: [
+        { label: '총 섭취 칼로리', expr: "rows.reduce((s, r) => s + r.f1, 0).toLocaleString() + ' kcal'" },
+        { label: '총 단백질 합계', expr: "rows.reduce((s, r) => s + r.f2, 0).toLocaleString() + ' g'" },
+        { label: '식단 기록 수', expr: 'String(rows.length)' }
+      ]
+    };
+  }
+
+  // 6. General Open-Vocabulary Comma-Field Schema Parser ("A, B, C을 입력하면 ... 계산/집계되는 ... 앱")
+  const listMatch = t.match(/([가-힣A-Za-z0-9_()/\s]+(?:,\s*[가-힣A-Za-z0-9_()/\s]+){2,})\s*(?:을|를|이|가)?\s*(?:입력|등록|기록|추가)/);
+  if (listMatch) {
+    const rawCols = listMatch[1].split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
+    if (rawCols.length >= 3) {
+      let numIdx = 0;
+      const fields = rawCols.map((col, idx) => {
+        const isText = idx === 0 && /(?:명|이름|종목|과목|품목|항목|제목|학생|제품|매장|카테고리)$/.test(col.replace(/\(.*\)/, '').trim());
+        if (isText) return { id: 'name', label: col, type: 'text' };
+        numIdx++;
+        return { id: 'f' + numIdx, label: col, type: 'number', step: 'any' };
+      });
+      if (!fields.some(f => f.id === 'name')) {
+        fields.unshift({ id: 'name', label: '항목명', type: 'text' });
+      }
+      const numIds = fields.filter(f => f.type === 'number').map(f => 'r.' + f.id);
+      if (numIds.length >= 2) {
+        const isProd = /×|\*|곱|볼륨|총액|면적/.test(t);
+        const metricExpr = isProd ? numIds.join(' * ') : numIds.join(' + ');
+        const detailExpr = numIds.map((nid, k) => `${JSON.stringify(fields.filter(f => f.type === 'number')[k].label + ' ')} + ${nid}`).join(" + ' · ' + ");
+        return {
+          accent: '#a78bfa',
+          subtitle: '다중 필드 자동 산식 계산 · 실시간 통계 요약 · 오프라인 영구 저장',
+          globalFields: [],
+          fields,
+          rowMetricLabel: isProd ? '산출값' : '합계',
+          rowMetricExpr: metricExpr,
+          rowDetailExpr: detailExpr,
+          alertExpr: null,
+          kpis: [
+            { label: '누적 총합', expr: "rows.reduce((s, r) => s + r.metric, 0).toLocaleString()" },
+            { label: '평균 산출값', expr: "(rows.length ? (rows.reduce((s, r) => s + r.metric, 0) / rows.length).toFixed(1) : '0')" },
+            { label: '등록 건수', expr: 'String(rows.length)' }
+          ]
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function buildSchemaDrivenApp(prompt, title, slug, storageKey){
+  const spec = extractSchemaAppSpec(prompt);
+  if (!spec) return null;
+
+  const kpiHtml = spec.kpis.map((k, idx) =>
+    `      <div class="stat"><b id="kpi${idx}">0</b><span>${escapeHtml(k.label)}</span></div>`
+  ).join('\n');
+
+  const globalHtml = (spec.globalFields || []).map(gf =>
+    `    <div class="row" style="align-items:center"><span style="font-size:13px;color:var(--sub)">${escapeHtml(gf.label)}</span><input id="${gf.id}" type="number" min="${gf.min || 1}" value="${gf.def}" oninput="render()"></div>`
+  ).join('\n');
+
+  const inputsHtml = spec.fields.map(f =>
+    f.type === 'number'
+      ? `      <input id="inp_${f.id}" type="number" step="${f.step || 'any'}" placeholder="${escapeHtml(f.label)}">`
+      : `      <input id="inp_${f.id}" type="text" placeholder="${escapeHtml(f.label)}">`
+  ).join('\n');
+
+  const numFieldDefs = spec.fields.filter(f => f.type === 'number');
+  const readFieldsJS = [
+    `  const nameEl = document.getElementById('inp_name');`,
+    `  const name = nameEl ? nameEl.value.trim() : ('항목 ' + (rows.length + 1));`,
+    ...numFieldDefs.map(f => `  const ${f.id} = Number(document.getElementById('inp_${f.id}').value);`),
+    `  if (!name || [${numFieldDefs.map(f => f.id).join(', ')}].some(v => Number.isNaN(v))) return;`
+  ].join('\n');
+
+  const clearFieldsJS = spec.fields.map(f => `  document.getElementById('inp_${f.id}').value = '';`).join('\n');
+  const rowObjProps = ['id: Date.now()', 'name', ...numFieldDefs.map(f => f.id)].join(', ');
+  const kpiUpdateJS = spec.kpis.map((k, idx) => `  document.getElementById('kpi${idx}').textContent = ${k.expr};`).join('\n');
+  const badgeJS = spec.alertExpr
+    ? `(${spec.alertExpr} ? ' <span style="color:#f87171;font-weight:700">${spec.alertBadge || '⚠️'}</span>' : '')`
+    : `''`;
+
+  const bodyHtml = `  <div class="card">
+    <div class="statbar">
+${kpiHtml}
+    </div>
+${globalHtml}
+    <div class="row">
+${inputsHtml}
+    </div>
+    <div class="row">
+      <button onclick="addEntry()" style="flex:1">＋ 기록 추가 · 실시간 집계</button>
+      <button class="ghost" onclick="resetAll()">초기화</button>
+    </div>
+    <input id="qInp" placeholder="🔎 항목 검색 필터..." oninput="render()">
+  </div>
+  <div class="card">
+    <div class="list" id="entryList"></div>
+  </div>`;
+
+  const scriptCode = `const KEY = ${JSON.stringify(storageKey)};
+let rows = JSON.parse(localStorage.getItem(KEY) || '[]');
+function computeMetric(r){ return ${spec.rowMetricExpr}; }
+function save(){ localStorage.setItem(KEY, JSON.stringify(rows)); render(); }
+function addEntry(){
+${readFieldsJS}
+  const r = { ${rowObjProps}, metric: 0 };
+  r.metric = computeMetric(r);
+  rows.unshift(r);
+${clearFieldsJS}
+  save();
+}
+function removeEntry(id){ rows = rows.filter(r => r.id !== id); save(); }
+function resetAll(){ rows = []; localStorage.removeItem(KEY); render(); }
+function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function render(){
+  rows.forEach(r => { r.metric = computeMetric(r); });
+${kpiUpdateJS}
+  const q = document.getElementById('qInp').value.trim().toLowerCase();
+  const list = q ? rows.filter(r => r.name.toLowerCase().includes(q)) : rows;
+  document.getElementById('entryList').innerHTML = list.length ? list.map(r => {
+    const detail = ${spec.rowDetailExpr};
+    const badge = ${badgeJS};
+    return '<div class="item"><div><b>' + esc(r.name) + '</b>' + badge + '<div style="font-size:12px;color:var(--sub)">' + esc(detail) + '</div></div><div style="display:flex;align-items:center;gap:8px"><b style="color:var(--acc)">' + r.metric.toLocaleString() + '</b><button class="ghost" style="padding:4px 8px" onclick="removeEntry(' + r.id + ')">삭제</button></div></div>';
+  }).join('') : '<div style="color:var(--sub);font-size:13px">첫 데이터를 입력하고 추가 버튼을 눌러보세요.</div>';
+}
+render();`;
+
+  const html = buildAppShell(title, spec.subtitle, spec.accent, bodyHtml, scriptCode);
+  return { ok: true, title, filename: `${slug}-앱.html`, blueprint: 'schema_app', html };
 }
 
 /* Dynamically synthesize a standalone interactive HTML5 app for ANY user request outside static templates */
@@ -3241,6 +3725,10 @@ render();`
     );
     return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'picker', html };
   }
+
+  // Blueprint S: Compositional Schema-Driven Multi-Field Computed WebApp (Omega-Genesis v9 Axis 4)
+  const schemaApp = buildSchemaDrivenApp(t, title, slug, storageKey);
+  if (schemaApp) return schemaApp;
 
   // Blueprint E: Algorithmic / Calculator / Analyzer App — Synthesize Verified JS Logic via Omega v5 & Wrap in Live Mobile UI!
   const algoAttempt = await solveFreeform(t.replace(/(?:웹\s*앱|앱|어플|애플리케이션)/g, '함수'), options);

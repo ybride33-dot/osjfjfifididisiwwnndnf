@@ -16,6 +16,7 @@ importScripts(
   './coding-freeform.js',
   './coding-architect.js',
   './coding-narrative.js',
+  './coding-skeleton.js',
   './coding-mutant.js'
 );
 
