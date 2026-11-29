@@ -11,27 +11,30 @@ const AST_MOD = (typeof module !== 'undefined' && module.exports)
 const SYN_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-synthesizer')
   : root.JVSCodingSynthesizer;
+const PARSER_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-js-parser')
+  : root.JVSCodeParser;
 
-/* Compute subtree spans [startIdx, endIdxExclusive] and expected return type for every token in a valid AST */
+/* Compute subtree spans [startIdx, endIdxExclusive], lexical env, and expected return type for every token in a valid AST */
 function annotateSpans(tokens){
   const parsed = AST_MOD.parseAST(tokens);
   if (parsed.error) return null;
   const names = parsed.tokens;
   const spans = new Array(names.length);
   let cursor = 1;
-  function visit(expectedType, depth){
+  function visit(expectedType, env, depth){
     const idx = cursor++;
     const name = names[idx];
     const meta = AST_MOD.OP_BY_NAME[name];
     const childSpans = [];
-    for (const ct of meta.args) {
-      childSpans.push(visit(ct, depth + 1));
+    for (let i = 0; i < meta.args.length; i++) {
+      childSpans.push(visit(meta.args[i], AST_MOD.childEnvForSlot(meta, env, i), depth + 1));
     }
     const end = cursor;
-    spans[idx] = { idx, end, op:name, expectedType, depth, meta, childSpans };
+    spans[idx] = { idx, end, op:name, expectedType, env:env.slice(), depth, meta, childSpans };
     return spans[idx];
   }
-  visit(parsed.sig.ret, 0);
+  visit(parsed.sig.ret, [], 0);
   return { sig:parsed.sig, names, spans, parsed };
 }
 
@@ -48,7 +51,7 @@ function generateEditNeighbors(tokens, maxCandidates){
   const seen = new Set([names.join(' ')]);
 
   function pushCand(newTokens, dist, kind, detail){
-    if (out.length >= limit || newTokens.length > 24) return;
+    if (out.length >= limit || newTokens.length > 32) return;
     const key = newTokens.join(' ');
     if (seen.has(key)) return;
     const p = AST_MOD.parseAST(newTokens);
@@ -57,7 +60,7 @@ function generateEditNeighbors(tokens, maxCandidates){
     out.push({ tokens:p.tokens, parsed:p, editDistance:dist, kind, detail });
   }
 
-  // 1. Single-token type-preserving operator / constant / arg / lambda replacement (Edit Distance 1)
+  // 1. Single-token type-preserving operator / constant / arg / var / lambda replacement (Edit Distance 1)
   for (let i = 1; i < names.length && out.length < limit; i++) {
     const sp = spans[i];
     const curMeta = sp.meta;
@@ -69,8 +72,15 @@ function generateEditNeighbors(tokens, maxCandidates){
           next[i] = alt.name;
           pushCand(next, 1, 'arg-replace', `${i}번 위치 ${sp.op} → ${alt.name}`);
         }
+      } else if (alt.kind === 'var') {
+        if (curMeta.args.length === 0 && alt.varIndex < sp.env.length && sp.env[alt.varIndex] === sp.expectedType) {
+          const next = names.slice();
+          next[i] = alt.name;
+          pushCand(next, 1, 'var-replace', `${i}번 지역변수 ${sp.op} → ${alt.name}`);
+        }
       } else if (alt.ret === sp.expectedType && alt.args.length === curMeta.args.length &&
-                 alt.args.every((t, k) => t === curMeta.args[k])) {
+                 alt.args.every((t, k) => t === curMeta.args[k]) &&
+                 alt.kind === curMeta.kind) {
         const next = names.slice();
         next[i] = alt.name;
         pushCand(next, 1, 'op-mutate', `${i}번 연산자 ${sp.op} → ${alt.name}`);
@@ -124,7 +134,7 @@ function generateEditNeighbors(tokens, maxCandidates){
       const sp = subInfo.spans[i];
       if (sp.depth > 2) continue;
       for (const alt of AST_MOD.OPS) {
-        if (alt.name === sp.op || alt.kind === 'arg') continue;
+        if (alt.name === sp.op || alt.kind === 'arg' || alt.kind === 'var' || alt.kind !== sp.meta.kind) continue;
         if (alt.ret === sp.expectedType && alt.args.length === sp.meta.args.length &&
             alt.args.every((t, k) => t === sp.meta.args[k])) {
           const next = subInfo.names.slice();
@@ -342,41 +352,114 @@ function differentialAudit(tokensA, tokensB, count){
   return { equivalent:true, compared, counterexample:null };
 }
 
+/* Split `codeOrAst | [examplesJSON]` safely without breaking JS logical `||` operators */
+function splitDebugInput(text){
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '|') {
+      if (text[i + 1] === '|') { i++; continue; }
+      return { left:text.slice(0, i).trim(), right:text.slice(i + 1).trim() };
+    }
+  }
+  return { left:text, right:null };
+}
+
+function repairJS(jsCode, examples, options){
+  if (!PARSER_MOD || typeof PARSER_MOD.lowerJSToAST !== 'function') {
+    return { error:'JavaScript 역파서 모듈을 불러오지 못했습니다.' };
+  }
+  const lowered = PARSER_MOD.lowerJSToAST(jsCode, examples);
+  if (lowered.error) return { error:lowered.error };
+  if (!examples) {
+    const opt = PARSER_MOD.optimizeAST(lowered.parsed);
+    return {
+      repaired: true,
+      alreadyCorrect: true,
+      optimized: Boolean(opt && opt.optimized),
+      savedTokens: opt ? opt.savedTokens : 0,
+      beforeAST: lowered.ast,
+      afterAST: opt ? opt.afterAST : lowered.ast,
+      tokens: opt ? opt.afterTokens : lowered.tokens,
+      js: opt ? opt.js : AST_MOD.compileToJS(lowered.parsed)
+    };
+  }
+  const rep = repairAST(lowered.tokens, examples, options);
+  if (rep.error || !rep.repaired) return rep;
+  if (PARSER_MOD.optimizeAST) {
+    const opt = PARSER_MOD.optimizeAST(rep.tokens);
+    if (opt && !opt.error && opt.optimized) {
+      rep.tokens = opt.afterTokens;
+      rep.afterAST = opt.afterAST;
+      rep.js = opt.js;
+      rep.optimized = true;
+      rep.savedTokens = opt.savedTokens;
+    }
+  }
+  return rep;
+}
+
 function debugMessage(raw){
   const text = String(raw || '').trim();
-  const sep = text.indexOf('|');
-  if (sep === -1) {
-    return '❌ 사용법: 자비스 코딩 디버그 [AST 토큰열] | [예제 JSON]\n예: 자비스 코딩 디버그 SIG_ARR_TO_INT ARR_SUM ARR_FILTER PRED_ODD ARG0 | [{"args":[[1,2,3,4]],"output":6},{"args":[[2,5,6]],"output":8}]';
+  if (!text) {
+    return [
+      '🛠️ 자비스 자율 코드·AST 디버거 & 대수 최적화기 (v4 · Safe JS 역파서 내장)',
+      '· 실제 JS 함수 버그 수리: 자비스 코딩 디버그 function solution(arr) { return arr.filter(x => x % 2 !== 0).reduce((a, b) => a + b, 0); } | [{"args":[[1,2,3,4]],"output":6},{"args":[[2,5,6]],"output":8}]',
+      '· 실제 JS 정적 감사·최적화(무예제): 자비스 코딩 디버그 function solution(arr) { return [...arr].reverse().reverse().filter(x => x % 2 === 0).length; }',
+      '· 내부 AST 직접 수리: 자비스 코딩 디버그 SIG_ARR_TO_INT ARR_SUM ARR_FILTER PRED_ODD ARG0 | [{"args":[[1,2,3,4]],"output":6},{"args":[[2,5,6]],"output":8}]',
+      '※ eval/Function 없이 안전한 자체 파서로 JS를 타입 안전 AST로 역변환하여 200-입력 반례 퍼징·최소 패치·리팩토링을 수행합니다.'
+    ].join('\n');
   }
-  const rawTokens = text.slice(0, sep).trim().split(/[\s,]+/).filter(Boolean);
+
+  const { left, right } = splitDebugInput(text);
+  const isJS = Boolean(PARSER_MOD && PARSER_MOD.looksLikeJSCode(left));
+
+  // Mode A: Static JS Audit + Equivalence-Verified Algebraic Refactoring (no examples needed!)
+  if (right === null) {
+    if (!isJS) {
+      return '❌ 사용법: 자비스 코딩 디버그 [실제 JS 함수 또는 AST 토큰열] | [예제 JSON]\n예: 자비스 코딩 디버그 function solution(n) { let s = 0; for (let i = 1; i <= n; i++) s += i; return s; }';
+    }
+    const stat = repairJS(left, null);
+    if (stat.error) return '❌ ' + stat.error;
+    const stress = stressVerify(stat.tokens, 200);
+    const optLine = stat.optimized
+      ? `\n· ⚡ 대수적 리팩토링 적용 (토큰 ${stat.savedTokens}개 감축 · 120-입력 동치 검증 통과): ${stat.beforeAST} → ${stat.afterAST}`
+      : `\n· 구조 AST: ${stat.afterAST} (불필요한 중복 연산 없음)`;
+    const propLine = stress && stress.properties.length
+      ? `\n· 200-케이스 경계값 퍼징 (${stress.okRuns}/${stress.tested} 정상) · 불변성: ${stress.properties.join(', ')}`
+      : `\n· 200-케이스 경계값 퍼징 완료 (${stress ? stress.okRuns : 0}/${stress ? stress.tested : 200} 정상 반환)`;
+    return `🔍 자비스 실전 JS 정적 독해 · 200-케이스 감사 및 리팩토링 완료${optLine}${propLine}\n\n${stat.js}`;
+  }
+
   let examples;
   try {
-    examples = JSON.parse(text.slice(sep + 1).trim());
+    examples = JSON.parse(right);
   } catch (_) {
     return '❌ 파이프(|) 뒤의 예제 JSON 형식을 확인해 주세요.';
   }
-  const res = repairAST(rawTokens, examples);
+
+  const res = isJS ? repairJS(left, examples) : repairAST(left.split(/[\s,]+/).filter(Boolean), examples);
   if (res.error) return '❌ ' + res.error;
   const stress = res.repaired ? stressVerify(res.tokens, 200) : null;
   const propLine = stress && stress.properties.length
     ? `\n· 200-케이스 스트레스 퍼징 통과 (${stress.tested}개 입력) · 검증된 불변성: ${stress.properties.join(', ')}`
     : (stress ? `\n· 200-케이스 스트레스 퍼징 완료 (${stress.okRuns}/${stress.tested} 정상 반환)` : '');
+  const optBadge = res.optimized ? ` (+대수적 단순화 -${res.savedTokens}토큰)` : '';
 
   if (res.alreadyCorrect) {
-    return `✅ 자비스 자율 디버거 진단: 입력된 AST가 이미 모든 명세(${examples.length}개)를 통과합니다.\n· AST: ${res.afterAST}${propLine}\n\n${res.js}`;
+    return `✅ 자비스 자율 디버거 진단: 입력된 ${isJS ? 'JavaScript 함수' : 'AST'}가 이미 모든 명세(${examples.length}개)를 통과합니다.${optBadge}\n· AST: ${res.afterAST}${propLine}\n\n${res.js}`;
   }
   if (!res.repaired) {
     const f0 = res.failuresBefore[0];
     return `🔎 버그 감지 (예제 #${f0.index + 1} 입력 ${JSON.stringify(f0.args)}: 실제 ${JSON.stringify(f0.got)} ≠ 기대 ${JSON.stringify(f0.expected)})\n· ${res.evaluatedEdits.toLocaleString()}개 AST 패치 탐색에서도 모든 명세를 만족하는 수정본을 찾지 못했습니다.`;
   }
   const f0 = res.failuresBefore[0];
-  return `🛠️ 자비스 자율 AST 버그 위치추적 및 최소 패치 완료\n· 결함 증상: 예제 #${f0.index + 1} args=${JSON.stringify(f0.args)} → 버그 출력 ${JSON.stringify(f0.got)} ≠ 기대값 ${JSON.stringify(f0.expected)}\n· 수정 전 AST: ${res.beforeAST}\n· 수정 후 AST: ${res.afterAST}\n· 적용 패치 (편집거리 ${res.editDistance}, 검증 후보 ${res.evaluatedEdits}개): ${res.patchDetail}${propLine}\n\n${res.js}`;
+  return `🛠️ 자비스 자율 ${isJS ? 'JavaScript ' : 'AST '}버그 위치추적 및 최소 패치 완료${optBadge}\n· 결함 증상: 예제 #${f0.index + 1} args=${JSON.stringify(f0.args)} → 버그 출력 ${JSON.stringify(f0.got)} ≠ 기대값 ${JSON.stringify(f0.expected)}\n· 역변환 AST(버그): ${res.beforeAST}\n· 수리된 AST(정상): ${res.afterAST}\n· 적용 패치 (편집거리 ${res.editDistance}, 검증 후보 ${res.evaluatedEdits}개): ${res.patchDetail}${propLine}\n\n${res.js}`;
 }
 
 const api = {
   annotateSpans,
   generateEditNeighbors,
   repairAST,
+  repairJS,
   stressVerify,
   differentialAudit,
   debugMessage

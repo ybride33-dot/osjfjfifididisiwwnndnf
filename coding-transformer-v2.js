@@ -1,6 +1,6 @@
-/* J.A.R.V.I.S Omega Coding Transformer v3 (backward-compatible v2 API) —
- * Seq2Seq Subword+Token Bidirectional Encoder (2L) + Multi-Head Cross-Attention AST Decoder (3L) + Value Head
- * + Grammar-Constrained Value-Guided Beam Search + Autonomous AST Debugger + Meet-in-the-Middle / STUN CEGIS.
+/* J.A.R.V.I.S Omega Coding Transformer v4 (backward-compatible v2/v3 API) —
+ * Seq2Seq Subword+Token Bidirectional Encoder (2L) + Multi-Head Cross-Attention Scoped AST Decoder (3L) + Value Head
+ * + Teacher-Forced Neural-Symbolic Joint Reranker + DreamCoder Concept Library + Safe Real-JS Reverse Debugger + Loop/Fold CEGIS.
  * 100% locally trained from random init; zero external API; never executes raw JS.
  */
 (function(root){
@@ -15,6 +15,9 @@ const SYNTH_MOD = (typeof module !== 'undefined' && module.exports)
 const DBG_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-debugger')
   : root.JVSCodingDebugger;
+const LIB_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-library-learner')
+  : root.JVSLibraryLearner;
 
 const D = 96;
 const H = 4;
@@ -26,10 +29,10 @@ const Q = 384;
 const SUB_B = 512;
 const WORD_V = 1536;
 const SRC_CTX = 28;
-const CTX = 22;
+const CTX = 26;
 const VAL_H = 48;
-const VOCAB_OUT = AST_MOD.VOCAB_OUT;   // 173 (0..171 tokens + 172 EOS)
-const EMBED_N = AST_MOD.BOS_ID + 1;    // 174 (+ 173 BOS)
+const VOCAB_OUT = AST_MOD.VOCAB_OUT;   // 183 (0..181 tokens + 182 EOS)
+const EMBED_N = AST_MOD.BOS_ID + 1;    // 184 (+ 183 BOS)
 const EOS = AST_MOD.EOS_ID;
 const BOS = AST_MOD.BOS_ID;
 
@@ -160,7 +163,7 @@ function decodeTensorEntry(w){
 let cached = null, pending = null;
 
 function validate(data){
-  if (!data || data.schema !== 3 || !Array.isArray(data.tokens) || data.tokens.length !== AST_MOD.TOKENS.length) {
+  if (!data || data.schema !== 4 || !Array.isArray(data.tokens) || data.tokens.length !== AST_MOD.TOKENS.length) {
     return false;
   }
   if (!data.metadata || !data.weights || !data.word_vocab || typeof data.word_vocab !== 'object') {
@@ -179,7 +182,7 @@ function validate(data){
 }
 
 function prepare(data){
-  if (!validate(data)) throw new Error('오메가 트랜스포머 v3 가중치 형식이 올바르지 않습니다.');
+  if (!validate(data)) throw new Error('오메가 트랜스포머 v4 가중치 형식이 올바르지 않습니다.');
   const w = Object.create(null);
   for (const k of Object.keys(SHAPES)) {
     w[k] = decodeTensorEntry(data.weights[k]);
@@ -536,7 +539,45 @@ function logSoftmaxValid(logits, validIds){
   return out;
 }
 
-/* Grammar-Constrained + Value-Guided Beam Search */
+/* Teacher-Forced Neural-Symbolic Joint Scorer:
+ * Evaluates exact grammar-masked log P_neural(AST | prompt) + terminal Value Head + MDL Occam prior */
+function scoreAST(model, encCtxOrPrompt, tokensOrIds, mdlCost){
+  const parsed = tokensOrIds && tokensOrIds.sig ? tokensOrIds : AST_MOD.parseAST(tokensOrIds);
+  if (parsed.error) return null;
+  const seqIds = parsed.tokenIds.concat([EOS]);
+  if (seqIds.length > CTX) return null;
+  const encCtx = (encCtxOrPrompt && encCtxOrPrompt.crossKV)
+    ? encCtxOrPrompt
+    : encodeSource(model, String(encCtxOrPrompt || ''));
+  let kvCache = Array.from({ length: L }, () => ({ keys:[], vals:[] }));
+  let state = AST_MOD.initDecodeState();
+  let prevTok = BOS;
+  let logProb = 0;
+  let lastVal = 0.5;
+  for (let pos = 0; pos < seqIds.length; pos++) {
+    const targetId = seqIds[pos];
+    const validIds = AST_MOD.validNextTokenIds(state, CTX);
+    if (!validIds.includes(targetId)) return null;
+    const step = forwardStep(model, encCtx, kvCache, prevTok, pos);
+    const logProbs = logSoftmaxValid(step.logits, validIds);
+    logProb += logProbs.get(targetId);
+    lastVal = step.value;
+    kvCache = step.kvCache;
+    state = AST_MOD.advanceDecodeState(state, targetId);
+    prevTok = targetId;
+  }
+  const lenNorm = logProb / Math.pow(Math.max(1, parsed.tokenIds.length), 0.55);
+  const valTerm = 0.25 * Math.log(Math.max(0.05, lastVal));
+  const mdl = Number.isFinite(mdlCost) ? mdlCost : parsed.tokenIds.length;
+  const jointScore = lenNorm + valTerm - 0.10 * mdl;
+  return {
+    logProb: Number(logProb.toFixed(4)),
+    value: Number(lastVal.toFixed(4)),
+    jointScore: Number(jointScore.toFixed(4))
+  };
+}
+
+/* Grammar-Constrained + Value-Guided Scoped Beam Search */
 function beamSearch(model, prompt, beamWidth){
   const text = String(prompt || '').trim();
   if (!text || Array.from(text).length > 200) {
@@ -633,12 +674,34 @@ function beamSearch(model, prompt, beamWidth){
       parsed
     });
   }
-  return { candidates, tokenPrior };
+  return { candidates, tokenPrior, encCtx };
 }
 
 function generate(model, prompt){
   const res = beamSearch(model, prompt, 1);
   return res.candidates.length ? res.candidates[0] : null;
+}
+
+/* Rerank multiple specification-verified CEGIS ASTs using Joint Neural-Symbolic Likelihood + Value + MDL */
+function rerankVerifiedCandidates(model, encCtx, matches){
+  if (!Array.isArray(matches) || matches.length <= 1) return matches;
+  const pool = matches.slice(0, 8).map((cand, origIdx) => {
+    const sc = scoreAST(model, encCtx, cand.parsed || cand.tokens, cand.cost);
+    return {
+      cand,
+      origIdx,
+      jointScore: sc ? sc.jointScore : (-50 - (cand.cost || cand.tokens.length)),
+      neuralLogProb: sc ? sc.logProb : null,
+      neuralValue: sc ? sc.value : null
+    };
+  });
+  pool.sort((a, b) => (b.jointScore - a.jointScore) || (a.origIdx - b.origIdx));
+  return pool.map(item => Object.assign({}, item.cand, {
+    jointScore: item.jointScore,
+    neuralLogProb: item.neuralLogProb,
+    neuralValue: item.neuralValue,
+    rerankedFrom: item.origIdx + 1
+  }));
 }
 
 /* Full Neuro-Symbolic Solve Pipeline:
@@ -770,18 +833,35 @@ async function solve(raw, options){
     }
   }
 
-  // 5. Meet-in-the-Middle + STUN Conditional + Neural-Prior-Guided CEGIS Synthesis
+  // 5. Meet-in-the-Middle + STUN Conditional + Loop/Fold + Concept Library CEGIS + Joint Neural-Symbolic Reranker
+  const learnedConcepts = (Array.isArray(opts.concepts) && opts.concepts.length)
+    ? opts.concepts
+    : ((LIB_MOD && typeof LIB_MOD.readConcepts === 'function') ? LIB_MOD.readConcepts(opts.storage) : []);
   const synth = SYNTH_MOD.synthesizeFromExamples(examples, {
     maxSize: 5,
-    maxEvals: 5500,
-    tokenPrior: beam.tokenPrior
+    maxEvals: 6500,
+    maxMatches: 8,
+    tokenPrior: beam.tokenPrior,
+    concepts: learnedConcepts
   });
 
   if (!synth.error && synth.matches.length > 0) {
-    const repaired = synth.matches[0];
+    const reranked = rerankVerifiedCandidates(model, beam.encCtx, synth.matches);
+    const repaired = reranked[0];
+    let disambiguation = synth.disambiguation;
+    if (reranked.length >= 2 && reranked[0].parsed && reranked[1].parsed) {
+      disambiguation = SYNTH_MOD.findDistinguishingInput(reranked[0].parsed, reranked[1].parsed);
+    }
     const v = SYNTH_MOD.verifyAST(repaired.tokens, examples);
     if (opts.storage && examples.length >= 2) {
       SYNTH_MOD.saveSkill(opts.storage, prompt, repaired.tokens, examples.length);
+      if (LIB_MOD && typeof LIB_MOD.extractConcepts === 'function' && repaired.tokens.length >= 5) {
+        const allSkills = SYNTH_MOD.loadSkillMemory(opts.storage);
+        if (allSkills.length >= 2) {
+          const discovered = LIB_MOD.extractConcepts(allSkills, { minSupport:2, minSavedTokens:1 });
+          if (discovered.length) LIB_MOD.saveConcepts(opts.storage, discovered);
+        }
+      }
     }
     return {
       mode: 'cegis_synthesized',
@@ -792,7 +872,7 @@ async function solve(raw, options){
       verification: v,
       synthEvaluated: synth.evaluated,
       synthMatches: synth.matches.length,
-      disambiguation: synth.disambiguation,
+      disambiguation,
       candidatesCount: beam.candidates.length
     };
   }
@@ -811,13 +891,13 @@ async function requestMessage(raw, options){
   try {
     const r = await solve(raw, options);
     if (r.error) return '❌ ' + r.error;
-    const lines = [`🧬 자비스 오메가 신경망-기호 코딩 엔진 v3 (Seq2Seq Cross-Attention + Value + CEGIS)`];
+    const lines = [`🧬 자비스 오메가 신경망-기호 코딩 엔진 v4 (Scoped LET·FOLD + Joint Reranker + CEGIS)`];
     lines.push(`· 요청: ${r.prompt}`);
 
     if (r.mode === 'memory' || r.mode === 'memory_verified') {
       lines.push(`· 경로: 로컬 검증 기억 저장소 적중 (${r.selected.examplesCount}개 예제로 검증된 스킬)`);
     } else if (r.mode === 'neural_beam') {
-      lines.push(`· 경로: Seq2Seq 교차어텐션 + 가치함수(Value=${r.selected.value}) 문법 제약 Beam Search (상위 ${r.candidatesCount}후보 중 1순위, 종합 점수 ${r.selected.score})`);
+      lines.push(`· 경로: Seq2Seq 교차어텐션 + 가치함수(Value=${r.selected.value}) 스코프 문법 제약 Beam Search (상위 ${r.candidatesCount}후보 중 1순위, 종합 점수 ${r.selected.score})`);
     } else if (r.mode === 'beam_top1_verified') {
       lines.push(`· 경로: 교차어텐션 트랜스포머 1순위 후보가 모든 예제(${r.verification.pass}/${r.verification.total}) 즉시 통과`);
     } else if (r.mode === 'beam_rerank_verified') {
@@ -825,7 +905,10 @@ async function requestMessage(raw, options){
     } else if (r.mode === 'debugger_repaired') {
       lines.push(`· 경로: 신경망 후보 결함 감지 → 자율 AST 디버거가 최소 패치(${r.patchDetail})로 예제(${r.verification.pass}/${r.verification.total}) 즉시 수리`);
     } else if (r.mode === 'cegis_synthesized') {
-      lines.push(`· 경로: 신경망 Beam 불일치 → 양방향 대수 역원(Meet-in-the-Middle) + 조건부(STUN) CEGIS 합성기(${r.synthEvaluated.toLocaleString()}개 AST 탐색)가 예제(${r.verification.pass}/${r.verification.total}) 통과 프로그램 자동 합성`);
+      const rerankNote = r.selected && r.selected.rerankedFrom && r.selected.rerankedFrom > 1
+        ? ` + 신경망-기호 결합 재순위화(${r.selected.rerankedFrom}→1위)`
+        : '';
+      lines.push(`· 경로: 신경망 Beam 불일치 → 루프·지역변수·조건부 CEGIS 합성기(${r.synthEvaluated.toLocaleString()}개 AST 탐색)${rerankNote}가 예제(${r.verification.pass}/${r.verification.total}) 통과 프로그램 자동 합성`);
     } else {
       const vText = r.verification && !r.verification.error ? `${r.verification.pass}/${r.verification.total}` : '보류';
       lines.push(`· 경로: 예제 일치 후보 미발견 (1순위 일치율 ${vText}, CEGIS ${r.synthEvaluated.toLocaleString()}개 탐색 실패)`);
@@ -846,7 +929,7 @@ async function requestMessage(raw, options){
     lines.push('');
     lines.push(r.selected.js);
     lines.push('');
-    lines.push('※ 100% 자체 학습 Seq2Seq 교차어텐션 트랜스포머 v3 + 가치헤드 + 제한 AST 검증기·디버거 결과입니다. 임의 JS를 자동 실행하지 않으며, 유한한 예제 통과가 모든 미지의 입력에 대한 수학적 증명을 뜻하지는 않습니다.');
+    lines.push('※ 100% 자체 학습 Seq2Seq 교차어텐션 트랜스포머 v4 + 지역변수(LET)·제한루프(FOLD/LOOP) AST 검증기 + 실전 JS 역파서·디버거 결과입니다. 임의 JS를 자동 실행하지 않으며, 유한한 예제 통과가 모든 미지의 입력에 대한 수학적 증명을 뜻하지는 않습니다.');
     return lines.join('\n');
   } catch (e) {
     return '❌ ' + (e && e.message || '오메가 코딩 모델 처리 중 오류가 발생했습니다.');
@@ -859,22 +942,24 @@ async function report(fetcher){
     const sp = m.selfplay || {};
     const ob = m.omega_benchmark || {};
     const hb = m.hard_benchmark || {};
+    const lb = m.loops_benchmark || {};
     const v1b = m.v1_benchmark || {};
     return [
-      '🧬 자비스 오메가 코딩 초지능 연구 보고 (v3 · Seq2Seq Cross-Attention + Value + Debugger + STUN CEGIS)',
-      `· 아키텍처: 양방향 인코더 ${m.enc_layers}층 + 교차어텐션 인과 디코더 ${m.layers}층 + 가치헤드(Value) (차원 ${m.dimension}, 헤드 ${m.heads}, FF ${m.ff}), 가중치 ${m.parameters.toLocaleString()}개 (Int8 양자화)`,
-      `· 표현 방식: ${m.vocab_tokens}종 타입 안전 전위 AST 토큰 (${AST_MOD.SIGNATURES.length}개 다중 인자 시그니처) + 문법 제약·가치 유도 Beam Search (문법·타입 오류 0%)`,
-      `· 1단계 조합 문법 지도학습: 기초 ${m.supervised_tasks}종 + 조합 ${m.compositional_tasks}종 = 총 ${(m.supervised_tasks + m.compositional_tasks).toLocaleString()}종 AST 과업 (${m.supervised_prompts.toLocaleString()}개 한국어 요청, 벤치마크 신유형 AST와 0% 중복)`,
-      `· 2단계 자기개선(Self-Play + Value 학습): 정답 코드 없이 입출력 검증기만으로 미학습 과업 ${sp.challenges || 0}종 탐색 → ${sp.rounds || 0}라운드 동안 ${sp.discovered_tasks || 0}/${sp.challenges || 0}종 자율 발견 + 실패 궤적 대조 가치함수 학습`,
-      `· 동결 오메가 v1 벤치마크 (72문제, v2 대비 정면 비교):`,
+      '🧬 자비스 오메가 코딩 초지능 연구 보고 (v4 · LET·FOLD 스코프 AST + 실전 JS 디버거 + 개념학습·자율 챌린저)',
+      `· 아키텍처: 양방향 인코더 ${m.enc_layers}층 + 렉시컬 스코프 교차어텐션 디코더 ${m.layers}층 + 가치헤드 + 결합 재순위화기 (차원 ${m.dimension}, 헤드 ${m.heads}, FF ${m.ff}), 가중치 ${m.parameters.toLocaleString()}개 (Int8 양자화)`,
+      `· 표현 방식: ${m.vocab_tokens}종 타입·스코프 안전 전위 AST 토큰 (${AST_MOD.SIGNATURES.length}개 시그니처, LET 지역변수·FOLD/LOOP/SCAN 상태누산 루프 포함) + 문법 제약 Beam Search (문법·타입·미선언 변수 오류 0%)`,
+      `· 1단계 조합·루프 문법 지도학습: 기초 ${m.supervised_tasks}종 + 조합·루프 ${m.compositional_tasks}종 = 총 ${(m.supervised_tasks + m.compositional_tasks).toLocaleString()}종 AST 과업 (${m.supervised_prompts.toLocaleString()}개 한국어 요청, 벤치마크 신유형 AST와 0% 중복)`,
+      `· 2단계 자율 챌린저 Self-Play + 개념(매크로) 발견: 지정 문제 ${sp.challenges || 0}종(${sp.discovered_tasks || 0}종 해결) + 자율 창작 챌린지 ${sp.autonomous_challenges || 0}종(${sp.autonomous_solved || 0}종 해결) · 추출 재사용 개념 ${sp.discovered_concepts || 0}종`,
+      `· 동결 오메가 v1 벤치마크 (72문제):`,
       `  - 학습 유형 새 표현(32): Pass@1 ${ob.tier1_pass1}/${ob.tier1_total} · Beam@8 ${ob.tier1_pass8}/${ob.tier1_total} · +디버거·CEGIS ${ob.tier1_cegis}/${ob.tier1_total}`,
       `  - Self-Play 자율 발견(20): 학습 전 ${ob.tier2_pre_sp_pass1}/${ob.tier2_total} → 자기개선 후 Pass@1 ${ob.tier2_pass1}/${ob.tier2_total} · Beam@8 ${ob.tier2_pass8}/${ob.tier2_total} · +CEGIS ${ob.tier2_cegis}/${ob.tier2_total}`,
       `  - 완전 미학습 신유형 조합(20): Pass@1 ${ob.tier3_pass1}/${ob.tier3_total} · Beam@8 ${ob.tier3_pass8}/${ob.tier3_total} · +양방향·조건부 CEGIS ${ob.tier3_cegis}/${ob.tier3_total}`,
-      `· 신규 고난도 Stage-3/4 알고리즘·다중인자·조건문 벤치마크 (40문제):`,
-      `  - 고급 알고리즘·2배열(20): Pass@1 ${hb.tier4a_pass1 || 0}/${hb.tier4a_total || 20} · Beam@8 ${hb.tier4a_pass8 || 0}/${hb.tier4a_total || 20} · +CEGIS ${hb.tier4a_cegis || 0}/${hb.tier4a_total || 20}`,
-      `  - 미학습 복합·IF 분기(20): Pass@1 ${hb.tier4b_pass1 || 0}/${hb.tier4b_total || 20} · Beam@8 ${hb.tier4b_pass8 || 0}/${hb.tier4b_total || 20} · +CEGIS ${hb.tier4b_cegis || 0}/${hb.tier4b_total || 20}`,
-      `· 기존 50문제 벤치마크(v1 비교): 구 MLP 15/50 → v1 트랜스포머 30/50 → 오메가 v3 Pass@1 ${v1b.pass1 || 0}/50, +CEGIS ${v1b.cegis || 0}/50`,
-      '· 명령: “자비스 코딩 오메가 도움말”, “자비스 코딩 디버그 [AST] | [예제]”, “자비스 코딩 오메가 [요청] | [예제]”',
+      `· 동결 고난도 알고리즘·조건문 벤치마크 (40문제): Pass@1 ${(hb.tier4a_pass1 || 0) + (hb.tier4b_pass1 || 0)}/40 · Beam@8 ${(hb.tier4a_pass8 || 0) + (hb.tier4b_pass8 || 0)}/40 · +CEGIS ${(hb.tier4a_cegis || 0) + (hb.tier4b_cegis || 0)}/40`,
+      `· 신규 Stage-4 스코프 변수(LET)·상태 루프(FOLD/LOOP/SCAN)·경계방어 벤치마크 (30문제):`,
+      `  - 학습 루프·LET 새 표현(15): Pass@1 ${lb.tier5a_pass1 || 0}/${lb.tier5a_total || 15} · Beam@8 ${lb.tier5a_pass8 || 0}/${lb.tier5a_total || 15} · +루프·결합재순위 CEGIS ${lb.tier5a_cegis || 0}/${lb.tier5a_total || 15}`,
+      `  - 미학습 루프·점화식·배열/문자열 분기(15): Pass@1 ${lb.tier5b_pass1 || 0}/${lb.tier5b_total || 15} · Beam@8 ${lb.tier5b_pass8 || 0}/${lb.tier5b_total || 15} · +루프·결합재순위 CEGIS ${lb.tier5b_cegis || 0}/${lb.tier5b_total || 15}`,
+      `· 기존 50문제 벤치마크(세대 비교): Gen1 MLP 15/50 → Gen2 v1 30/50 → 오메가 v4 Pass@1 ${v1b.pass1 || 0}/50, +CEGIS ${v1b.cegis || 0}/50`,
+      '· 명령: “자비스 코딩 오메가 도움말”, “자비스 코딩 디버그 [실제 JS 함수 또는 AST] | [예제]”, “자비스 코딩 진화”, “자비스 코딩 개념”',
       '※ 외부 AI·클라우드 API 무의존 100% 자체 가중치·엔진입니다. 표현 가능한 연산은 정의된 타입 안전 AST 어휘 안으로 제한되며 범용 시스템 프로그래밍 전체를 대체하지는 않습니다.'
     ].join('\n');
   } catch (_) {
@@ -885,11 +970,13 @@ async function report(fetcher){
 function selfTestMessage(){
   const checks = [
     ['짝수 제곱 합 파이프라인', ['SIG_ARR_TO_INT','ARR_SUM','ARR_MAP','FN_SQ','ARR_FILTER','PRED_EVEN','ARG0'], [[-3, 2, 4, 1]], 20],
-    ['두 배열 교집합 오름차순', ['SIG_ARR2_TO_ARR','ARR_SORT_ASC','ARR_INTERSECT','ARG0','ARG1'], [[5, 2, 3, 5], [3, 5, 1]], [3, 5]],
-    ['슬라이딩 윈도우 최대 구간합', ['SIG_ARR_INT_TO_INT','ARR_SLIDING_MAX','ARG0','ARG1'], [[1, 4, 2, 10, 2, 3], 3], 16],
-    ['런렝스 압축(RLE)', ['SIG_STR_TO_STR','STR_RLE','ARG0'], ['aaabbc'], 'a3b2c1'],
-    ['STUN 조건부 IF_INT + 양방향 CEGIS 합성', null, null, null],
-    ['자율 AST 버그 위치추적 디버거', 'debug', null, null]
+    ['LET 지역변수 재사용 (s=sum(a); s*s+s)', ['SIG_ARR_TO_INT','LET_INT','ARR_SUM','ARG0','ADD','MUL','VAR0','VAR0','VAR0'], [[1, 2, 3]], 42],
+    ['FOLD_ARR 호너 다항식 누산 (acc*x+elem)', ['SIG_ARR_INT_TO_INT','FOLD_ARR','ARG0','C_0','ADD','MUL','VAR0','ARG1','VAR1'], [[2, 3, 5], 10], 235],
+    ['LOOP_RANGE 약수의 합 (1..n 조건 누산)', ['SIG_INT_TO_INT','LOOP_RANGE','ARG0','C_0','IF_INT','EQ_INT','MOD','ARG0','VAR1','C_0','ADD','VAR0','VAR1','VAR0'], [12], 28],
+    ['SCAN_ARR 누적 접두합 배열 생성', ['SIG_ARR_TO_ARR','SCAN_ARR','ARG0','C_0','ADD','VAR0','VAR1'], [[2, 5, -1, 4]], [2, 7, 6, 10]],
+    ['STUN 조건부 IF_INT + 루프 CEGIS 합성', null, null, null],
+    ['실전 JS 함수 역파싱 버그 수리 & 리팩토링', 'js_debug', null, null],
+    ['DreamCoder 개념 압축 + 자율 챌린저 진화', 'concept_evo', null, null]
   ];
   let ok = 0;
   const lines = [];
@@ -899,14 +986,19 @@ function selfTestMessage(){
       const pass = AST_MOD.deepEqual(got, expected);
       if (pass) ok++;
       lines.push(`${pass ? '✅' : '❌'} ${label}: ${JSON.stringify(got)}`);
-    } else if (toks === 'debug' && DBG_MOD) {
-      const r = DBG_MOD.repairAST(
-        ['SIG_ARR_TO_INT','ARR_SUM','ARR_FILTER','PRED_ODD','ARG0'],
-        [{ args:[[1, 2, 3, 4]], output:6 }, { args:[[2, 5, 6]], output:8 }]
+    } else if (toks === 'js_debug' && DBG_MOD && typeof DBG_MOD.repairJS === 'function') {
+      const r = DBG_MOD.repairJS(
+        'function solution(arr, k) { let s = 0; for (const x of arr) { if (x < k) s += x; } return s; }',
+        [{ args:[[1, 5, 8, 2], 4], output:13 }, { args:[[10, 3, 7], 5], output:17 }]
       );
-      const pass = Boolean(r && r.repaired && AST_MOD.run(r.tokens, [[4, 7, 10]]) === 14);
+      const pass = Boolean(r && r.repaired && AST_MOD.run(r.tokens, [[2, 6, 9, 4], 5]) === 15);
       if (pass) ok++;
       lines.push(`${pass ? '✅' : '❌'} ${label}: ${r && r.repaired ? r.patchDetail : '실패'}`);
+    } else if (toks === 'concept_evo' && LIB_MOD) {
+      const evo = LIB_MOD.runEvolutionCycle({ count:2, seed:20261128 });
+      const pass = Boolean(evo && evo.solvedCount === 2);
+      if (pass) ok++;
+      lines.push(`${pass ? '✅' : '❌'} ${label}: 자율 과업 ${evo ? evo.solvedCount : 0}/${evo ? (evo.challengesCount || 2) : 2} 해결`);
     } else {
       const s = SYNTH_MOD.synthesizeFromExamples([
         { args:[6], output:3 },
@@ -919,20 +1011,21 @@ function selfTestMessage(){
       lines.push(`${pass ? '✅' : '❌'} ${label}: ${s.matches[0] ? s.matches[0].ast : '실패'}`);
     }
   }
-  return `🧪 자비스 오메가 v3 신경망-기호 코딩·합성·디버거 자체 점검 ${ok}/${checks.length}\n` + lines.join('\n') +
-    '\n※ 제한된 안전 AST 인터프리터, 양방향·조건부 CEGIS 합성기, 자율 디버거의 오프라인 즉시 검증입니다.';
+  return `🧪 자비스 오메가 v4 신경망-기호·루프·JS역파서·자율진화 자체 점검 ${ok}/${checks.length}\n` + lines.join('\n') +
+    '\n※ 제한된 안전 스코프 AST 인터프리터, 루프·조건부 CEGIS 합성기, 무실행 JS 역파서·디버거, 개념 학습기의 오프라인 즉시 검증입니다.';
 }
 
 function help(){
   return [
-    '🧬 자비스 오메가 코딩 엔진 v3 (Seq2Seq Cross-Attention + Value + Debugger + STUN CEGIS)',
-    '· 자연어+검증 생성: 자비스 코딩 오메가 두 배열의 교집합 원소 합계를 구해줘 | [{"args":[[1,2,4],[2,4,6]],"output":6}]',
-    '· 자연어 단독 생성: 자비스 코딩 오메가 문자열을 런렝스 인코딩(RLE)으로 압축해줘',
-    '· 순수 입출력 합성(IF 분기 지원): 자비스 코딩 오메가 합성 [{"args":[6],"output":3},{"args":[5],"output":16},{"args":[10],"output":5},{"args":[3],"output":10}]',
-    '· 자율 버그 위치추적 수리: 자비스 코딩 디버그 SIG_ARR_TO_INT ARR_SUM ARR_FILTER PRED_ODD ARG0 | [{"args":[[1,2,3,4]],"output":6},{"args":[[2,5,6]],"output":8}]',
-    '· 연구·성능 보고서: 자비스 코딩 오메가 보고',
-    '· 엔진 자체 점검: 자비스 코딩 오메가 시험',
-    '※ 외부 API 없이 100% 자체 가중치와 안전 AST 인터프리터로만 동작합니다.'
+    '🧬 자비스 오메가 코딩 엔진 v4 (LET·FOLD 스코프 AST + 실전 JS 디버거 + 개념학습·자율진화)',
+    '· 자연어+검증 생성: 자비스 코딩 오메가 배열 다항식을 호너 법칙으로 계산해줘 | [{"args":[[2,3,5],10],"output":235},{"args":[[1,-2,1],3],"output":4}]',
+    '· 자연어 단독 생성: 자비스 코딩 오메가 자연수 n의 모든 약수의 합을 구해줘',
+    '· 순수 입출력 합성(루프·IF 지원): 자비스 코딩 오메가 합성 [{"args":[[],0],"output":0},{"args":[[3,8,2],0],"output":8},{"args":[[-5,-1],0],"output":-1}]',
+    '· 실전 JS 함수 버그 수리: 자비스 코딩 디버그 function solution(arr) { return arr.filter(x => x % 2 !== 0).reduce((a,b)=>a+b, 0); } | [{"args":[[1,2,3,4]],"output":6}]',
+    '· 실전 JS 정적 리팩토링: 자비스 코딩 디버그 function solution(n) { let s = 0; for (let i = 1; i <= n; i++) s += i; return s; }',
+    '· 자율 챌린저 진화 & 개념 사전: 자비스 코딩 진화 · 자비스 코딩 개념',
+    '· 연구·성능 보고서: 자비스 코딩 오메가 보고 · 시험: 자비스 코딩 오메가 시험',
+    '※ 외부 API·eval 없이 100% 자체 가중치, 안전 역파서, 제한 스코프 AST 인터프리터로만 동작합니다.'
   ].join('\n');
 }
 
@@ -946,6 +1039,8 @@ const api = {
   tokenizeSource,
   encodeSource,
   forwardStep,
+  scoreAST,
+  rerankVerifiedCandidates,
   beamSearch,
   generate,
   solve,

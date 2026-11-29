@@ -191,8 +191,8 @@ function autoAudit(tokensOrParsed){
 function synthesizeForSig(sig, examples, options){
   const opts = options || {};
   const maxSize = Math.min(6, opts.maxSize || 5);
-  const maxEvals = Math.min(10000, opts.maxEvals || 5500);
-  const maxMatches = opts.maxMatches || 4;
+  const maxEvals = Math.min(12000, opts.maxEvals || 6000);
+  const maxMatches = opts.maxMatches || 8;
   const tokenPrior = opts.tokenPrior || null; // Map/Object: opName -> bonus in [0, 0.85]
 
   const usesStr = sig.params.includes('str') || sig.params.includes('sarr') || sig.ret === 'str' || sig.ret === 'sarr';
@@ -308,13 +308,13 @@ function synthesizeForSig(sig, examples, options){
   });
 
   for (let targetSize = 2; targetSize <= maxSize && evaluated < maxEvals; targetSize++) {
-    let binaryEvalsThisLevel = 0;
-    const maxBinaryThisLevel = targetSize === maxSize ? maxEvals : Math.max(250, Math.floor(maxEvals * 0.22));
+    const binaryEvalsByRet = Object.create(null);
+    const maxBinaryPerRet = targetSize === maxSize ? maxEvals : Math.max(180, Math.floor(maxEvals * 0.14));
     for (const op of activeOps) {
       if (evaluated >= maxEvals) break;
       if (targetSize === maxSize && op.ret !== sig.ret) continue;
       const isTrueBinary = effectiveArity(op) === 2;
-      if (isTrueBinary && binaryEvalsThisLevel >= maxBinaryThisLevel) continue;
+      if (isTrueBinary && (binaryEvalsByRet[op.ret] || 0) >= maxBinaryPerRet) continue;
       if (op.args.length === 1) {
         const domainPenalty = (!nativeArr && (op.ret === 'arr' || op.args[0] === 'arr')) ? 0.65 : 0;
         const children = byTypeAndSize[op.args[0]][targetSize - 1];
@@ -329,16 +329,16 @@ function synthesizeForSig(sig, examples, options){
         const minS0 = (t0 === 'fn1' || t0 === 'pred1') ? 0 : 1;
         const maxS0 = (t0 === 'fn1' || t0 === 'pred1') ? 0 : targetSize - 2;
         for (let s0 = minS0; s0 <= maxS0 && evaluated < maxEvals; s0++) {
-          if (isTrueBinary && binaryEvalsThisLevel >= maxBinaryThisLevel) break;
+          if (isTrueBinary && (binaryEvalsByRet[op.ret] || 0) >= maxBinaryPerRet) break;
           const s1 = targetSize - 1 - s0;
           if (s1 < 1 || s1 > maxSize) continue;
           const list0 = byTypeAndSize[t0][s0];
           const list1 = byTypeAndSize[t1][s1];
           if (!list0.length || !list1.length) continue;
           for (const c0 of list0) {
-            if (evaluated >= maxEvals || (isTrueBinary && binaryEvalsThisLevel >= maxBinaryThisLevel)) break;
+            if (evaluated >= maxEvals || (isTrueBinary && (binaryEvalsByRet[op.ret] || 0) >= maxBinaryPerRet)) break;
             for (const c1 of list1) {
-              if (evaluated >= maxEvals || (isTrueBinary && binaryEvalsThisLevel >= maxBinaryThisLevel)) break;
+              if (evaluated >= maxEvals || (isTrueBinary && (binaryEvalsByRet[op.ret] || 0) >= maxBinaryPerRet)) break;
               if (!c0.hasArg && !c1.hasArg) continue;
               if (s0 === s1 && (op.name === 'ADD' || op.name === 'MUL' || op.name === 'MAX2' || op.name === 'MIN2' || op.name === 'GCD' || op.name === 'LCM' || op.name === 'EQ_INT') &&
                   c0.tokens.join(',') > c1.tokens.join(',')) {
@@ -346,7 +346,7 @@ function synthesizeForSig(sig, examples, options){
               }
               const before = evaluated;
               registerExpr(op.ret, targetSize, [op.name, ...c0.tokens, ...c1.tokens], c0.cost + c1.cost + 1.05 + domainPenalty - opBonus(op.name), true);
-              if (isTrueBinary) binaryEvalsThisLevel += (evaluated - before);
+              if (isTrueBinary) binaryEvalsByRet[op.ret] = (binaryEvalsByRet[op.ret] || 0) + (evaluated - before);
             }
           }
         }
@@ -357,7 +357,7 @@ function synthesizeForSig(sig, examples, options){
 
   function recordFullCandidate(exprTokens, size, rawCost){
     const fullTokens = [sig.name, ...exprTokens];
-    if (fullTokens.length > 24) return;
+    if (fullTokens.length > 26) return;
     const parsed = AST_MOD.parseAST(fullTokens);
     if (parsed.error) return;
     for (let i = 0; i < examples.length; i++) {
@@ -385,7 +385,7 @@ function synthesizeForSig(sig, examples, options){
         return;
       }
     }
-    if (matches.length >= maxMatches * 2) return;
+    if (matches.length >= maxMatches * 4) return;
     matchDiffSigs.push(parsed);
     matches.push(entry);
   }
@@ -401,8 +401,11 @@ function synthesizeForSig(sig, examples, options){
     return all;
   }
 
+  const directMatchCount = matches.length;
+
   // Phase 2: O(1) Algebraic Inverse Meet-in-the-Middle (synthesizes size 6..11 root joins without O(N^2) VM blowup)
-  if (matches.length < maxMatches && examples.length >= 1) {
+  const phase2Cap = directMatchCount + 3;
+  if (directMatchCount < maxMatches && examples.length >= 1) {
     if (sig.ret === 'int' && examples.every(e => typeof e.output === 'number' && Number.isSafeInteger(e.output))) {
       const intPool = collectPool('int').filter(x => x.outputs.every(v => typeof v === 'number' && Number.isSafeInteger(v)));
       const vecMap = new Map();
@@ -417,38 +420,38 @@ function synthesizeForSig(sig, examples, options){
         const needAdd = examples.map((e, i) => normZ(e.output - left.outputs[i]));
         const rAdd = vecMap.get(JSON.stringify(needAdd));
         if (rAdd && (left.hasArg || rAdd.hasArg)) {
-          recordFullCandidate(['ADD', ...left.tokens, ...rAdd.tokens], 1 + left.size + rAdd.size, left.cost + rAdd.cost + 1.05 - opBonus('ADD'));
+          recordFullCandidate(['ADD', ...left.tokens, ...rAdd.tokens], 1 + left.size + rAdd.size, left.cost + rAdd.cost + 1.25 - opBonus('ADD'));
         }
         // SUB(left, right) == target => right = left - target
         const needSub = examples.map((e, i) => normZ(left.outputs[i] - e.output));
         const rSub = vecMap.get(JSON.stringify(needSub));
         if (rSub && rSub.tokens.join(',') !== left.tokens.join(',')) {
-          recordFullCandidate(['SUB', ...left.tokens, ...rSub.tokens], 1 + left.size + rSub.size, left.cost + rSub.cost + 1.05 - opBonus('SUB'));
+          recordFullCandidate(['SUB', ...left.tokens, ...rSub.tokens], 1 + left.size + rSub.size, left.cost + rSub.cost + 1.25 - opBonus('SUB'));
         }
         // MUL(left, right) == target when all left[i] !== 0 and left[i] | target[i]
         if (left.outputs.every((v, i) => v !== 0 && examples[i].output % v === 0)) {
           const needMul = examples.map((e, i) => normZ(Math.trunc(e.output / left.outputs[i])));
           const rMul = vecMap.get(JSON.stringify(needMul));
           if (rMul) {
-            recordFullCandidate(['MUL', ...left.tokens, ...rMul.tokens], 1 + left.size + rMul.size, left.cost + rMul.cost + 1.05 - opBonus('MUL'));
+            recordFullCandidate(['MUL', ...left.tokens, ...rMul.tokens], 1 + left.size + rMul.size, left.cost + rMul.cost + 1.25 - opBonus('MUL'));
           }
         }
-        if (matches.length >= maxMatches * 2) break;
+        if (matches.length >= phase2Cap) break;
       }
-      // Top-K vector scan for non-invertible int joins (MAX2, MIN2, ABS_DIFF, GCD, LCM)
+      // Top-K vector scan for non-invertible int joins (MAX2, MIN2, ABS_DIFF)
       const topInt = intPool.filter(x => x.hasArg).slice(0, 48);
-      for (let i = 0; i < topInt.length && matches.length < maxMatches * 2; i++) {
+      for (let i = 0; i < topInt.length && matches.length < phase2Cap + 1; i++) {
         const a = topInt[i];
         for (let j = i; j < topInt.length; j++) {
           const b = topInt[j];
           if (examples.every((e, k) => Math.abs(a.outputs[k] - b.outputs[k]) === e.output)) {
-            recordFullCandidate(['ABS_DIFF', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('ABS_DIFF'));
+            recordFullCandidate(['ABS_DIFF', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.15 - opBonus('ABS_DIFF'));
           }
           if (examples.every((e, k) => Math.max(a.outputs[k], b.outputs[k]) === e.output)) {
-            recordFullCandidate(['MAX2', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('MAX2'));
+            recordFullCandidate(['MAX2', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.15 - opBonus('MAX2'));
           }
           if (examples.every((e, k) => Math.min(a.outputs[k], b.outputs[k]) === e.output)) {
-            recordFullCandidate(['MIN2', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.05 - opBonus('MIN2'));
+            recordFullCandidate(['MIN2', ...a.tokens, ...b.tokens], 1 + a.size + b.size, a.cost + b.cost + 1.15 - opBonus('MIN2'));
           }
         }
       }
@@ -471,7 +474,7 @@ function synthesizeForSig(sig, examples, options){
       }
     } else if (sig.ret === 'bool') {
       const intPool = collectPool('int').slice(0, 56);
-      for (let i = 0; i < intPool.length && matches.length < maxMatches * 2; i++) {
+      for (let i = 0; i < intPool.length && matches.length < phase2Cap + 1; i++) {
         const a = intPool[i];
         for (let j = 0; j < intPool.length; j++) {
           if (i === j) continue;
@@ -491,13 +494,30 @@ function synthesizeForSig(sig, examples, options){
     }
   }
 
-  // Phase 3: STUN Piecewise-Conditional Unification for IF_INT(cond, thenExpr, elseExpr)
-  if (sig.ret === 'int' && matches.length < maxMatches && examples.length >= 2 && examples.length <= 20) {
+  // Phase 3: STUN Piecewise-Conditional Unification for IF_INT / IF_ARR / IF_STR
+  const ifOpName = sig.ret === 'int' ? 'IF_INT' : (sig.ret === 'arr' ? 'IF_ARR' : (sig.ret === 'str' ? 'IF_STR' : null));
+  const phase3Start = matches.length;
+  if (ifOpName && directMatchCount < maxMatches && examples.length >= 2 && examples.length <= 20) {
     const boolPool = collectPool('bool').filter(b => b.hasArg);
-    const intPool = collectPool('int');
+    // Inject canonical boundary guards so small-example observational pruning never drops empty/zero checks
+    const guardTokList = [];
+    if (sig.params[0] === 'arr') guardTokList.push(['EQ_INT', 'ARR_LEN', 'ARG0', 'C_0']);
+    if (sig.params[0] === 'str') guardTokList.push(['EQ_INT', 'STR_LEN', 'ARG0', 'C_0']);
+    if (sig.params[0] === 'int') guardTokList.push(['EQ_INT', 'ARG0', 'C_0'], ['LTE_INT', 'ARG0', 'C_0']);
+    for (const gToks of guardTokList) {
+      const sub = AST_MOD.parseSubExpr(sig.params, 'bool', gToks);
+      if (!sub) continue;
+      const outs = [];
+      let ok = true;
+      for (const e of examples) {
+        try { outs.push(AST_MOD.run(sub, e.args)); } catch (_) { ok = false; break; }
+      }
+      if (ok) boolPool.unshift({ tokens:gToks, size:gToks.length, cost:1.6, outputs:outs, hasArg:true });
+    }
+    const branchPool = collectPool(sig.ret);
     const fullMask = (1 << examples.length) - 1;
     const withMask = [];
-    for (const item of intPool) {
+    for (const item of branchPool) {
       let m = 0;
       for (let i = 0; i < examples.length; i++) {
         if (AST_MOD.deepEqual(item.outputs[i], examples[i].output)) m |= (1 << i);
@@ -519,13 +539,165 @@ function synthesizeForSig(sig, examples, options){
       }
       if (bestThen && bestElse) {
         const totalSize = 1 + cond.size + bestThen.size + bestElse.size;
-        if (totalSize <= 15) {
+        if (totalSize <= 18) {
+          const isEmptyGuard = cond.tokens[0] === 'EQ_INT' && cond.tokens.includes('ARR_LEN') && cond.tokens.includes('C_0');
           recordFullCandidate(
-            ['IF_INT', ...cond.tokens, ...bestThen.tokens, ...bestElse.tokens],
+            [ifOpName, ...cond.tokens, ...bestThen.tokens, ...bestElse.tokens],
             totalSize,
-            cond.cost + bestThen.cost + bestElse.cost + 1.35 - opBonus('IF_INT')
+            cond.cost + bestThen.cost + bestElse.cost + (isEmptyGuard ? -0.9 : 0.45) - opBonus(ifOpName)
           );
-          if (matches.length >= maxMatches) break;
+          if (matches.length - phase3Start >= 6) break;
+        }
+      }
+    }
+  }
+
+  // Phase 4: Bounded State-Accumulating Loop & Recurrence CEGIS (FOLD_ARR, LOOP_RANGE, SCAN_ARR, LET_INT)
+  const phase4Start = matches.length;
+  if (directMatchCount < maxMatches && examples.length >= 2) {
+    // 4A. Array Fold / Scan Synthesis: FOLD_ARR(arr, init, step(VAR0=acc, VAR1=x))
+    const arrArgIdx = sig.params.indexOf('arr');
+    const intArgIdx = sig.params.indexOf('int');
+    if (arrArgIdx !== -1 && (sig.ret === 'int' || sig.ret === 'arr')) {
+      const arrTok = 'ARG' + arrArgIdx;
+      const inits = [['C_0', 0.6], ['C_1', 0.8], ['C_NEG1', 0.9]];
+      if (intArgIdx !== -1) inits.push(['ARG' + intArgIdx, 0.7]);
+
+      const stepBodies = [
+        [['ADD', 'VAR0', 'SQ', 'VAR1'], 2.2],
+        [['ADD', 'VAR0', 'CUBE', 'VAR1'], 2.3],
+        [['ADD', 'VAR0', 'ABS', 'VAR1'], 2.2],
+        [['ADD', 'VAR0', 'DBL', 'VAR1'], 2.2],
+        [['ADD', 'VAR0', 'DIGIT_SUM', 'VAR1'], 2.4],
+        [['ADD', 'VAR0', 'INT_POPCOUNT', 'VAR1'], 2.5],
+        [['MAX2', 'C_0', 'ADD', 'VAR0', 'VAR1'], 2.5],
+        [['ADD', 'DBL', 'VAR0', 'VAR1'], 2.4],
+        [['ADD', 'MUL', 'VAR0', 'C_10', 'VAR1'], 2.5],
+        [['GCD', 'VAR0', 'VAR1'], 2.1],
+        [['LCM', 'VAR0', 'VAR1'], 2.2],
+        [['IF_INT', 'IS_EVEN', 'VAR1', 'ADD', 'VAR0', 'VAR1', 'SUB', 'VAR0', 'VAR1'], 3.2]
+      ];
+      if (intArgIdx !== -1) {
+        const kTok = 'ARG' + intArgIdx;
+        stepBodies.push(
+          [['ADD', 'MUL', 'VAR0', kTok, 'VAR1'], 2.2],
+          [['IF_INT', 'GT_INT', 'VAR1', kTok, 'INC', 'VAR0', 'VAR0'], 2.6],
+          [['IF_INT', 'LT_INT', 'VAR1', kTok, 'INC', 'VAR0', 'VAR0'], 2.6],
+          [['IF_INT', 'GTE_INT', 'VAR1', kTok, 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.7],
+          [['IF_INT', 'GT_INT', 'VAR1', kTok, 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.7],
+          [['IF_INT', 'DIVIDES', 'VAR1', kTok, 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.7],
+          [['IF_INT', 'DIVIDES', 'VAR1', kTok, 'INC', 'VAR0', 'VAR0'], 2.6]
+        );
+      }
+
+      const loopOp = sig.ret === 'int' ? 'FOLD_ARR' : 'SCAN_ARR';
+      for (const [initTok, iCost] of inits) {
+        if (loopOp === 'SCAN_ARR' && initTok !== 'C_0' && initTok !== 'C_1') continue;
+        for (const [bodyToks, bCost] of stepBodies) {
+          evaluated++;
+          recordFullCandidate(
+            [loopOp, arrTok, initTok, ...bodyToks],
+            3 + bodyToks.length,
+            iCost + bCost - opBonus(loopOp)
+          );
+          if (matches.length - phase4Start >= 5) break;
+        }
+        if (matches.length - phase4Start >= 5) break;
+      }
+    }
+
+    // 4B. Integer Recurrence & Series Loop Synthesis: LOOP_RANGE(n, init, step(VAR0=acc, VAR1=i))
+    if (sig.ret === 'int' && sig.params[0] === 'int' && matches.length - phase4Start < 5) {
+      const loopInits = [['C_0', 0.6], ['C_1', 0.7]];
+      const loopBodies = [
+        [['ADD', 'VAR0', 'SQ', 'VAR1'], 2.1],
+        [['ADD', 'VAR0', 'CUBE', 'VAR1'], 2.2],
+        [['ADD', 'VAR0', 'DBL', 'VAR1'], 2.1],
+        [['ADD', 'VAR0', 'DIGIT_SUM', 'VAR1'], 2.4],
+        [['ADD', 'VAR0', 'INT_POPCOUNT', 'VAR1'], 2.4],
+        [['INC', 'DBL', 'VAR0'], 2.0],
+        [['ADD', 'DBL', 'VAR0', 'VAR1'], 2.3],
+        [['IF_INT', 'IS_ODD', 'VAR1', 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.6],
+        [['IF_INT', 'IS_EVEN', 'VAR1', 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.6],
+        [['IF_INT', 'IS_ODD', 'VAR1', 'ADD', 'VAR0', 'SQ', 'VAR1', 'VAR0'], 2.8],
+        [['IF_INT', 'IS_PRIME', 'VAR1', 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.7],
+        [['IF_INT', 'DIVIDES', 'ARG0', 'VAR1', 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.5],
+        [['IF_INT', 'DIVIDES', 'ARG0', 'VAR1', 'INC', 'VAR0', 'VAR0'], 2.4],
+        [['IF_INT', 'EQ_INT', 'GCD', 'ARG0', 'VAR1', 'C_1', 'INC', 'VAR0', 'VAR0'], 2.9]
+      ];
+      if (sig.params.length === 2 && sig.params[1] === 'int') {
+        loopBodies.push(
+          [['IF_INT', 'DIVIDES', 'VAR1', 'ARG1', 'ADD', 'VAR0', 'VAR1', 'VAR0'], 2.6],
+          [['IF_INT', 'DIVIDES', 'VAR1', 'ARG1', 'INC', 'VAR0', 'VAR0'], 2.5],
+          [['ADD', 'MUL', 'VAR0', 'ARG1', 'C_1'], 2.4]
+        );
+      }
+      for (const [initTok, iCost] of loopInits) {
+        for (const [bodyToks, bCost] of loopBodies) {
+          evaluated++;
+          recordFullCandidate(
+            ['LOOP_RANGE', 'ARG0', initTok, ...bodyToks],
+            3 + bodyToks.length,
+            iCost + bCost - opBonus('LOOP_RANGE')
+          );
+          if (matches.length - phase4Start >= 5) break;
+        }
+        if (matches.length - phase4Start >= 5) break;
+      }
+
+      // 4C. Local Variable Reuse: LET_INT(f(ARG0), g(VAR0, VAR0))
+      const letSubs = byTypeAndSize.int[2] || [];
+      const letBodies = [
+        [['ADD', 'SQ', 'VAR0', 'VAR0'], 1.8],
+        [['SUB', 'SQ', 'VAR0', 'VAR0'], 1.9],
+        [['MUL', 'VAR0', 'INC', 'VAR0'], 1.8]
+      ];
+      for (const sub of letSubs.slice(0, 12)) {
+        if (!sub.hasArg) continue;
+        for (const [bToks, bCost] of letBodies) {
+          evaluated++;
+          recordFullCandidate(
+            ['LET_INT', ...sub.tokens, ...bToks],
+            1 + sub.tokens.length + bToks.length,
+            sub.cost + bCost - opBonus('LET_INT')
+          );
+        }
+      }
+    }
+  }
+
+  // Phase 5: DreamCoder Emergent Concept Macro Instantiation
+  if (directMatchCount < maxMatches && Array.isArray(opts.concepts) && opts.concepts.length > 0) {
+    for (const concept of opts.concepts) {
+      if (concept.retType !== sig.ret) continue;
+      if (concept.holeTypes.length === 1) {
+        const hType = concept.holeTypes[0];
+        const cands0 = (byTypeAndSize[hType][1] || []).concat(byTypeAndSize[hType][2] || []).slice(0, 10);
+        for (const c0 of cands0) {
+          if (!c0.hasArg) continue;
+          const expr = [];
+          for (const t of concept.template) {
+            if (t === '__HOLE0__') expr.push(...c0.tokens);
+            else expr.push(t);
+          }
+          evaluated++;
+          recordFullCandidate(expr, expr.length, c0.cost + Math.max(1.2, concept.bodySize * 0.45));
+        }
+      } else if (concept.holeTypes.length === 2) {
+        const list0 = (byTypeAndSize[concept.holeTypes[0]][1] || []).slice(0, 4);
+        const list1 = (byTypeAndSize[concept.holeTypes[1]][1] || []).slice(0, 4);
+        for (const c0 of list0) {
+          for (const c1 of list1) {
+            if (!c0.hasArg && !c1.hasArg) continue;
+            const expr = [];
+            for (const t of concept.template) {
+              if (t === '__HOLE0__') expr.push(...c0.tokens);
+              else if (t === '__HOLE1__') expr.push(...c1.tokens);
+              else expr.push(t);
+            }
+            evaluated++;
+            recordFullCandidate(expr, expr.length, c0.cost + c1.cost + Math.max(1.4, concept.bodySize * 0.45));
+          }
         }
       }
     }
@@ -544,7 +716,7 @@ function synthesizeFromExamples(examples, options){
   let totalEvaluated = 0;
   const allMatches = [];
   const opts = options || {};
-  const perSigBudget = Math.max(1200, Math.floor((opts.maxEvals || 5500) / inferred.signatures.length));
+  const perSigBudget = Math.max(1200, Math.floor((opts.maxEvals || 6000) / inferred.signatures.length));
 
   for (const sig of inferred.signatures) {
     const res = synthesizeForSig(sig, examples, Object.assign({}, opts, { maxEvals:perSigBudget }));
@@ -559,7 +731,7 @@ function synthesizeFromExamples(examples, options){
   }
   return {
     error: null,
-    matches: allMatches.slice(0, opts.maxMatches || 4),
+    matches: allMatches.slice(0, opts.maxMatches || 8),
     evaluated: totalEvaluated,
     disambiguation
   };

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Independent verification for J.A.R.V.I.S Omega Seq2Seq Cross-Attention Transformer v3 + Self-Play:
-1) Verifies Int8 Base64 quantized weight integrity and exact 763,182 parameter count in coding-transformer-v2-weights.json
+"""Independent verification for J.A.R.V.I.S Omega Seq2Seq Cross-Attention Scoped Transformer v4 + Challenger Self-Play:
+1) Verifies Int8 Base64 quantized weight integrity and exact 765,496 parameter count in coding-transformer-v2-weights.json
 2) Verifies zero prompt leakage across ALL frozen benchmarks AND zero AST sequence leakage into Self-Play & Novel tiers
-3) Verifies exact PyTorch vs JavaScript feature extraction (<1e-6), subword tokenization, and Beam@8 Top-1 parity across all 112 (72 v1 + 40 hard) benchmark cases
+3) Verifies exact PyTorch vs JavaScript feature extraction (<1e-6), subword tokenization, and Beam@8 Top-1 parity across all 142 (72 v1 + 40 hard + 30 loops/LET) benchmark cases
 4) Verifies finite-difference numerical gradient check across Bidirectional Encoder + Cross-Attention Decoder + Value Head
 """
 import base64, json, pathlib, subprocess
 import numpy as np
 import torch
 from torch.nn import functional as F
-from train_neuro_symbolic_v3 import (
-    OmegaSeq2SeqV3, extract_features, beam_decode_pytorch, encode_prompt_tensors,
+from train_neuro_symbolic_v4 import (
+    OmegaSeq2SeqV4, extract_features, beam_decode_pytorch, encode_prompt_tensors,
     VOCAB_OUT, BOS_ID, EOS_ID, Q
 )
 
@@ -18,7 +18,7 @@ R = pathlib.Path(__file__).resolve().parent.parent
 
 
 def load_exported_into_pytorch(data):
-    m = OmegaSeq2SeqV3(dropout=0.0)
+    m = OmegaSeq2SeqV4(dropout=0.0)
     sd = m.state_dict()
     for k, w in data['weights'].items():
         if 'q' in w:
@@ -36,15 +36,17 @@ def load_exported_into_pytorch(data):
 def main():
     weights_data = json.loads((R / 'coding-transformer-v2-weights.json').read_text())
     meta = weights_data['metadata']
-    assert weights_data['schema'] == 3
-    assert meta['parameters'] == 763182
-    assert meta['enc_layers'] == 2 and meta['layers'] == 3 and meta['dimension'] == 96
-    assert meta['selfplay']['discovered_tasks'] >= 22
+    assert weights_data['schema'] == 4
+    assert meta['parameters'] == 765496
+    assert meta['enc_layers'] == 2 and meta['layers'] == 3 and meta['dimension'] == 96 and meta['ctx'] == 26
+    assert meta['selfplay']['discovered_tasks'] >= 30
+    assert meta['selfplay']['autonomous_solved'] == 6
 
-    # 1. Verify strict prompt AND AST split isolation
-    curr = json.loads((R / 'training/omega-v3-curriculum.json').read_text())
+    # 1. Verify strict prompt AND AST split isolation across v1 (72) + v2-hard (40) + v4-loops (30) = 142 cases
+    curr = json.loads((R / 'training/omega-v4-curriculum.json').read_text())
     bench_v1 = json.loads((R / 'training/omega-benchmark-v1.json').read_text())
     bench_hard = json.loads((R / 'training/omega-benchmark-v2-hard.json').read_text())
+    bench_loops = json.loads((R / 'training/omega-benchmark-v4-loops.json').read_text())
 
     train_val_prompts = set()
     pretrain_asts = set()
@@ -55,10 +57,10 @@ def main():
     for ch in curr['selfplay_challenges']:
         train_val_prompts.update(ch['prompts'])
 
-    all_cases = bench_v1['cases'] + bench_hard['cases']
+    all_cases = bench_v1['cases'] + bench_hard['cases'] + bench_loops['cases']
     for c in all_cases:
         assert c['prompt'] not in train_val_prompts, f"Prompt leaked into benchmark: {c['prompt']}"
-        if c['tier'] in ('tier2_selfplay', 'tier3_novel', 'tier4b_novel'):
+        if c['tier'] in ('tier2_selfplay', 'tier3_novel', 'tier4b_novel', 'tier5b_novel_loops'):
             assert tuple(c['reference_tokens']) not in pretrain_asts, f"Held-out AST leaked into pretraining: {c['id']}"
 
     # 2. Verify PyTorch vs JavaScript feature & Beam@8 Top-1 parity across all 112 benchmark prompts
@@ -104,7 +106,7 @@ def main():
 
     # 3. Finite-difference gradient check across Encoder + Cross-Attention Decoder + Value Head
     torch.manual_seed(42)
-    gm = OmegaSeq2SeqV3(dropout=0.0).double()
+    gm = OmegaSeq2SeqV4(dropout=0.0).double()
     gm.eval()
     g_t, w_t, sid_t, smsk_t, pad_t = encode_prompt_tensors(['배열에서 짝수만 골라 합계를 구해줘'], word_vocab)
     g_t, smsk_t = g_t.double(), smsk_t.double()
