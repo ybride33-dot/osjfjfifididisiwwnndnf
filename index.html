@@ -1392,7 +1392,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.44'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.45'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · GOLDEN NEBULA v'+JVS_VER+' · SINGULARITY'; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -1985,6 +1985,9 @@ function addChat(who,text,actions){
       bt.onclick=async()=>{ if(a.type==='download') dlFile(a.name,a.content,a.mime);
         else if(a.type==='copy'){ try{ await navigator.clipboard.writeText(a.content); toast('📋 복사 완료'); }catch{ toast('복사 실패');} }
         else if(a.type==='run'){ const pre=document.createElement('pre'); pre.textContent='실행 중…'; d.appendChild(pre); pre.textContent=await runJS(a.content); if(curPanel==='chat') panelBody.scrollTop=panelBody.scrollHeight; }
+        else if(a.type==='py_run'&&typeof JVSClaw!=='undefined'){ const pre=document.createElement('pre'); pre.textContent='🐍 Python 3 (CPython WASM) 준비 및 실행 중…'; d.appendChild(pre); pre.textContent=await JVSClaw.runPythonFormatted(a.content,{ws:S.ws}); if(curPanel==='chat') panelBody.scrollTop=panelBody.scrollHeight; }
+        else if(a.type==='claw_say'){ brainSend(a.cmd); }
+        else if(a.type==='claw_ui'){ try{ openPanel('claw'); }catch(e){} }
         else if(a.type==='hud'){ try{ spawnHud(); }catch(e){} }
         else if(a.type==='link'){ try{ window.open(a.url,'_blank'); }catch(e){ toast('링크 열기 실패'); } } };
       bs.appendChild(bt); });
@@ -2356,6 +2359,21 @@ async function brain(text){
       }
     }
   }
+  /* === 안드로이드 무설치 OpenClaw (실제 Python WASM 실행 · GitHub 직결 · Gmail 우체부) === */
+  if(typeof JVSClaw!=='undefined'&&JVSClaw.isClawCommand(rawText)){
+    const _cStore={getItem:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},setItem:(k,v)=>{try{localStorage.setItem(k,String(v));}catch(e){}},removeItem:k=>{try{localStorage.removeItem(k);}catch(e){}}};
+    const _cRes=await JVSClaw.handleChat(rawText,{
+      store:_cStore,
+      ws:(typeof S!=='undefined'&&S&&S.ws)?S.ws:{},
+      onWorkspaceSave:()=>{try{if(typeof saveS==='function')saveS();}catch(e){}},
+      solveCoding:async q=>typeof runMutantWorker==='function'?await runMutantWorker('solve_mutant',q):(typeof JVSOmegaMutant!=='undefined'?await JVSOmegaMutant.solveMutant(q,{store:_cStore}):null)
+    });
+    if(_cRes){
+      ctxTouch(t); try{addXP(20);}catch(e){}
+      if(_cRes.openClawPanel){ setTimeout(()=>{ try{ openPanel('claw'); }catch(e){} },160); }
+      return {reply:_cRes.reply,lang:en?'en':'ko',actions:_cRes.actions||[]};
+    }
+  }
   /* === 감탄·취향 질문 즉답 — 화제 키워드가 있으면 그 화제로 실질 대화 확장 === */
   if(/재밌|웃기|ㅋㅋ|대박|헐|짱이|좋다|사줘|같다고|같아|취향|더\s*좋아|뭐가\s*더|vs/i.test(t)&&t.length<80){
     const tk=pickKnow(t);
@@ -2426,6 +2444,14 @@ async function brain(text){
         const _extMap={python:'py',typescript:'ts',cpp:'cpp',sql:'sql'};
         const _ext=_extMap[_fr.language]||'js',_mime=_fr.language==='python'?'text/x-python':'text/plain';
         const _acts=_fr.code?[{label:'📋 코드 복사',type:'copy',content:_fr.code},{label:'⬇️ 코드 저장',type:'download',name:'jarvis-solution.'+_ext,content:_fr.code,mime:_mime}]:[];
+        if(_fr.code&&_fr.language==='python'&&typeof JVSClaw!=='undefined'){
+          let _pyRunSrc=_fr.code;
+          if(!/\bprint\s*\(/.test(_pyRunSrc)&&Array.isArray(_fr.probeArgs)&&_fr.probeArgs.length){
+            const _pLit=_fr.probeArgs[0].map(a=>JSON.stringify(a)).join(', ');
+            _pyRunSrc+='\nprint("solution('+_pLit.replace(/"/g,"'")+') =>", solution('+_pLit+'))';
+          }
+          _acts.push({label:'🐍 파이썬 실제 실행',type:'py_run',content:_pyRunSrc});
+        }
         return {reply:_fr.reply,lang:en?'en':'ko',actions:_acts};
       }
     }
@@ -2893,6 +2919,13 @@ function openPanel(name){
       fi.click(); };
     panelBody.appendChild(ib);
   }
+  else if(name==='claw'){ panelTitle.textContent='🦾 OpenClaw (Python · GitHub · Gmail)';
+    if(typeof JVSClaw!=='undefined'&&JVSClaw.mountPanel){
+      JVSClaw.mountPanel(panelBody,{ws:S.ws,toast:toast});
+    } else {
+      panelBody.innerHTML='<div class="evolog">클로 모듈을 불러오지 못했습니다.</div>';
+    }
+  }
   else if(name==='set'){ panelTitle.textContent='⚙️ 설정';
     panelBody.innerHTML='<div class="sec">색상 테마</div>';
     const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px';
@@ -2905,6 +2938,11 @@ function openPanel(name){
     upBtn.style.cssText='width:100%;padding:13px;border-radius:10px;border:1px solid #ffb64a;background:linear-gradient(140deg,#ffb64a,#ff8a2a);color:#231400;font-weight:800;font-size:13px;letter-spacing:.06em';
     upBtn.onclick=()=>{ try{ store.set('jvs-ui','tangram'); }catch(e){} try{ closePanel&&closePanel(); }catch(e){} setTimeout(()=>{ try{ bootTangram(); }catch(e){ location.reload(); } },180); };
     panelBody.appendChild(upBtn);
+    const clawBtn=document.createElement('button');
+    clawBtn.textContent='🦾 안드로이드 무설치 OpenClaw — Python · GitHub · Gmail 연결';
+    clawBtn.style.cssText='width:100%;padding:11px;margin-top:6px;border-radius:10px;border:1px solid #ffb64a;background:linear-gradient(140deg,#33210a,#1b1104);color:#ffd58a;font-weight:800;font-size:12.5px';
+    clawBtn.onclick=function(){ openPanel('claw'); };
+    panelBody.appendChild(clawBtn);
     panelBody.insertAdjacentHTML('beforeend','<div style="font-size:10.5px;opacity:.7;margin-top:4px">기존 디자인은 그대로 보존됩니다 — 업그레이드 화면 안의 "원래 코어로" 버튼으로 언제든 복귀.</div>');
     panelBody.insertAdjacentHTML('beforeend','<div class="sec">🧠 로컬 코딩 기능</div>');
     const benchBtn=document.createElement('button'); benchBtn.textContent='🏁 제한된 코딩 엔진 시험';
@@ -3078,13 +3116,14 @@ function stopHolo(){
 function makeFullBackup(){
   const keys={},excluded=[];
   try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!k)continue;
-    if(k==='jvs-gk'){ excluded.push(k); continue; } keys[k]=localStorage.getItem(k); } }catch(e){}
+    if(k==='jvs-gk'){ excluded.push(k); continue; }
+    if(k==='jvs-claw-secrets'){ excluded.push(k); continue; } keys[k]=localStorage.getItem(k); } }catch(e){}
   return {v:2,createdAt:new Date().toISOString(),keys:keys,excluded:excluded};
 }
 function applyBackup(str){ try{
   const o=JSON.parse(str);
   if(o&&typeof o==='object'&&o.v===2&&o.keys&&typeof o.keys==='object'){ let n=0,skipped=0;
-    Object.keys(o.keys).forEach(function(k){ try{ if(k==='jvs-gk'){skipped++;return;} localStorage.setItem(k,o.keys[k]); n++; }catch(e){} });
+    Object.keys(o.keys).forEach(function(k){ try{ if(k==='jvs-gk'){skipped++;return;} if(k==='jvs-claw-secrets'){skipped++;return;} localStorage.setItem(k,o.keys[k]); n++; }catch(e){} });
     toast('📂 전체 백업 복원 완료 — '+n+'키'+(skipped?' · 비밀키 제외':'')+' · 새로고침합니다'); setTimeout(()=>location.reload(),900); return true; }
   if(!o||typeof o!=='object'||!('xp' in o)){ toast('백업 형식 아님 — jarvis-전체백업.json 사용'); return false; }
   store.set('jvs-state',o); toast('📂 백업 복원 완료 — 새로고침합니다');
@@ -3757,6 +3796,7 @@ const BOOT=['> MOBILE CORE v'+JVS_VER+' SINGULARITY MIND ...... OK','> 생성형
 <script src="coding-narrative.js"></script>
 <script src="coding-skeleton.js"></script>
 <script src="coding-mutant.js"></script>
+<script src="jarvis-claw.js"></script>
 <script>
 /* Omega-Mutant v6 Zero-Jank WebWorker Bridge + Tab-Visibility Sleep Self-Hacking Controller */
 (function(){
