@@ -15,6 +15,7 @@ importScripts(
   './coding-transformer-v2.js',
   './coding-freeform.js',
   './coding-architect.js',
+  './coding-narrative.js',
   './coding-mutant.js'
 );
 

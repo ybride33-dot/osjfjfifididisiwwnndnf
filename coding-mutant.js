@@ -22,6 +22,9 @@ const ARCH_MOD = (typeof module !== 'undefined' && module.exports)
 const FREE_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-freeform.js')
   : root.JVSFreeCoding;
+const NAR_MOD = (typeof module !== 'undefined' && module.exports)
+  ? (function(){ try { return require('./coding-narrative.js'); } catch (_) { return null; } })()
+  : root.JVSOmegaNarrative;
 const V4_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-transformer-v2.js')
   : root.JVSCodingTransformerV2;
@@ -1053,7 +1056,8 @@ function wrapDefensivePy(pyCode){
 
 function detectFollowUpIntent(rawText, store){
   const t = String(rawText || '').trim();
-  if (!t || t.length < 3 || t.includes('|')) return null;
+  if (!t || t.length < 3 || t.length > 110 || t.includes('\n') || t.includes('|')) return null;
+  if (NAR_MOD && NAR_MOD.isLongNarrativeProblem(t)) return null;
   if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹)/.test(t)) {
     return null;
   }
@@ -1612,9 +1616,10 @@ async function solveMutant(rawText, options){
   }
 
   // Route C: Production OOP Data-Structure & System Class Synthesis (JS / TS / Python 3)
+  const isLongNarrative = Boolean(NAR_MOD && NAR_MOD.isLongNarrativeProblem(raw));
   const asksOOPClass = !raw.includes('|') && ARCH_MOD && (
-    /클래스/.test(raw) ||
-    /(?:세그먼트\s*트리|segment\s*tree|최소\s*힙|우선순위\s*큐|min\s*heap|유니온\s*파인드|서로소\s*집합|disjoint\s*set|이벤트\s*에미터|이벤트\s*버스|event\s*emitter|비동기.*스케줄러|동시성\s*제어|task\s*scheduler|반응형.*스토어|상태\s*관리|reactive\s*store)/i.test(raw)
+    (isLongNarrative ? /클래스\s*(?:로|를|구현|작성|짜|만들어|설계)/.test(raw) : /클래스/.test(raw)) ||
+    (!isLongNarrative && /(?:세그먼트\s*트리|segment\s*tree|최소\s*힙|우선순위\s*큐|min\s*heap|유니온\s*파인드|서로소\s*집합|disjoint\s*set|이벤트\s*에미터|이벤트\s*버스|event\s*emitter|비동기.*스케줄러|동시성\s*제어|task\s*scheduler|반응형.*스토어|상태\s*관리|reactive\s*store)/i.test(raw))
   );
   if (asksOOPClass) {
     const cls = ARCH_MOD.synthesizeClassModule(raw);
@@ -1689,6 +1694,14 @@ async function solveMutant(rawText, options){
 
   if (draft.expertReport) expertReport = draft.expertReport;
   if (draft.semVec) semVec = draft.semVec;
+  if (draft.narrativeReport && draft.cleanPrompt) {
+    try {
+      const mNar = await loadMutant(opts.fetcher);
+      const encNar = encodeMutantSource(mNar, draft.cleanPrompt);
+      semVec = encNar.semVec;
+      expertReport = summarizeExperts(mNar, encNar.expertMass);
+    } catch (_) {}
+  }
 
   // Stage 3 & 4: ULTRON Adversarial Code Critic + Self-Repair
   const critic = runUltronCritic(draft);
@@ -1767,7 +1780,12 @@ async function solveMutant(rawText, options){
         bodyWithoutOldTitle += `\n\n\`\`\`${reqLang}\n${draft.code}\n\`\`\``;
       }
     }
-    draft.reply = [headerBadge, ...metaLines, bodyWithoutOldTitle].join('\n');
+    const activeBadge = draft.narrativeReport
+      ? (persona === 'ultron'
+        ? `🔴 **[ULTRON OMEGA-SINGULARITY v7 × OMEGA-READER v8 · 4.80M 초장문 초지능 코어]**`
+        : `🧠 **[J.A.R.V.I.S OMEGA-SINGULARITY v7 × OMEGA-READER v8 · 4.80M 초장문 추론 에이전트]**`)
+      : headerBadge;
+    draft.reply = [activeBadge, ...metaLines, bodyWithoutOldTitle].join('\n');
     draft.critic = critic;
     draft.expertReport = expertReport;
     draft.ragTopHit = topHit;
@@ -1791,10 +1809,13 @@ function getMutantStatus(store){
   const dgm = loadDGM(store);
   const persona = getPersona(store);
   const prefs = getPrefs(store);
+  const narParams = (NAR_MOD && NAR_MOD.NARRATIVE_PARAMETERS) ? NAR_MOD.NARRATIVE_PARAMETERS : 773706;
   return {
-    version: '7.0.0',
+    version: '8.0.0',
     parameters: TOTAL_PARAMETERS,
     activeParameters: ACTIVE_PARAMETERS,
+    narrativeParameters: narParams,
+    combinedParameters: TOTAL_PARAMETERS + narParams,
     experts: DEFAULT_EXPERT_NAMES,
     persona,
     vaultCount: vault.length,
