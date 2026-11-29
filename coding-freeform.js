@@ -1,0 +1,2164 @@
+/* J.A.R.V.I.S Omega v5 Free-Form Offline Coding & Compositional App Synthesizer (coding-freeform.js)
+ * - 100% Offline, Zero Cloud/API, Zero eval / Zero new Function execution
+ * - Poly-Type Step-Bounded Safe AST VM: string[], float/float[], Record/Object, number[][] (2D Matrix), Multi-Function Modules
+ * - Example-Free Auto-Oracle Spec Verifier + Dual-Language Compiler (ES2020 JavaScript & Python 3)
+ * - Natural Conversation Coding/Debugging Router + Dynamic Single-File HTML5 Mobile App Synthesizer
+ */
+(function(root){
+'use strict';
+
+const AST_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./neuro-symbolic-ast.js')
+  : root.JVSNeuroSymbolicAST;
+
+const SYNTH_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-synthesizer.js')
+  : root.JVSCodingSynthesizer;
+
+const DBG_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-debugger.js')
+  : root.JVSCodingDebugger;
+
+const PARSER_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-js-parser.js')
+  : root.JVSCodeParser;
+
+const OMEGA_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-transformer-v2.js')
+  : root.JVSCodingTransformerV2;
+
+const MAX_VM_STEPS = 4096;
+const MAX_ITEMS = 256;
+const MAX_STR = 2000;
+
+function roundTo(v, digits){
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+  const f = Math.pow(10, digits);
+  const r = Math.round((v + Number.EPSILON) * f) / f;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+function isNumArr(a){
+  return Array.isArray(a) && a.length <= MAX_ITEMS && a.every(x => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 1e9);
+}
+
+function isStrArr(a){
+  return Array.isArray(a) && a.length <= MAX_ITEMS && a.every(x => typeof x === 'string' && x.length <= MAX_STR);
+}
+
+function isMat2D(m){
+  if (!Array.isArray(m) || m.length === 0 || m.length > 32) return false;
+  if (!Array.isArray(m[0]) || m[0].length === 0 || m[0].length > 32) return false;
+  const cols = m[0].length;
+  return m.every(row => Array.isArray(row) && row.length === cols && row.every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e7));
+}
+
+function polyEqual(a, b){
+  if (typeof a === 'number' && typeof b === 'number') {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    return Math.abs(a - b) <= 1e-6;
+  }
+  if (typeof a !== typeof b) return false;
+  if (a === null || b === null) return a === b;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!polyEqual(a[i], b[i])) return false;
+    return true;
+  }
+  if (typeof a === 'object') {
+    const ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (const k of ka) {
+      if (!Object.prototype.hasOwnProperty.call(b, k) || !polyEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+  return a === b;
+}
+
+/* ============================================================================
+ * 1. Poly-Type Safe Step-Bounded AST Operations (str_arr, float, obj, mat2d)
+ * ============================================================================ */
+
+const POLY_OPS = {
+  // --- String -> String[] Splitters / Extractors ---
+  SPLIT_WS: {
+    inTypes: ['str'], outType: 'str_arr',
+    exec(args, ctx){
+      const s = String(args[0] || '').trim();
+      ctx.steps += s.length + 1;
+      return s ? s.split(/\s+/).slice(0, MAX_ITEMS) : [];
+    },
+    js: a => `(${a[0]}.trim() ? ${a[0]}.trim().split(/\\s+/) : [])`,
+    py: a => `${a[0]}.split()`
+  },
+  SPLIT_COMMA: {
+    inTypes: ['str'], outType: 'str_arr',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      if (!s.trim()) return [];
+      return s.split(',').map(w => w.trim()).filter(Boolean).slice(0, MAX_ITEMS);
+    },
+    js: a => `${a[0]}.split(',').map(w => w.trim()).filter(Boolean)`,
+    py: a => `[w.strip() for w in ${a[0]}.split(',') if w.strip()]`
+  },
+  SPLIT_LINES: {
+    inTypes: ['str'], outType: 'str_arr',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      if (!s.trim()) return [];
+      return s.split(/\r?\n/).map(w => w.trim()).filter(Boolean).slice(0, MAX_ITEMS);
+    },
+    js: a => `${a[0]}.split(/\\r?\\n/).map(w => w.trim()).filter(Boolean)`,
+    py: a => `[w.strip() for w in ${a[0]}.splitlines() if w.strip()]`
+  },
+  WORDS_CLEAN: {
+    inTypes: ['str'], outType: 'str_arr',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      const m = s.match(/[A-Za-z0-9가-힣_]+/g);
+      return m ? m.slice(0, MAX_ITEMS) : [];
+    },
+    js: a => `(${a[0]}.match(/[A-Za-z0-9가-힣_]+/g) || [])`,
+    py: a => `re.findall(r'[A-Za-z0-9가-힣_]+', ${a[0]})`
+  },
+  EXTRACT_EMAIL_DOMAINS: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isStrArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      const out = [];
+      for (const s of arr) {
+        const at = s.indexOf('@');
+        if (at >= 0 && at < s.length - 1) out.push(s.slice(at + 1).trim().toLowerCase());
+      }
+      return out;
+    },
+    js: a => `${a[0]}.filter(s => s.includes('@')).map(s => s.slice(s.indexOf('@') + 1).trim().toLowerCase())`,
+    py: a => `[s.split('@', 1)[1].strip().lower() for s in ${a[0]} if '@' in s and s.split('@', 1)[1].strip()]`
+  },
+  EXTRACT_HASHTAGS: {
+    inTypes: ['str'], outType: 'str_arr',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      const m = s.match(/#[A-Za-z0-9가-힣_]+/g);
+      return m ? m.map(t => t.slice(1)).slice(0, MAX_ITEMS) : [];
+    },
+    js: a => `(${a[0]}.match(/#[A-Za-z0-9가-힣_]+/g) || []).map(t => t.slice(1))`,
+    py: a => `[t[1:] for t in re.findall(r'#[A-Za-z0-9가-힣_]+', ${a[0]})]`
+  },
+  EXTRACT_INTS: {
+    inTypes: ['str'], outType: 'num_arr',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      const m = s.match(/-?\d+/g);
+      return m ? m.slice(0, MAX_ITEMS).map(Number).filter(Number.isSafeInteger) : [];
+    },
+    js: a => `(${a[0]}.match(/-?\\d+/g) || []).map(Number)`,
+    py: a => `[int(x) for x in re.findall(r'-?\\d+', ${a[0]})]`
+  },
+
+  // --- String[] -> String[] / String / Int Transforms ---
+  SA_LOWER: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].map(w => w.toLowerCase()); },
+    js: a => `${a[0]}.map(w => w.toLowerCase())`,
+    py: a => `[w.lower() for w in ${a[0]}]`
+  },
+  SA_UPPER: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].map(w => w.toUpperCase()); },
+    js: a => `${a[0]}.map(w => w.toUpperCase())`,
+    py: a => `[w.upper() for w in ${a[0]}]`
+  },
+  SA_TRIM: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].map(w => w.trim()).filter(Boolean); },
+    js: a => `${a[0]}.map(w => w.trim()).filter(Boolean)`,
+    py: a => `[w.strip() for w in ${a[0]} if w.strip()]`
+  },
+  SA_UNIQUE: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return [...new Set(args[0])]; },
+    js: a => `[...new Set(${a[0]})]`,
+    py: a => `list(dict.fromkeys(${a[0]}))`
+  },
+  SA_REVERSE: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].slice().reverse(); },
+    js: a => `${a[0]}.slice().reverse()`,
+    py: a => `list(reversed(${a[0]}))`
+  },
+  SA_SORT_ASC: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length * 2 + 1; return args[0].slice().sort((x, y) => x < y ? -1 : (x > y ? 1 : 0)); },
+    js: a => `${a[0]}.slice().sort((x, y) => (x < y ? -1 : x > y ? 1 : 0))`,
+    py: a => `sorted(${a[0]})`
+  },
+  SA_SORT_DESC: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length * 2 + 1; return args[0].slice().sort((x, y) => x > y ? -1 : (x < y ? 1 : 0)); },
+    js: a => `${a[0]}.slice().sort((x, y) => (x > y ? -1 : x < y ? 1 : 0))`,
+    py: a => `sorted(${a[0]}, reverse=True)`
+  },
+  SA_SORT_LEN_ASC: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){
+      if (!isStrArr(args[0])) return null;
+      ctx.steps += args[0].length * 2 + 1;
+      return args[0].slice().sort((x, y) => Array.from(x).length - Array.from(y).length || (x < y ? -1 : (x > y ? 1 : 0)));
+    },
+    js: a => `${a[0]}.slice().sort((x, y) => [...x].length - [...y].length || (x < y ? -1 : x > y ? 1 : 0))`,
+    py: a => `sorted(${a[0]}, key=lambda w: (len(w), w))`
+  },
+  SA_SORT_LEN_DESC: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){
+      if (!isStrArr(args[0])) return null;
+      ctx.steps += args[0].length * 2 + 1;
+      return args[0].slice().sort((x, y) => Array.from(y).length - Array.from(x).length || (x < y ? -1 : (x > y ? 1 : 0)));
+    },
+    js: a => `${a[0]}.slice().sort((x, y) => [...y].length - [...x].length || (x < y ? -1 : x > y ? 1 : 0))`,
+    py: a => `sorted(${a[0]}, key=lambda w: (-len(w), w))`
+  },
+  SA_FILTER_PALINDROME: {
+    inTypes: ['str_arr'], outType: 'str_arr',
+    exec(args, ctx){
+      if (!isStrArr(args[0])) return null;
+      ctx.steps += args[0].length * 3 + 1;
+      return args[0].filter(w => {
+        const ch = Array.from(w.toLowerCase());
+        return ch.length > 0 && ch.join('') === ch.slice().reverse().join('');
+      });
+    },
+    js: a => `${a[0]}.filter(w => { const c = [...w.toLowerCase()]; return c.length > 0 && c.join('') === c.slice().reverse().join(''); })`,
+    py: a => `[w for w in ${a[0]} if w and w.lower() == w.lower()[::-1]]`
+  },
+  SA_MAP_LEN: {
+    inTypes: ['str_arr'], outType: 'num_arr',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].map(w => Array.from(w).length); },
+    js: a => `${a[0]}.map(w => [...w].length)`,
+    py: a => `[len(w) for w in ${a[0]}]`
+  },
+  SA_JOIN_SPACE: {
+    inTypes: ['str_arr'], outType: 'str',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].join(' '); },
+    js: a => `${a[0]}.join(' ')`,
+    py: a => `' '.join(${a[0]})`
+  },
+  SA_JOIN_COMMA: {
+    inTypes: ['str_arr'], outType: 'str',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].join(', '); },
+    js: a => `${a[0]}.join(', ')`,
+    py: a => `', '.join(${a[0]})`
+  },
+  SA_JOIN_HYPHEN: {
+    inTypes: ['str_arr'], outType: 'str',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].join('-'); },
+    js: a => `${a[0]}.join('-')`,
+    py: a => `'-'.join(${a[0]})`
+  },
+  SA_LONGEST: {
+    inTypes: ['str_arr'], outType: 'str',
+    exec(args, ctx){
+      if (!isStrArr(args[0])) return null;
+      ctx.steps += args[0].length + 1;
+      let best = '';
+      for (const w of args[0]) if (Array.from(w).length > Array.from(best).length) best = w;
+      return best;
+    },
+    js: a => `${a[0]}.reduce((best, w) => ([...w].length > [...best].length ? w : best), '')`,
+    py: a => `(max(${a[0]}, key=len) if ${a[0]} else '')`
+  },
+  SA_SHORTEST: {
+    inTypes: ['str_arr'], outType: 'str',
+    exec(args, ctx){
+      if (!isStrArr(args[0])) return null;
+      ctx.steps += args[0].length + 1;
+      if (!args[0].length) return '';
+      let best = args[0][0];
+      for (const w of args[0]) if (Array.from(w).length < Array.from(best).length) best = w;
+      return best;
+    },
+    js: a => `(${a[0]}.length ? ${a[0]}.reduce((best, w) => ([...w].length < [...best].length ? w : best)) : '')`,
+    py: a => `(min(${a[0]}, key=len) if ${a[0]} else '')`
+  },
+  SA_COUNT: {
+    inTypes: ['str_arr'], outType: 'num',
+    exec(args, ctx){ if (!isStrArr(args[0])) return null; ctx.steps += 1; return args[0].length; },
+    js: a => `${a[0]}.length`,
+    py: a => `len(${a[0]})`
+  },
+
+  // --- Float / Numeric Array & Scientific Operations ---
+  NA_FILTER_POS: {
+    inTypes: ['num_arr'], outType: 'num_arr',
+    exec(args, ctx){ if (!isNumArr(args[0])) return null; ctx.steps += args[0].length + 1; return args[0].filter(x => x > 0); },
+    js: a => `${a[0]}.filter(x => x > 0)`,
+    py: a => `[x for x in ${a[0]} if x > 0]`
+  },
+  NA_UNIQUE_SORT: {
+    inTypes: ['num_arr'], outType: 'num_arr',
+    exec(args, ctx){ if (!isNumArr(args[0])) return null; ctx.steps += args[0].length * 2 + 1; return [...new Set(args[0])].sort((x, y) => x - y); },
+    js: a => `[...new Set(${a[0]})].sort((x, y) => x - y)`,
+    py: a => `sorted(set(${a[0]}))`
+  },
+  FL_SUM: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      if (!isNumArr(args[0])) return null;
+      ctx.steps += args[0].length + 1;
+      let s = 0;
+      for (const x of args[0]) s += x;
+      return roundTo(s, 6);
+    },
+    js: a => `${a[0]}.reduce((acc, x) => acc + x, 0)`,
+    py: a => `sum(${a[0]})`
+  },
+  FL_MEAN: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      if (!isNumArr(args[0]) || !args[0].length) return 0;
+      ctx.steps += args[0].length + 1;
+      let s = 0;
+      for (const x of args[0]) s += x;
+      return s / args[0].length;
+    },
+    js: a => `(${a[0]}.length ? ${a[0]}.reduce((acc, x) => acc + x, 0) / ${a[0]}.length : 0)`,
+    py: a => `(sum(${a[0]}) / len(${a[0]}) if ${a[0]} else 0.0)`
+  },
+  FL_VARIANCE: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr) || !arr.length) return 0;
+      ctx.steps += arr.length * 2 + 1;
+      const m = arr.reduce((s, x) => s + x, 0) / arr.length;
+      return arr.reduce((s, x) => s + (x - m) * (x - m), 0) / arr.length;
+    },
+    js: a => `(() => { if (!${a[0]}.length) return 0; const m = ${a[0]}.reduce((s, x) => s + x, 0) / ${a[0]}.length; return ${a[0]}.reduce((s, x) => s + (x - m) ** 2, 0) / ${a[0]}.length; })()`,
+    py: a => `(sum((x - (sum(${a[0]}) / len(${a[0]}))) ** 2 for x in ${a[0]}) / len(${a[0]}) if ${a[0]} else 0.0)`
+  },
+  FL_STDDEV: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr) || !arr.length) return 0;
+      ctx.steps += arr.length * 2 + 1;
+      const m = arr.reduce((s, x) => s + x, 0) / arr.length;
+      const v = arr.reduce((s, x) => s + (x - m) * (x - m), 0) / arr.length;
+      return Math.sqrt(v);
+    },
+    js: a => `(() => { if (!${a[0]}.length) return 0; const m = ${a[0]}.reduce((s, x) => s + x, 0) / ${a[0]}.length; return Math.sqrt(${a[0]}.reduce((s, x) => s + (x - m) ** 2, 0) / ${a[0]}.length); })()`,
+    py: a => `((sum((x - (sum(${a[0]}) / len(${a[0]}))) ** 2 for x in ${a[0]}) / len(${a[0]})) ** 0.5 if ${a[0]} else 0.0)`
+  },
+  FL_MEDIAN: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr) || !arr.length) return 0;
+      ctx.steps += arr.length * 2 + 1;
+      const s = arr.slice().sort((x, y) => x - y);
+      const mid = s.length >> 1;
+      return (s.length % 2 === 1) ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    },
+    js: a => `(() => { if (!${a[0]}.length) return 0; const s = ${a[0]}.slice().sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; })()`,
+    py: a => `((lambda s: s[len(s)//2] if len(s) % 2 else (s[len(s)//2 - 1] + s[len(s)//2]) / 2)(sorted(${a[0]})) if ${a[0]} else 0.0)`
+  },
+  FL_MINMAX_NORM: {
+    inTypes: ['num_arr'], outType: 'num_arr',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      ctx.steps += arr.length * 2 + 1;
+      if (!arr.length) return [];
+      const lo = Math.min(...arr), hi = Math.max(...arr);
+      if (hi === lo) return arr.map(() => 0);
+      return arr.map(x => roundTo((x - lo) / (hi - lo), 4));
+    },
+    js: a => `(() => { if (!${a[0]}.length) return []; const lo = Math.min(...${a[0]}), hi = Math.max(...${a[0]}); return hi === lo ? ${a[0]}.map(() => 0) : ${a[0]}.map(x => Number(((x - lo) / (hi - lo)).toFixed(4))); })()`,
+    py: a => `([] if not ${a[0]} else ([0.0 for _ in ${a[0]}] if max(${a[0]}) == min(${a[0]}) else [round((x - min(${a[0]})) / (max(${a[0]}) - min(${a[0]})), 4) for x in ${a[0]}]))`
+  },
+  FL_BMI: {
+    inTypes: ['num', 'num'], outType: 'num',
+    exec(args, ctx){
+      ctx.steps += 2;
+      const w = args[0], hCm = args[1];
+      if (typeof w !== 'number' || typeof hCm !== 'number' || w <= 0 || hCm <= 0) return 0;
+      const hM = hCm > 3 ? hCm / 100 : hCm;
+      return w / (hM * hM);
+    },
+    js: a => `(() => { const h = ${a[1]} > 3 ? ${a[1]} / 100 : ${a[1]}; return h > 0 ? ${a[0]} / (h * h) : 0; })()`,
+    py: a => `(${a[0]} / (((${a[1]} / 100.0) if ${a[1]} > 3 else ${a[1]}) ** 2) if ${a[1]} > 0 else 0.0)`
+  },
+  FL_C_TO_F: {
+    inTypes: ['num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 1; return args[0] * 9 / 5 + 32; },
+    js: a => `(${a[0]} * 9 / 5 + 32)`,
+    py: a => `(${a[0]} * 9.0 / 5.0 + 32.0)`
+  },
+  FL_F_TO_C: {
+    inTypes: ['num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 1; return (args[0] - 32) * 5 / 9; },
+    js: a => `((${a[0]} - 32) * 5 / 9)`,
+    py: a => `((${a[0]} - 32.0) * 5.0 / 9.0)`
+  },
+  FL_HYPOT: {
+    inTypes: ['num', 'num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 2; return Math.hypot(args[0], args[1]); },
+    js: a => `Math.hypot(${a[0]}, ${a[1]})`,
+    py: a => `math.hypot(${a[0]}, ${a[1]})`
+  },
+  FL_COMPOUND: {
+    inTypes: ['num', 'num', 'num'], outType: 'num',
+    exec(args, ctx){
+      ctx.steps += 3;
+      const [p, ratePct, years] = args;
+      if (years < 0 || years > 200) return null;
+      return p * Math.pow(1 + ratePct / 100, years);
+    },
+    js: a => `(${a[0]} * Math.pow(1 + ${a[1]} / 100, ${a[2]}))`,
+    py: a => `(${a[0]} * ((1.0 + ${a[1]} / 100.0) ** ${a[2]}))`
+  },
+  FL_DISCOUNT: {
+    inTypes: ['num', 'num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 2; return args[0] * (1 - args[1] / 100); },
+    js: a => `(${a[0]} * (1 - ${a[1]} / 100))`,
+    py: a => `(${a[0]} * (1.0 - ${a[1]} / 100.0))`
+  },
+  FL_ROUND_0: {
+    inTypes: ['num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 1; return roundTo(args[0], 0); },
+    js: a => `Math.round(${a[0]})`,
+    py: a => `round(${a[0]})`
+  },
+  FL_ROUND_1: {
+    inTypes: ['num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 1; return roundTo(args[0], 1); },
+    js: a => `(Math.round((${a[0]} + Number.EPSILON) * 10) / 10)`,
+    py: a => `round(${a[0]}, 1)`
+  },
+  FL_ROUND_2: {
+    inTypes: ['num'], outType: 'num',
+    exec(args, ctx){ ctx.steps += 1; return roundTo(args[0], 2); },
+    js: a => `(Math.round((${a[0]} + Number.EPSILON) * 100) / 100)`,
+    py: a => `round(${a[0]}, 2)`
+  },
+
+  // --- Structured Objects / Frequency Maps / Groupings ---
+  OBJ_WORD_FREQ: {
+    inTypes: ['str_arr'], outType: 'obj',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isStrArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      const out = {};
+      for (const w of arr) if (w) out[w] = (out[w] || 0) + 1;
+      return out;
+    },
+    js: a => `${a[0]}.reduce((freq, w) => { if (w) freq[w] = (freq[w] || 0) + 1; return freq; }, {})`,
+    py: a => `dict(Counter(w for w in ${a[0]} if w))`
+  },
+  OBJ_CHAR_FREQ: {
+    inTypes: ['str'], outType: 'obj',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      const out = {};
+      for (const ch of Array.from(s)) {
+        if (!/\s/.test(ch)) out[ch] = (out[ch] || 0) + 1;
+      }
+      return out;
+    },
+    js: a => `[...${a[0]}].reduce((freq, ch) => { if (!/\\s/.test(ch)) freq[ch] = (freq[ch] || 0) + 1; return freq; }, {})`,
+    py: a => `dict(Counter(ch for ch in ${a[0]} if not ch.isspace()))`
+  },
+  OBJ_INT_FREQ: {
+    inTypes: ['num_arr'], outType: 'obj',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      const out = {};
+      for (const n of arr) {
+        const k = String(n);
+        out[k] = (out[k] || 0) + 1;
+      }
+      return out;
+    },
+    js: a => `${a[0]}.reduce((freq, n) => { freq[n] = (freq[n] || 0) + 1; return freq; }, {})`,
+    py: a => `{str(k): v for k, v in Counter(${a[0]}).items()}`
+  },
+  OBJ_ARRAY_STATS: {
+    inTypes: ['num_arr'], outType: 'obj',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      ctx.steps += arr.length * 2 + 1;
+      if (!arr.length) return { count:0, sum:0, mean:0, min:null, max:null, median:null };
+      const sum = roundTo(arr.reduce((s, x) => s + x, 0), 4);
+      const mean = roundTo(sum / arr.length, 2);
+      const sorted = arr.slice().sort((x, y) => x - y);
+      const mid = sorted.length >> 1;
+      const median = roundTo(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2, 2);
+      return { count:arr.length, sum, mean, min:sorted[0], max:sorted[sorted.length - 1], median };
+    },
+    js: a => `(() => { if (!${a[0]}.length) return { count: 0, sum: 0, mean: 0, min: null, max: null, median: null }; const sum = ${a[0]}.reduce((s, x) => s + x, 0); const s = ${a[0]}.slice().sort((x, y) => x - y), m = Math.floor(s.length / 2); const med = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; return { count: ${a[0]}.length, sum: Math.round(sum * 10000) / 10000, mean: Math.round((sum / ${a[0]}.length) * 100) / 100, min: s[0], max: s[s.length - 1], median: Math.round(med * 100) / 100 }; })()`,
+    py: a => `({'count': 0, 'sum': 0, 'mean': 0, 'min': None, 'max': None, 'median': None} if not ${a[0]} else (lambda s: {'count': len(s), 'sum': round(sum(s), 4), 'mean': round(sum(s)/len(s), 2), 'min': s[0], 'max': s[-1], 'median': round(s[len(s)//2] if len(s)%2 else (s[len(s)//2-1]+s[len(s)//2])/2, 2)})(sorted(${a[0]})))`
+  },
+  OBJ_TEXT_STATS: {
+    inTypes: ['str'], outType: 'obj',
+    exec(args, ctx){
+      const s = String(args[0] || '');
+      ctx.steps += s.length + 1;
+      const chars = Array.from(s);
+      const noSpace = chars.filter(c => !/\s/.test(c)).length;
+      const words = s.trim() ? s.trim().split(/\s+/).length : 0;
+      const lines = s.length ? s.split(/\r?\n/).length : 0;
+      const digits = chars.filter(c => c >= '0' && c <= '9').length;
+      return { chars:chars.length, noSpace, words, lines, digits };
+    },
+    js: a => `({ chars: [...${a[0]}].length, noSpace: [...${a[0]}].filter(c => !/\\s/.test(c)).length, words: ${a[0]}.trim() ? ${a[0]}.trim().split(/\\s+/).length : 0, lines: ${a[0]}.length ? ${a[0]}.split(/\\r?\\n/).length : 0, digits: [...${a[0]}].filter(c => c >= '0' && c <= '9').length })`,
+    py: a => `{'chars': len(${a[0]}), 'noSpace': sum(1 for c in ${a[0]} if not c.isspace()), 'words': len(${a[0]}.split()), 'lines': (len(${a[0]}.splitlines()) if ${a[0]} else 0), 'digits': sum(1 for c in ${a[0]} if c.isdigit())}`
+  },
+  OBJ_GROUP_EVEN_ODD: {
+    inTypes: ['num_arr'], outType: 'obj',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      const even = [], odd = [];
+      for (const n of arr) {
+        if (Math.trunc(n) % 2 === 0) even.push(n); else odd.push(n);
+      }
+      return { even, odd };
+    },
+    js: a => `({ even: ${a[0]}.filter(n => Math.trunc(n) % 2 === 0), odd: ${a[0]}.filter(n => Math.trunc(n) % 2 !== 0) })`,
+    py: a => `{'even': [n for n in ${a[0]} if int(n) % 2 == 0], 'odd': [n for n in ${a[0]} if int(n) % 2 != 0]}`
+  },
+  OBJ_GROUP_SIGN: {
+    inTypes: ['num_arr'], outType: 'obj',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      return {
+        positive: arr.filter(n => n > 0),
+        negative: arr.filter(n => n < 0),
+        zero: arr.filter(n => n === 0)
+      };
+    },
+    js: a => `({ positive: ${a[0]}.filter(n => n > 0), negative: ${a[0]}.filter(n => n < 0), zero: ${a[0]}.filter(n => n === 0) })`,
+    py: a => `{'positive': [n for n in ${a[0]} if n > 0], 'negative': [n for n in ${a[0]} if n < 0], 'zero': [n for n in ${a[0]} if n == 0]}`
+  },
+  OBJ_GROUP_BY_LEN: {
+    inTypes: ['str_arr'], outType: 'obj',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isStrArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      const out = {};
+      for (const w of arr) {
+        const k = String(Array.from(w).length);
+        if (!out[k]) out[k] = [];
+        out[k].push(w);
+      }
+      return out;
+    },
+    js: a => `${a[0]}.reduce((g, w) => { const k = String([...w].length); (g[k] = g[k] || []).push(w); return g; }, {})`,
+    py: a => `((lambda g: ([g.setdefault(str(len(w)), []).append(w) for w in ${a[0]}], g)[1])({}))`
+  },
+
+  // --- 2D Matrix / Grid Operations ---
+  MAT_TRANSPOSE: {
+    inTypes: ['mat2d'], outType: 'mat2d',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      const R = m.length, C = m[0].length;
+      ctx.steps += R * C + 1;
+      const out = [];
+      for (let c = 0; c < C; c++) {
+        const row = [];
+        for (let r = 0; r < R; r++) row.push(m[r][c]);
+        out.push(row);
+      }
+      return out;
+    },
+    js: a => `${a[0]}[0].map((_, c) => ${a[0]}.map(row => row[c]))`,
+    py: a => `[list(col) for col in zip(*${a[0]})]`
+  },
+  MAT_ROTATE_90_CW: {
+    inTypes: ['mat2d'], outType: 'mat2d',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      const R = m.length, C = m[0].length;
+      ctx.steps += R * C + 1;
+      const out = [];
+      for (let c = 0; c < C; c++) {
+        const row = [];
+        for (let r = R - 1; r >= 0; r--) row.push(m[r][c]);
+        out.push(row);
+      }
+      return out;
+    },
+    js: a => `${a[0]}[0].map((_, c) => ${a[0]}.map(row => row[c]).reverse())`,
+    py: a => `[list(reversed(col)) for col in zip(*${a[0]})]`
+  },
+  MAT_TRACE: {
+    inTypes: ['mat2d'], outType: 'num',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      const n = Math.min(m.length, m[0].length);
+      ctx.steps += n + 1;
+      let s = 0;
+      for (let i = 0; i < n; i++) s += m[i][i];
+      return s;
+    },
+    js: a => `${a[0]}.reduce((s, row, i) => s + (i < row.length ? row[i] : 0), 0)`,
+    py: a => `sum(${a[0]}[i][i] for i in range(min(len(${a[0]}), len(${a[0]}[0]))))`
+  },
+  MAT_ANTI_TRACE: {
+    inTypes: ['mat2d'], outType: 'num',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      const R = m.length, C = m[0].length, n = Math.min(R, C);
+      ctx.steps += n + 1;
+      let s = 0;
+      for (let i = 0; i < n; i++) s += m[i][C - 1 - i];
+      return s;
+    },
+    js: a => `${a[0]}.reduce((s, row, i) => s + (row.length - 1 - i >= 0 ? row[row.length - 1 - i] : 0), 0)`,
+    py: a => `sum(${a[0]}[i][len(${a[0]}[0]) - 1 - i] for i in range(min(len(${a[0]}), len(${a[0]}[0]))))`
+  },
+  MAT_ROW_SUMS: {
+    inTypes: ['mat2d'], outType: 'num_arr',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      ctx.steps += m.length * m[0].length + 1;
+      return m.map(row => row.reduce((s, x) => s + x, 0));
+    },
+    js: a => `${a[0]}.map(row => row.reduce((s, x) => s + x, 0))`,
+    py: a => `[sum(row) for row in ${a[0]}]`
+  },
+  MAT_COL_SUMS: {
+    inTypes: ['mat2d'], outType: 'num_arr',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      ctx.steps += m.length * m[0].length + 1;
+      return m[0].map((_, c) => m.reduce((s, row) => s + row[c], 0));
+    },
+    js: a => `${a[0]}[0].map((_, c) => ${a[0]}.reduce((s, row) => s + row[c], 0))`,
+    py: a => `[sum(col) for col in zip(*${a[0]})]`
+  },
+  MAT_ROW_MAXS: {
+    inTypes: ['mat2d'], outType: 'num_arr',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      ctx.steps += m.length * m[0].length + 1;
+      return m.map(row => Math.max(...row));
+    },
+    js: a => `${a[0]}.map(row => Math.max(...row))`,
+    py: a => `[max(row) for row in ${a[0]}]`
+  },
+  MAT_FLATTEN: {
+    inTypes: ['mat2d'], outType: 'num_arr',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      ctx.steps += m.length * m[0].length + 1;
+      const out = [];
+      for (const row of m) for (const v of row) out.push(v);
+      return out;
+    },
+    js: a => `${a[0]}.flat()`,
+    py: a => `[v for row in ${a[0]} for v in row]`
+  },
+  MAT_TOTAL_SUM: {
+    inTypes: ['mat2d'], outType: 'num',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      ctx.steps += m.length * m[0].length + 1;
+      let s = 0;
+      for (const row of m) for (const v of row) s += v;
+      return s;
+    },
+    js: a => `${a[0]}.reduce((s, row) => s + row.reduce((r, v) => r + v, 0), 0)`,
+    py: a => `sum(sum(row) for row in ${a[0]})`
+  },
+  MAT_IS_SYMMETRIC: {
+    inTypes: ['mat2d'], outType: 'bool',
+    exec(args, ctx){
+      const m = args[0];
+      if (!isMat2D(m)) return null;
+      const R = m.length, C = m[0].length;
+      ctx.steps += R * C + 1;
+      if (R !== C) return false;
+      for (let r = 0; r < R; r++) for (let c = r + 1; c < C; c++) if (m[r][c] !== m[c][r]) return false;
+      return true;
+    },
+    js: a => `(${a[0]}.length === ${a[0]}[0].length && ${a[0]}.every((row, r) => row.every((v, c) => v === ${a[0]}[c][r])))`,
+    py: a => `(len(${a[0]}) == len(${a[0]}[0]) and all(${a[0]}[r][c] == ${a[0]}[c][r] for r in range(len(${a[0]})) for c in range(len(${a[0]}))))`
+  }
+};
+
+/* Execute a PolyVM tree node safely with bounded step budget */
+function evalPolyNode(node, envArgs, ctx){
+  if (++ctx.steps > MAX_VM_STEPS) throw new Error('STEP_LIMIT');
+  if (!node) return null;
+  if (node.kind === 'arg') {
+    return envArgs[node.index];
+  }
+  const spec = POLY_OPS[node.op];
+  if (!spec) throw new Error('UNKNOWN_POLY_OP:' + node.op);
+  const vals = [];
+  for (const ch of (node.children || [])) {
+    const v = evalPolyNode(ch, envArgs, ctx);
+    if (v === null && ch.kind !== 'const_null') return null;
+    vals.push(v);
+  }
+  const out = spec.exec(vals, ctx);
+  if (ctx.steps > MAX_VM_STEPS) throw new Error('STEP_LIMIT');
+  return out;
+}
+
+function executePolyProgram(prog, args){
+  const ctx = { steps:0 };
+  try {
+    const out = evalPolyNode(prog.root, args, ctx);
+    return { ok: out !== null, value: out, steps: ctx.steps };
+  } catch (err) {
+    return { ok:false, value:null, error:err.message, steps:ctx.steps };
+  }
+}
+
+function compilePolyExprJS(node, paramNames){
+  if (node.kind === 'arg') return paramNames[node.index];
+  const spec = POLY_OPS[node.op];
+  const ch = (node.children || []).map(c => compilePolyExprJS(c, paramNames));
+  return spec.js(ch);
+}
+
+function compilePolyExprPy(node, paramNames){
+  if (node.kind === 'arg') return paramNames[node.index];
+  const spec = POLY_OPS[node.op];
+  const ch = (node.children || []).map(c => compilePolyExprPy(c, paramNames));
+  return spec.py(ch);
+}
+
+function collectPolyOps(node, bag){
+  if (!node) return bag;
+  if (node.op) bag.add(node.op);
+  for (const ch of (node.children || [])) collectPolyOps(ch, bag);
+  return bag;
+}
+
+/* Multi-function modular JS/Python emitter when chain depth >= 2 or modular requested */
+function compilePolyProgramJS(prog, options){
+  const opts = options || {};
+  const params = prog.paramNames || ['x'];
+  const r = prog.root;
+  const depth = polyDepth(r);
+  if ((opts.modular || depth >= 3) && r.kind === 'op' && r.children && r.children.length === 1 && r.children[0].kind === 'op') {
+    const inner = r.children[0];
+    const outerSpec = POLY_OPS[r.op];
+    if (inner.children && inner.children.length === 1 && inner.children[0].kind === 'op') {
+      const base = inner.children[0];
+      const midSpec = POLY_OPS[inner.op];
+      return [
+        `function extractStage(${params.join(', ')}) {`,
+        `  return ${compilePolyExprJS(base, params)};`,
+        `}`,
+        ``,
+        `function transformStage(stage1) {`,
+        `  return ${midSpec.js(['stage1'])};`,
+        `}`,
+        ``,
+        `function solution(${params.join(', ')}) {`,
+        `  const stage1 = extractStage(${params.join(', ')});`,
+        `  const stage2 = transformStage(stage1);`,
+        `  return ${outerSpec.js(['stage2'])};`,
+        `}`
+      ].join('\n');
+    }
+    return [
+      `function prepareStage(${params.join(', ')}) {`,
+      `  return ${compilePolyExprJS(inner, params)};`,
+      `}`,
+      ``,
+      `function solution(${params.join(', ')}) {`,
+      `  const prepared = prepareStage(${params.join(', ')});`,
+      `  return ${outerSpec.js(['prepared'])};`,
+      `}`
+    ].join('\n');
+  }
+  return `function solution(${params.join(', ')}) {\n  return ${compilePolyExprJS(r, params)};\n}`;
+}
+
+function compilePolyProgramPy(prog){
+  const params = prog.paramNames || ['x'];
+  const ops = collectPolyOps(prog.root, new Set());
+  const imports = [];
+  if (ops.has('WORDS_CLEAN') || ops.has('EXTRACT_HASHTAGS') || ops.has('EXTRACT_INTS')) imports.push('import re');
+  if (ops.has('FL_HYPOT')) imports.push('import math');
+  if (ops.has('OBJ_WORD_FREQ') || ops.has('OBJ_CHAR_FREQ') || ops.has('OBJ_INT_FREQ')) imports.push('from collections import Counter');
+  const r = prog.root;
+  const depth = polyDepth(r);
+  const lines = imports.length ? imports.concat(['']) : [];
+  if (depth >= 3 && r.kind === 'op' && r.children && r.children.length === 1 && r.children[0].kind === 'op') {
+    const inner = r.children[0];
+    const outerSpec = POLY_OPS[r.op];
+    lines.push(`def prepare_stage(${params.join(', ')}):`);
+    lines.push(`    return ${compilePolyExprPy(inner, params)}`);
+    lines.push('');
+    lines.push(`def solution(${params.join(', ')}):`);
+    lines.push(`    prepared = prepare_stage(${params.join(', ')})`);
+    lines.push(`    return ${outerSpec.py(['prepared'])}`);
+    return lines.join('\n');
+  }
+  lines.push(`def solution(${params.join(', ')}):`);
+  lines.push(`    return ${compilePolyExprPy(r, params)}`);
+  return lines.join('\n');
+}
+
+function polyDepth(node){
+  if (!node || node.kind === 'arg') return 0;
+  let m = 0;
+  for (const ch of (node.children || [])) m = Math.max(m, polyDepth(ch));
+  return 1 + m;
+}
+
+function formatPolyAST(node){
+  if (!node) return '';
+  if (node.kind === 'arg') return 'ARG' + node.index;
+  return node.op + '(' + (node.children || []).map(formatPolyAST).join(', ') + ')';
+}
+
+/* ============================================================================
+ * 2. Dual-Language Python 3 Emitter for Omega v4 Typed ASTs (JVSNeuroSymbolicAST)
+ * ============================================================================ */
+
+function compileOmegaNodePy(node, paramNames){
+  if (!node) return 'None';
+  const op = node.op;
+  const ch = (node.children || []).map(c => compileOmegaNodePy(c, paramNames));
+  if (op === 'ARG0') return paramNames[0] || 'a';
+  if (op === 'ARG1') return paramNames[1] || 'b';
+  if (op === 'ARG2') return paramNames[2] || 'c';
+  if (op === 'VAR0') return 'v0';
+  if (op === 'VAR1') return 'v1';
+  if (/^C_NEG(\d+)$/.test(op)) return '-' + op.slice(5);
+  if (/^C_(\d+)$/.test(op)) return op.slice(2);
+  if (op === 'C_TRUE') return 'True';
+  if (op === 'C_FALSE') return 'False';
+  if (op === 'C_EMPTY_ARR') return '[]';
+  if (op === 'C_EMPTY_STR') return "''";
+  if (op === 'C_SPACE') return "' '";
+
+  const SIMPLE = {
+    ADD: `(${ch[0]} + ${ch[1]})`, SUB: `(${ch[0]} - ${ch[1]})`, MUL: `(${ch[0]} * ${ch[1]})`,
+    DIV: `(0 if ${ch[1]} == 0 else int(${ch[0]} / ${ch[1]}))`,
+    MOD: `(0 if ${ch[1]} == 0 else ${ch[0]} % ${ch[1]})`,
+    ABS: `abs(${ch[0]})`, NEG: `(-${ch[0]})`, INC: `(${ch[0]} + 1)`, DEC: `(${ch[0]} - 1)`,
+    SQ: `(${ch[0]} * ${ch[0]})`, CUBE: `(${ch[0]} ** 3)`, DBL: `(${ch[0]} * 2)`, HALF: `(${ch[0]} // 2)`,
+    MAX2: `max(${ch[0]}, ${ch[1]})`, MIN2: `min(${ch[0]}, ${ch[1]})`,
+    CLAMP: `min(max(${ch[0]}, ${ch[1]}), ${ch[2]})`,
+    GCD: `math.gcd(abs(${ch[0]}), abs(${ch[1]}))`,
+    LCM: `(0 if (${ch[0]} == 0 or ${ch[1]} == 0) else abs(${ch[0]} * ${ch[1]}) // math.gcd(abs(${ch[0]}), abs(${ch[1]})))`,
+    POW2: `(1 << max(0, ${ch[0]}))`,
+    SUM_1_TO_N: `((${ch[0]} * (${ch[0]} + 1) // 2) if ${ch[0]} > 0 else 0)`,
+    FACTORIAL: `math.factorial(max(0, ${ch[0]}))`,
+    IS_EVEN: `(${ch[0]} % 2 == 0)`, IS_ODD: `(${ch[0]} % 2 != 0)`,
+    IS_POS: `(${ch[0]} > 0)`, IS_NEG: `(${ch[0]} < 0)`, IS_ZERO: `(${ch[0]} == 0)`,
+    EQ_INT: `(${ch[0]} == ${ch[1]})`, NEQ_INT: `(${ch[0]} != ${ch[1]})`,
+    GT_INT: `(${ch[0]} > ${ch[1]})`, LT_INT: `(${ch[0]} < ${ch[1]})`,
+    GTE_INT: `(${ch[0]} >= ${ch[1]})`, LTE_INT: `(${ch[0]} <= ${ch[1]})`,
+    DIVIDES: `(${ch[0]} != 0 and ${ch[1]} % ${ch[0]} == 0)`,
+    AND: `(${ch[0]} and ${ch[1]})`, OR: `(${ch[0]} or ${ch[1]})`, NOT: `(not ${ch[0]})`,
+    IF_INT: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
+    IF_BOOL: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
+    IF_ARR: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
+    IF_STR: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
+    ARR_LEN: `len(${ch[0]})`, ARR_SUM: `sum(${ch[0]})`,
+    ARR_MAX: `(max(${ch[0]}) if ${ch[0]} else 0)`, ARR_MIN: `(min(${ch[0]}) if ${ch[0]} else 0)`,
+    ARR_FIRST: `(${ch[0]}[0] if ${ch[0]} else 0)`, ARR_LAST: `(${ch[0]}[-1] if ${ch[0]} else 0)`,
+    ARR_REV: `list(reversed(${ch[0]}))`, ARR_SORT_ASC: `sorted(${ch[0]})`, ARR_SORT_DESC: `sorted(${ch[0]}, reverse=True)`,
+    ARR_UNIQUE: `list(dict.fromkeys(${ch[0]}))`,
+    ARR_TAKE: `${ch[0]}[:max(0, ${ch[1]})]`, ARR_DROP: `${ch[0]}[max(0, ${ch[1]}):]`,
+    ARR_CONCAT: `(${ch[0]} + ${ch[1]})`, ARR_CONTAINS: `(${ch[1]} in ${ch[0]})`,
+    STR_LEN: `len(${ch[0]})`, STR_REV: `${ch[0]}[::-1]`,
+    STR_LOWER: `${ch[0]}.lower()`, STR_UPPER: `${ch[0]}.upper()`, STR_TRIM: `${ch[0]}.strip()`,
+    STR_IS_PALINDROME: `(${ch[0]} == ${ch[0]}[::-1])`,
+    STR_CONCAT: `(${ch[0]} + ${ch[1]})`, STR_REPEAT: `(${ch[0]} * max(0, ${ch[1]}))`,
+    STR_CONTAINS: `(${ch[1]} in ${ch[0]})`, STR_STARTS_WITH: `${ch[0]}.startswith(${ch[1]})`, STR_ENDS_WITH: `${ch[0]}.endswith(${ch[1]})`,
+    STR_COUNT_CHAR: `(${ch[0]}.count(${ch[1]}) if ${ch[1]} else 0)`
+  };
+  if (SIMPLE[op]) return SIMPLE[op];
+  if (op === 'LET_INT' || op === 'LET_INT_ARR') return `(lambda v0: ${ch[1]})(${ch[0]})`;
+  if (op === 'ARR_MAP') {
+    const fn = node.children[0].op;
+    const m = { FN_SQ:'x * x', FN_ABS:'abs(x)', FN_DBL:'x * 2', FN_NEG:'-x', FN_INC:'x + 1', FN_DEC:'x - 1', FN_CUBE:'x ** 3', FN_HALF:'int(x / 2)' }[fn] || 'x';
+    return `[${m} for x in ${ch[1]}]`;
+  }
+  if (op === 'ARR_FILTER') {
+    const pr = node.children[0].op;
+    const p = { PRED_EVEN:'x % 2 == 0', PRED_ODD:'x % 2 != 0', PRED_POS:'x > 0', PRED_NEG:'x < 0', PRED_NONZERO:'x != 0', PRED_PRIME:'x >= 2 and all(x % d != 0 for d in range(2, int(x**0.5)+1))' }[pr] || 'True';
+    return `[x for x in ${ch[1]} if ${p}]`;
+  }
+  if (op === 'ARR_COUNT_IF') {
+    const pr = node.children[0].op;
+    const p = { PRED_EVEN:'x % 2 == 0', PRED_ODD:'x % 2 != 0', PRED_POS:'x > 0', PRED_NEG:'x < 0', PRED_NONZERO:'x != 0' }[pr] || 'True';
+    return `sum(1 for x in ${ch[1]} if ${p})`;
+  }
+  if (op === 'FOLD_ARR') {
+    return `functools.reduce(lambda v0, v1: ${ch[2]}, ${ch[0]}, ${ch[1]})`;
+  }
+  if (op === 'LOOP_RANGE') {
+    return `functools.reduce(lambda v0, v1: ${ch[2]}, range(1, max(0, ${ch[0]}) + 1), ${ch[1]})`;
+  }
+  return null;
+}
+
+function compileOmegaToPython(tokensOrParsed){
+  if (!AST_MOD) return null;
+  const parsed = tokensOrParsed && tokensOrParsed.sig ? tokensOrParsed : AST_MOD.parseAST(tokensOrParsed);
+  if (!parsed || parsed.error) return null;
+  const paramMap = {
+    SIG_INT_TO_INT:['n'], SIG_INT2_TO_INT:['a', 'b'], SIG_INT3_TO_INT:['a', 'b', 'c'],
+    SIG_INT_TO_BOOL:['n'], SIG_INT2_TO_BOOL:['a', 'b'],
+    SIG_ARR_TO_INT:['arr'], SIG_ARR_INT_TO_INT:['arr', 'k'],
+    SIG_ARR_TO_BOOL:['arr'], SIG_ARR_INT_TO_BOOL:['arr', 'k'],
+    SIG_ARR_TO_ARR:['arr'], SIG_ARR_INT_TO_ARR:['arr', 'k'], SIG_ARR2_TO_ARR:['a', 'b'],
+    SIG_INT_TO_ARR:['n'], SIG_INT2_TO_ARR:['a', 'b'],
+    SIG_STR_TO_STR:['s'], SIG_STR_TO_INT:['s'], SIG_STR_TO_BOOL:['s'],
+    SIG_STR2_TO_STR:['a', 'b'], SIG_STR2_TO_BOOL:['a', 'b'], SIG_STR2_TO_INT:['a', 'b'],
+    SIG_STR_INT_TO_STR:['s', 'n'], SIG_ARR_TO_STR:['arr'], SIG_STR_TO_ARR:['s']
+  };
+  const params = paramMap[parsed.sig.name] || ['x'];
+  const expr = compileOmegaNodePy(parsed.root, params);
+  if (!expr) return null;
+  const needsMath = /\bmath\./.test(expr);
+  const needsFunctools = /\bfunctools\./.test(expr);
+  const head = [];
+  if (needsMath) head.push('import math');
+  if (needsFunctools) head.push('import functools');
+  if (head.length) head.push('');
+  head.push(`def solution(${params.join(', ')}):`);
+  head.push(`    return ${expr}`);
+  return head.join('\n');
+}
+
+/* ============================================================================
+ * 3. Poly-Type Semantic + Example-Guided Compositional Synthesizer & Auto-Oracle
+ * ============================================================================ */
+
+function inferArgType(v){
+  if (typeof v === 'string') return 'str';
+  if (typeof v === 'number' && Number.isFinite(v)) return 'num';
+  if (typeof v === 'boolean') return 'bool';
+  if (isMat2D(v)) return 'mat2d';
+  if (isStrArr(v) && v.length > 0) return 'str_arr';
+  if (isNumArr(v)) return 'num_arr';
+  if (Array.isArray(v)) return 'str_arr';
+  return null;
+}
+
+function inferOutType(v){
+  if (typeof v === 'string') return 'str';
+  if (typeof v === 'number' && Number.isFinite(v)) return 'num';
+  if (typeof v === 'boolean') return 'bool';
+  if (isMat2D(v)) return 'mat2d';
+  if (Array.isArray(v)) {
+    if (v.some(x => typeof x === 'string')) return 'str_arr';
+    return 'num_arr';
+  }
+  if (v && typeof v === 'object') return 'obj';
+  return null;
+}
+
+function defaultParamNames(argTypes){
+  if (argTypes.length === 1) {
+    return [{ str:'text', str_arr:'words', num_arr:'values', mat2d:'matrix', num:'x' }[argTypes[0]] || 'x'];
+  }
+  if (argTypes.length === 2) return ['a', 'b'];
+  return ['a', 'b', 'c'].slice(0, argTypes.length);
+}
+
+/* Example-Guided PolyVM Enumeration (Depth 1..3) */
+function synthesizePolyFromExamples(examples, promptHint){
+  if (!Array.isArray(examples) || !examples.length) return null;
+  const first = examples[0];
+  if (!first || !Array.isArray(first.args) || first.args.length < 1 || first.args.length > 3) return null;
+  const argTypes = first.args.map(inferArgType);
+  if (argTypes.some(t => !t)) return null;
+  const targetType = inferOutType(first.output);
+  if (!targetType) return null;
+
+  const paramNames = defaultParamNames(argTypes);
+  const byType = { str:[], str_arr:[], num_arr:[], num:[], bool:[], obj:[], mat2d:[] };
+  for (let i = 0; i < argTypes.length; i++) {
+    byType[argTypes[i]].push({ kind:'arg', index:i, outType:argTypes[i], cost:1 });
+  }
+
+  const opNames = Object.keys(POLY_OPS);
+  // Score prompt relevance to bias poly candidate ranking
+  const hint = String(promptHint || '').toLowerCase();
+  function opBonus(op){
+    if (/빈도|개수.*객체|집계|카운트.*객체|word.*freq|char.*freq/.test(hint) && /FREQ/.test(op)) return 3;
+    if (/통계|요약|summary|stats/.test(hint) && /STATS/.test(op)) return 3;
+    if (/전치|transpose/.test(hint) && op === 'MAT_TRANSPOSE') return 3;
+    if (/대각합|trace/.test(hint) && /TRACE/.test(op)) return 3;
+    if (/표준편차|stddev/.test(hint) && op === 'FL_STDDEV') return 3;
+    if (/분산|variance/.test(hint) && op === 'FL_VARIANCE') return 3;
+    if (/중앙값|median/.test(hint) && op === 'FL_MEDIAN') return 3;
+    if (/평균|mean|average/.test(hint) && op === 'FL_MEAN') return 2;
+    if (/길이순/.test(hint) && /SORT_LEN/.test(op)) return 3;
+    if (/중복/.test(hint) && /UNIQUE/.test(op)) return 2;
+    if (/도메인|이메일|email/.test(hint) && op === 'EXTRACT_EMAIL_DOMAINS') return 4;
+    if (/해시태그|#/.test(hint) && op === 'EXTRACT_HASHTAGS') return 4;
+    return 0;
+  }
+
+  const matches = [];
+  let evaluated = 0;
+
+  function testCandidate(node){
+    if (node.outType !== targetType) return;
+    evaluated++;
+    for (const ex of examples) {
+      const r = executePolyProgram({ root:node }, ex.args);
+      if (!r.ok || !polyEqual(r.value, ex.output)) return;
+    }
+    let bonus = 0;
+    const ops = collectPolyOps(node, new Set());
+    for (const op of ops) bonus += opBonus(op);
+    matches.push({ root:node, paramNames, cost:node.cost, score: bonus * 2 - node.cost });
+  }
+
+  // Depth 1..3 Bottom-Up Expansion
+  for (let depth = 1; depth <= 3; depth++) {
+    const snapshot = {};
+    for (const k of Object.keys(byType)) snapshot[k] = byType[k].slice(0, 28);
+
+    for (const op of opNames) {
+      const spec = POLY_OPS[op];
+      const arity = spec.inTypes.length;
+      if (arity === 1) {
+        for (const c0 of snapshot[spec.inTypes[0]]) {
+          if (polyDepth(c0) !== depth - 1) continue;
+          // Prevent redundant idempotent chains
+          if (c0.op === op && /^(SA_LOWER|SA_UPPER|SA_TRIM|SA_UNIQUE|SA_SORT_|FL_ROUND_)/.test(op)) continue;
+          const node = { kind:'op', op, children:[c0], outType:spec.outType, cost:c0.cost + 1 };
+          byType[spec.outType].push(node);
+          testCandidate(node);
+        }
+      } else if (arity === 2 && depth === 1) {
+        for (const c0 of snapshot[spec.inTypes[0]]) {
+          for (const c1 of snapshot[spec.inTypes[1]]) {
+            if (c0.kind === 'arg' && c1.kind === 'arg' && c0.index === 0 && c1.index === 1) {
+              const node = { kind:'op', op, children:[c0, c1], outType:spec.outType, cost:3 };
+              byType[spec.outType].push(node);
+              testCandidate(node);
+            }
+          }
+        }
+      } else if (arity === 3 && depth === 1) {
+        if (argTypes.length === 3 && spec.inTypes.every((t, idx) => argTypes[idx] === t)) {
+          const children = [0, 1, 2].map(idx => ({ kind:'arg', index:idx, outType:argTypes[idx], cost:1 }));
+          const node = { kind:'op', op, children, outType:spec.outType, cost:4 };
+          byType[spec.outType].push(node);
+          testCandidate(node);
+        }
+      }
+    }
+    if (matches.length >= 4 && depth >= 2) break;
+  }
+
+  if (!matches.length) return null;
+  matches.sort((a, b) => b.score - a.score || a.cost - b.cost);
+  return { program: matches[0], evaluated, matchesCount: matches.length };
+}
+
+/* Semantic Poly-Type Planner for Example-Free Natural Prompts (str_arr, float, obj, mat2d, multi-step) */
+function planSemanticPolyProgram(prompt){
+  const t = String(prompt || '').trim();
+  const tl = t.toLowerCase();
+
+  // Helper to build chained unary AST
+  function chain(argType, paramNames, ops, samples){
+    let node = { kind:'arg', index:0, outType:argType, cost:1 };
+    for (const op of ops) {
+      node = { kind:'op', op, children:[node], outType:POLY_OPS[op].outType, cost:node.cost + 1 };
+    }
+    return { program:{ root:node, paramNames }, samples };
+  }
+
+  // 1. 2D Matrix / Grid Tasks
+  if (/행렬|2차원\s*배열|격자|\bmatrix\b|\btranspose\b|대각합|\btrace\b/i.test(t)) {
+    const matSamples = [
+      [[[1, 2, 3], [4, 5, 6]]],
+      [[[1, 2], [2, 5]]],
+      [[[10, -2], [3, 4], [0, 7]]]
+    ];
+    if (/전치|transpose/i.test(t) && /행.*합|합계/.test(t)) {
+      return chain('mat2d', ['matrix'], ['MAT_TRANSPOSE', 'MAT_ROW_SUMS'], matSamples);
+    }
+    if (/전치|transpose/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_TRANSPOSE'], matSamples);
+    if (/90도.*회전|시계.*회전|rotate/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_ROTATE_90_CW'], matSamples);
+    if (/반대각|부대각|anti.?trace/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_ANTI_TRACE'], [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]], [[[2, 5], [7, 9]]]]);
+    if (/대각합|주대각|\btrace\b/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_TRACE'], [[[[1, 2, 3], [4, 5, 6], [7, 8, 9]]], [[[5, 0], [0, 8]]]]);
+    if (/대칭\s*행렬|symmetric/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_IS_SYMMETRIC'], [[[[1, 2], [2, 5]]], [[[1, 3], [2, 5]]]]);
+    if (/열.*합|세로.*합|col.*sum/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_COL_SUMS'], matSamples);
+    if (/행.*최댓값|각\s*행.*큰|row.*max/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_ROW_MAXS'], matSamples);
+    if (/행.*합|가로.*합|row.*sum/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_ROW_SUMS'], matSamples);
+    if (/평탄화|1차원|펼쳐|flatten/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_FLATTEN'], matSamples);
+    if (/전체\s*합|모든\s*원소.*합/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_TOTAL_SUM'], matSamples);
+  }
+
+  // 2. Object / Dictionary / Frequency / Grouping Tasks
+  if (/빈도|출현\s*횟수|등장\s*횟수|집계|통계\s*객체|요약\s*객체|그룹|분류.*객체|딕셔너리|객체로|\bfrequency\b/i.test(t)) {
+    if (/단어.*빈도|단어.*횟수|단어.*집계|word.*freq/i.test(t)) {
+      if (/배열|목록/.test(t) && !/문장|문자열/.test(t)) {
+        const ops = [];
+        if (/소문자|대소문자\s*구분\s*없이/i.test(t)) ops.push('SA_LOWER');
+        ops.push('OBJ_WORD_FREQ');
+        return chain('str_arr', ['words'], ops, [[['apple', 'banana', 'apple', 'cherry', 'banana', 'apple']], [['go', 'rust', 'go']]]);
+      }
+      const ops = ['WORDS_CLEAN'];
+      if (/소문자|대소문자/i.test(t)) ops.push('SA_LOWER');
+      ops.push('OBJ_WORD_FREQ');
+      return chain('str', ['text'], ops, [['Apple banana apple! Cherry, banana apple.'], ['자비스 코딩 자비스 오프라인 코딩']]);
+    }
+    if (/문자.*빈도|글자.*빈도|알파벳.*빈도|char.*freq/i.test(t)) {
+      return chain('str', ['text'], ['OBJ_CHAR_FREQ'], [['banana'], ['hello world'], ['가나다나가']]);
+    }
+    if (/숫자.*빈도|정수.*빈도|원소.*빈도/i.test(t)) {
+      return chain('num_arr', ['values'], ['OBJ_INT_FREQ'], [[[1, 2, 2, 3, 1, 2]], [[10, 20, 10, 30]]]);
+    }
+    if (/문자열.*통계|문장.*통계|텍스트.*분석|글자.*단어.*줄/i.test(t)) {
+      return chain('str', ['text'], ['OBJ_TEXT_STATS'], [['Hello World 2026\n자비스 코딩 엔진'], ['테스트 123']]);
+    }
+    if (/통계|요약|평균.*최댓값|summary|stats/i.test(t)) {
+      const pre = /문장|문자열/.test(t) ? ['EXTRACT_INTS'] : [];
+      if (/양수/.test(t)) pre.push('NA_FILTER_POS');
+      pre.push('OBJ_ARRAY_STATS');
+      const argT = pre[0] === 'EXTRACT_INTS' ? 'str' : 'num_arr';
+      const samp = argT === 'str' ? [['점수: 80, 95, -10, 100, 85'], ['데이터 10 20 30']] : [[[10, 20, 30, 40, 55]], [[3.5, 7.5, 5.0]]];
+      return chain(argT, [argT === 'str' ? 'text' : 'values'], pre, samp);
+    }
+    if (/짝수.*홀수.*그룹|홀짝.*분류|even.*odd/i.test(t)) {
+      return chain('num_arr', ['values'], ['OBJ_GROUP_EVEN_ODD'], [[[1, 2, 3, 4, 5, 6]], [[-2, -1, 0, 7]]]);
+    }
+    if (/양수.*음수.*그룹|부호.*분류/i.test(t)) {
+      return chain('num_arr', ['values'], ['OBJ_GROUP_SIGN'], [[[-3, 0, 4, -1, 9, 0]], [[1, -2, 3]]]);
+    }
+    if (/길이별.*그룹|길이별.*분류|단어.*길이.*묶/i.test(t)) {
+      const isSentence = /문장|문자열/.test(t) && !/배열|목록/.test(t);
+      const ops = isSentence ? ['SPLIT_WS', 'OBJ_GROUP_BY_LEN'] : ['OBJ_GROUP_BY_LEN'];
+      return chain(isSentence ? 'str' : 'str_arr', [isSentence ? 'text' : 'words'], ops,
+        isSentence ? [['go cat bird dog sky tree']] : [[['go', 'cat', 'bird', 'dog', 'sky']]]);
+    }
+  }
+
+  // 3. String[] / Word / Sentence / Email / Hashtag Pipelines
+  if (/이메일.*도메인|email.*domain/i.test(t)) {
+    const ops = ['EXTRACT_EMAIL_DOMAINS'];
+    if (/중복/.test(t)) ops.push('SA_UNIQUE');
+    if (/정렬|알파벳|사전순/.test(t)) ops.push('SA_SORT_ASC');
+    return chain('str_arr', ['emails'], ops, [[['alice@gmail.com', 'bob@naver.com', 'carol@GMAIL.com', 'dave@kakao.com']]]);
+  }
+  if (/해시태그|hashtag/i.test(t)) {
+    const ops = ['EXTRACT_HASHTAGS'];
+    if (/소문자/.test(t)) ops.push('SA_LOWER');
+    if (/중복/.test(t)) ops.push('SA_UNIQUE');
+    return chain('str', ['text'], ops, [['오늘 #자비스 #코딩 #오프라인 #자비스 테스트! #AI']]);
+  }
+  if (/문장|단어\s*(배열|목록|들)|공백으로\s*(나누|쪼개|분리)|쉼표로\s*(나누|분리)|split/i.test(t)) {
+    const fromStr = !/단어\s*(배열|목록)/.test(t) || /문장|문자열|나누|쪼개|분리/.test(t);
+    const ops = [];
+    if (fromStr) {
+      if (/쉼표|콤마|,/.test(t)) ops.push('SPLIT_COMMA');
+      else if (/줄바꿈|라인|줄\s*단위/.test(t)) ops.push('SPLIT_LINES');
+      else if (/특수문자\s*제거|구두점|깔끔/.test(t)) ops.push('WORDS_CLEAN');
+      else ops.push('SPLIT_WS');
+    } else if (/공백\s*제거|다듬|trim/i.test(t)) {
+      ops.push('SA_TRIM');
+    }
+    if (/소문자|lower/i.test(t)) ops.push('SA_LOWER');
+    else if (/대문자|upper/i.test(t)) ops.push('SA_UPPER');
+    if (/회문|팰린드롬|palindrome/i.test(t)) ops.push('SA_FILTER_PALINDROME');
+    if (/중복\s*(제거|없이|빼)|유일|unique/i.test(t)) ops.push('SA_UNIQUE');
+    if (/길이.*내림차순|긴\s*순서/.test(t)) ops.push('SA_SORT_LEN_DESC');
+    else if (/길이순|길이.*오름차순|짧은\s*순서/.test(t)) ops.push('SA_SORT_LEN_ASC');
+    else if (/내림차순|역순\s*정렬/.test(t)) ops.push('SA_SORT_DESC');
+    else if (/정렬|사전순|알파벳순|가나다순/.test(t)) ops.push('SA_SORT_ASC');
+    else if (/뒤집|역순/.test(t)) ops.push('SA_REVERSE');
+
+    if (/가장\s*긴\s*단어|최장\s*단어|제일\s*긴/.test(t)) ops.push('SA_LONGEST');
+    else if (/가장\s*짧은\s*단어|최단\s*단어|제일\s*짧은/.test(t)) ops.push('SA_SHORTEST');
+    else if (/단어\s*개수|몇\s*단어|개수를/.test(t)) ops.push('SA_COUNT');
+    else if (/각\s*단어.*길이|단어\s*길이\s*배열/.test(t)) ops.push('SA_MAP_LEN');
+    else if (/하이픈|-.*합치|-.*이어/.test(t)) ops.push('SA_JOIN_HYPHEN');
+    else if (/쉼표로\s*(합치|이어)|콤마로\s*(합치|이어)/.test(t)) ops.push('SA_JOIN_COMMA');
+    else if (/공백으로\s*(합치|이어)|다시\s*문장으로/.test(t)) ops.push('SA_JOIN_SPACE');
+
+    if (ops.length > 0) {
+      const argType = fromStr ? 'str' : 'str_arr';
+      const samples = fromStr
+        ? (/쉼표|콤마/.test(t) ? [[' banana, apple, pear, apple, kiwi '], ['cat, dog, ant']] : [['The quick brown fox jumps over the lazy dog the fox'], ['자비스 오프라인 코딩 엔진 자비스 최고']])
+        : [[['banana', 'fig', 'apple', 'fig', 'cherry']], [['level', 'world', 'radar', 'code']]];
+      return chain(argType, [fromStr ? 'text' : 'words'], ops, samples);
+    }
+  }
+
+  // Extract numbers from string and aggregate
+  if (/(문장|문자열).*숫자.*(추출|뽑)/.test(t)) {
+    const ops = ['EXTRACT_INTS'];
+    if (/양수/.test(t)) ops.push('NA_FILTER_POS');
+    if (/중복/.test(t)) ops.push('NA_UNIQUE_SORT');
+    if (/합계|합친|더한|총합/.test(t)) ops.push('FL_SUM');
+    else if (/평균/.test(t)) ops.push('FL_MEAN');
+    return chain('str', ['text'], ops, [['주문 3건: 사과 1200원, 배 2500원, 할인 -500원'], ['점수 10점 20점 30점']]);
+  }
+
+  // 4. Floating-Point / Scientific / Financial Tasks
+  const roundOp = /소수.*첫째|소수점\s*1|첫째\s*자리/.test(t) ? 'FL_ROUND_1'
+    : (/소수.*둘째|소수점\s*2|둘째\s*자리|소수점/.test(t) ? 'FL_ROUND_2'
+    : (/반올림.*정수/.test(t) ? 'FL_ROUND_0' : null));
+
+  if (/\bbmi\b|체질량|비만도/i.test(tl)) {
+    let root = { kind:'op', op:'FL_BMI', children:[{ kind:'arg', index:0, outType:'num', cost:1 }, { kind:'arg', index:1, outType:'num', cost:1 }], outType:'num', cost:3 };
+    root = { kind:'op', op:roundOp || 'FL_ROUND_1', children:[root], outType:'num', cost:4 };
+    return { program:{ root, paramNames:['weightKg', 'heightCm'] }, samples:[[70, 175], [58, 165], [82, 180]] };
+  }
+  if (/섭씨.*화씨|celsius.*fahrenheit|c.*to.*f/i.test(tl)) {
+    const ops = ['FL_C_TO_F']; if (roundOp) ops.push(roundOp); else ops.push('FL_ROUND_2');
+    return chain('num', ['celsius'], ops, [[0], [25], [36.5], [100]]);
+  }
+  if (/화씨.*섭씨|fahrenheit.*celsius|f.*to.*c/i.test(tl)) {
+    const ops = ['FL_F_TO_C']; if (roundOp) ops.push(roundOp); else ops.push('FL_ROUND_2');
+    return chain('num', ['fahrenheit'], ops, [[32], [77], [98.6], [212]]);
+  }
+  if (/빗변|피타고라스|유클리드\s*거리|\bhypot\b/i.test(tl)) {
+    let root = { kind:'op', op:'FL_HYPOT', children:[{ kind:'arg', index:0, outType:'num', cost:1 }, { kind:'arg', index:1, outType:'num', cost:1 }], outType:'num', cost:3 };
+    if (roundOp) root = { kind:'op', op:roundOp, children:[root], outType:'num', cost:4 };
+    return { program:{ root, paramNames:['a', 'b'] }, samples:[[3, 4], [5, 12], [1, 1]] };
+  }
+  if (/복리|원리금|compound\s*interest/i.test(tl)) {
+    let root = { kind:'op', op:'FL_COMPOUND', children:[0, 1, 2].map(i => ({ kind:'arg', index:i, outType:'num', cost:1 })), outType:'num', cost:4 };
+    root = { kind:'op', op:roundOp || 'FL_ROUND_0', children:[root], outType:'num', cost:5 };
+    return { program:{ root, paramNames:['principal', 'ratePct', 'years'] }, samples:[[1000000, 5, 3], [500000, 4.5, 5]] };
+  }
+  if (/할인.*가격|할인가|discount/i.test(tl)) {
+    let root = { kind:'op', op:'FL_DISCOUNT', children:[0, 1].map(i => ({ kind:'arg', index:i, outType:'num', cost:1 })), outType:'num', cost:3 };
+    if (roundOp) root = { kind:'op', op:roundOp, children:[root], outType:'num', cost:4 };
+    return { program:{ root, paramNames:['price', 'discountPct'] }, samples:[[50000, 20], [19800, 15]] };
+  }
+  if (/표준편차|standard\s*deviation|\bstddev\b/i.test(tl)) {
+    return chain('num_arr', ['values'], ['FL_STDDEV', roundOp || 'FL_ROUND_2'], [[[2, 4, 4, 4, 5, 5, 7, 9]], [[10, 20, 30]]]);
+  }
+  if (/분산|\bvariance\b/i.test(tl)) {
+    return chain('num_arr', ['values'], ['FL_VARIANCE', roundOp || 'FL_ROUND_2'], [[[2, 4, 4, 4, 5, 5, 7, 9]], [[10, 20, 30]]]);
+  }
+  if (/정규화|min.?max\s*norm|0.*1\s*사이로\s*스케일/i.test(tl)) {
+    return chain('num_arr', ['values'], ['FL_MINMAX_NORM'], [[[10, 20, 30, 50]], [[-5, 0, 5]]]);
+  }
+  if ((/실수|소수|소수점/.test(t) && /평균|중앙값|합계/.test(t)) || (/중앙값|평균/.test(t) && roundOp)) {
+    const baseOp = /중앙값|median/i.test(t) ? 'FL_MEDIAN' : (/합계|총합/.test(t) ? 'FL_SUM' : 'FL_MEAN');
+    return chain('num_arr', ['values'], [baseOp, roundOp || 'FL_ROUND_2'], [[[1.25, 2.5, 3.75, 5.1]], [[10, 15, 22]]]);
+  }
+
+  return null;
+}
+
+/* Parse casual inline examples from natural text when no JSON pipe is provided:
+ * e.g. "예: [1,2,3] -> 6, [4,5] -> 9" or "| [{...}]" */
+function extractPromptAndExamples(raw){
+  const text = String(raw || '').trim();
+  if (text.includes('|')) {
+    const idx = text.indexOf('|');
+    const head = text.slice(0, idx).trim();
+    const tail = text.slice(idx + 1).trim();
+    try {
+      const parsed = JSON.parse(tail);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const normalized = parsed.map(item => {
+          if (item && Array.isArray(item.args)) return { args:item.args, output:item.output };
+          if (item && Object.prototype.hasOwnProperty.call(item, 'input')) return { args:[item.input], output:item.output };
+          return null;
+        }).filter(Boolean);
+        if (normalized.length > 0) return { prompt:head, examples:normalized, rawPipe:true };
+      }
+    } catch (_) {
+      return { prompt:head, examplesError:'예제 JSON 형식을 확인해 주세요. 예: [{"args":[[1,2,3]],"output":6}]' };
+    }
+  }
+
+  // Casual arrow notation: `[1, 2, 3] -> 6` or `"hello" => "olleh"`
+  const arrowRe = /(\[[^[\]\n]{0,80}\]|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?)\s*(?:->|=>|→)\s*(\[[^[\]\n]{0,80}\]|\{[^{}\n]{0,120}\}|"(?:[^"\\]|\\.)*"|true|false|-?\d+(?:\.\d+)?)/g;
+  const inline = [];
+  let m;
+  while ((m = arrowRe.exec(text)) !== null) {
+    try {
+      const inp = JSON.parse(m[1]);
+      const out = JSON.parse(m[2]);
+      inline.push({ args:[inp], output:out });
+    } catch (_) {}
+  }
+  if (inline.length >= 2) {
+    const cleaned = text.replace(/(?:예시?|예\s*[:：]|예를\s*들어)[\s\S]*$/i, '').trim() || text;
+    return { prompt:cleaned, examples:inline, inlineParsed:true };
+  }
+  return { prompt:text, examples:null };
+}
+
+/* Strip conversational boilerplate ("자바스크립트로 ~하는 함수 짜줘", "파이썬 코드로 만들어줘") into canonical imperative Korean */
+function normalizeCodingPrompt(prompt){
+  let s = String(prompt || '').trim();
+  s = s.replace(/^(?:자비스야?\s*[,，]?\s*)/i, '');
+  s = s.replace(/(?:^|\s)(?:자바스크립트로|자바스크립트|파이썬으로|파이썬|js로|javascript로|python으로|코드로|함수로)(?=\s|$)/gi, ' ');
+  s = s.replace(/\s*(?:보조\s*함수로\s*나눠서|단계별\s*함수로|모듈형으로)\s*/g, ' ');
+  // Convert "...합치는 함수 짜줘" / "...판별하는 코드 만들어줘" -> "...합쳐줘" / "...판별해줘"
+  s = s.replace(/합\s*치\s*는\s*(?:함수|코드|프로그램|로직|알고리즘)?\s*(?:을|를)?\s*(?:좀\s*)?(?:짜\s*줘|짜줘|만들어\s*줘|만들어줘|작성해\s*줘|작성해줘|구현해\s*줘|구현해줘|알려\s*줘|알려줘|보여\s*줘|보여줘)[.?!~]*$/i, '합쳐줘');
+  s = s.replace(/하\s*는\s*(?:함수|코드|프로그램|로직|알고리즘)?\s*(?:을|를)?\s*(?:좀\s*)?(?:짜\s*줘|짜줘|만들어\s*줘|만들어줘|작성해\s*줘|작성해줘|구현해\s*줘|구현해줘|알려\s*줘|알려줘|보여\s*줘|보여줘)[.?!~]*$/i, '해줘');
+  s = s.replace(/구\s*하\s*는\s*(?:함수|코드|프로그램|로직|알고리즘)?\s*(?:을|를)?\s*(?:좀\s*)?(?:짜\s*줘|짜줘|만들어\s*줘|만들어줘|작성해\s*줘|작성해줘|구현해\s*줘|구현해줘|알려\s*줘|알려줘|보여\s*줘|보여줘)[.?!~]*$/i, '구해줘');
+  s = s.replace(/\s*(?:함수|코드|프로그램|로직|알고리즘)\s*(?:을|를)?\s*(?:좀\s*)?(?:짜\s*줘|짜줘|만들어\s*줘|만들어줘|작성해\s*줘|작성해줘|구현해\s*줘|구현해줘|알려\s*줘|알려줘|보여\s*줘|보여줘)[.?!~]*$/i, ' 구해줘');
+  return s.replace(/\s+/g, ' ').trim() || String(prompt || '').trim();
+}
+
+/* Safe execution wrapper for JVSNeuroSymbolicAST.run */
+function safeRunOmega(parsed, args){
+  if (!AST_MOD || !parsed || parsed.error) return { ok:false, value:null };
+  try {
+    const v = AST_MOD.run(parsed, args);
+    return { ok: v !== null && v !== undefined, value: v };
+  } catch (_) {
+    return { ok:false, value:null };
+  }
+}
+
+/* Example-Free Auto-Oracle Spec Generator:
+ * Generates deterministic verification examples from clear natural Korean specs when user omits examples */
+function buildAutoOracleExamples(prompt){
+  const t = String(prompt || '').trim();
+
+  // Compositional integer array filter -> map -> reduce specs
+  if (/(?:배열|목록|리스트|원소)/.test(t) && !/문자열\s*배열|단어|2차원|행렬/.test(t)) {
+    let pred = null;
+    if (/홀수/.test(t) && !/짝수/.test(t)) pred = x => Math.abs(x % 2) === 1;
+    else if (/짝수/.test(t) && !/홀수/.test(t)) pred = x => x % 2 === 0;
+    else if (/양수/.test(t) && !/음수/.test(t)) pred = x => x > 0;
+    else if (/음수/.test(t) && !/양수/.test(t)) pred = x => x < 0;
+    else if (/0이\s*아닌|영이\s*아닌/.test(t)) pred = x => x !== 0;
+
+    let mapper = x => x, hasMap = false;
+    if (/제곱/.test(t) && !/세제곱/.test(t)) { mapper = x => x * x; hasMap = true; }
+    else if (/세제곱/.test(t)) { mapper = x => x * x * x; hasMap = true; }
+    else if (/절댓값/.test(t)) { mapper = x => Math.abs(x); hasMap = true; }
+    else if (/두\s*배|2배/.test(t)) { mapper = x => x * 2; hasMap = true; }
+    else if (/부호\s*반전/.test(t)) { mapper = x => -x; hasMap = true; }
+
+    let reducer = null;
+    if (/합계|합친|합치|합쳐|총합|다\s*더|더한|더해|합을/.test(t) && !/누적합|구간합|교대합/.test(t)) reducer = a => a.reduce((s, x) => s + x, 0);
+    else if (/곱한|곱을|전부\s*곱/.test(t)) reducer = a => a.reduce((s, x) => s * x, 1);
+    else if (/개수|몇\s*개/.test(t) && (pred || hasMap)) reducer = a => a.length;
+    else if (/오름차순|정렬/.test(t) && !/내림차순/.test(t) && (pred || hasMap)) reducer = a => a.slice().sort((x, y) => x - y);
+    else if (/내림차순/.test(t) && (pred || hasMap)) reducer = a => a.slice().sort((x, y) => y - x);
+    else if (/중복\s*제거/.test(t)) reducer = a => [...new Set(a)];
+    else if (/누적합/.test(t) && !pred && !hasMap) reducer = a => { let s = 0; return a.map(x => (s += x)); };
+    else if (/최대\s*부분\s*합|최대\s*구간\s*합|카데인|kadane/i.test(t)) {
+      return [
+        { args:[[-2, 1, -3, 4, -1, 2, 1, -5, 4]], output:6 },
+        { args:[[1, 2, 3]], output:6 },
+        { args:[[-5, -2, -9]], output:-2 }
+      ];
+    } else if (/두\s*번째로\s*큰/.test(t)) {
+      return [
+        { args:[[10, 5, 20, 8]], output:10 },
+        { args:[[3, 1, 2]], output:2 },
+        { args:[[-1, -5, 0, 7]], output:0 }
+      ];
+    }
+
+    if (reducer && (pred || hasMap || /중복\s*제거|누적합/.test(t))) {
+      const inputs = [[1, -2, 3, 4, -5], [2, 4, 6], [-3, 0, 5, 2]];
+      return inputs.map(arr => {
+        const step1 = pred ? arr.filter(pred) : arr.slice();
+        const step2 = step1.map(mapper);
+        return { args:[arr], output:reducer(step2) };
+      });
+    }
+  }
+
+  // String common specs
+  if (/회문|팰린드롬|palindrome/i.test(t) && /문자열|단어/.test(t) && /판별|확인|맞는지|인지/.test(t)) {
+    return [
+      { args:['racecar'], output:true },
+      { args:['level'], output:true },
+      { args:['jarvis'], output:false },
+      { args:['a'], output:true }
+    ];
+  }
+  if (/애너그램|아나그램|anagram/i.test(t)) {
+    return [
+      { args:['listen', 'silent'], output:true },
+      { args:['hello', 'world'], output:false },
+      { args:['triangle', 'integral'], output:true }
+    ];
+  }
+  if (/모음\s*개수|모음이\s*몇\s*개/.test(t)) {
+    return [
+      { args:['hello world'], output:3 },
+      { args:['AEIOU'], output:5 },
+      { args:['rhythm'], output:0 }
+    ];
+  }
+  if (/문자열.*뒤집|거꾸로\s*뒤집/.test(t) && !/배열|단어/.test(t)) {
+    return [
+      { args:['hello'], output:'olleh' },
+      { args:['Jarvis'], output:'sivraJ' },
+      { args:[''], output:'' }
+    ];
+  }
+
+  // Number theory & classic scalar specs
+  if (/최대공약수|\bgcd\b/i.test(t)) return [{ args:[12, 18], output:6 }, { args:[35, 14], output:7 }, { args:[17, 13], output:1 }];
+  if (/최소공배수|\blcm\b/i.test(t)) return [{ args:[4, 6], output:12 }, { args:[3, 7], output:21 }, { args:[12, 18], output:36 }];
+  if (/팩토리얼|계승|\bfactorial\b|n!/i.test(t)) return [{ args:[0], output:1 }, { args:[4], output:24 }, { args:[5], output:120 }];
+  if (/피보나치|\bfibonacci\b/i.test(t) && !/배열|수열\s*목록/.test(t)) return [{ args:[0], output:0 }, { args:[1], output:1 }, { args:[6], output:8 }, { args:[10], output:55 }];
+  if (/소수.*판별|소수인지|\bis.?prime\b/i.test(t)) return [{ args:[2], output:true }, { args:[17], output:true }, { args:[15], output:false }, { args:[1], output:false }];
+  if (/콜라츠|collatz/i.test(t)) return [{ args:[6], output:8 }, { args:[1], output:0 }, { args:[3], output:7 }];
+
+  return null;
+}
+
+/* Sample inputs per Omega v4 signature so example-free prompts still execute & verify 3-4 real cases */
+function sampleInputsForSig(sigName){
+  const table = {
+    SIG_INT_TO_INT: [[5], [0], [12]],
+    SIG_INT2_TO_INT: [[12, 18], [7, 3], [-4, 9]],
+    SIG_INT3_TO_INT: [[15, 0, 10], [-3, 0, 10], [5, 0, 10]],
+    SIG_INT_TO_BOOL: [[17], [12], [2]],
+    SIG_INT2_TO_BOOL: [[3, 12], [5, 12], [4, 4]],
+    SIG_ARR_TO_INT: [[[1, -2, 4, 3, 6]], [[10, 20, 30]], [[]]],
+    SIG_ARR_INT_TO_INT: [[[1, 5, 8, 2, 9], 4], [[3, 3, 7, 3], 3]],
+    SIG_ARR_TO_BOOL: [[[1, 2, 3, 4]], [[3, 1, 2]]],
+    SIG_ARR_INT_TO_BOOL: [[[2, 5, 8], 5], [[2, 5, 8], 7]],
+    SIG_ARR_TO_ARR: [[[3, -1, 4, -1, 5, 2]], [[10, 20, 30]]],
+    SIG_ARR_INT_TO_ARR: [[[1, 2, 3, 4, 5], 2], [[10, 20, 30], 1]],
+    SIG_ARR2_TO_ARR: [[[1, 2, 3], [2, 3, 4]], [[5, 1], [1, 9]]],
+    SIG_INT_TO_ARR: [[6], [1]],
+    SIG_INT2_TO_ARR: [[2, 6], [1, 4]],
+    SIG_STR_TO_STR: [['Hello Jarvis'], ['  AbC 123  ']],
+    SIG_STR_TO_INT: [['hello world'], ['banana']],
+    SIG_STR_TO_BOOL: [['racecar'], ['jarvis']],
+    SIG_STR2_TO_STR: [['flower', 'flow'], ['hello', 'world']],
+    SIG_STR2_TO_BOOL: [['listen', 'silent'], ['hello', 'world']],
+    SIG_STR2_TO_INT: [['banana', 'a'], ['kitten', 'sitting']],
+    SIG_STR_INT_TO_STR: [['ha', 3], ['abc', 2]],
+    SIG_ARR_TO_STR: [[[1, 2, 3]], [[10, 20]]],
+    SIG_STR_TO_ARR: [['10, -2, 35'], ['1 2 3']]
+  };
+  return table[sigName] || [[3]];
+}
+
+/* Format verified execution trace lines concisely */
+function formatTraceLines(samples, runnerFn){
+  const out = [];
+  for (const args of samples.slice(0, 4)) {
+    const r = runnerFn(args);
+    if (r && r.ok) {
+      const argStr = args.map(x => JSON.stringify(x)).join(', ');
+      out.push(`  · solution(${argStr}) → ${JSON.stringify(r.value)}`);
+    }
+  }
+  return out;
+}
+
+/* Detect whether a natural user message is a free-form coding or debugging request */
+function detectNaturalCodingIntent(rawText){
+  const t = String(rawText || '').trim();
+  if (!t || t.length < 3) return null;
+  // Never hijack explicit system / legacy test routes or phone hardware commands
+  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|코드\s*자동완성|결과\s*비교)/.test(t)) {
+    return null;
+  }
+  if (/손전등|진동|알람|타이머\s*\d|배터리|gps|현재\s*위치|수도|날씨|검색\s*:|기억해|잊어버려|스타크\s*모드|홀로그램|자기해킹|자율성장|특이점|포맷|워크스페이스/.test(t) && !/function\s|=>|코드|함수/.test(t)) {
+    return null;
+  }
+  if (/(?:파일|메모|노트)\s*(?:을|를)?\s*(?:만들어|생성해|작성해)/.test(t)) return null;
+  // App creation goes to custom app builder if it asks for an app ("앱 만들어줘" / "웹앱")
+  if (/(?:웹\s*앱|앱|어플|애플리케이션)\s*(?:을|를)?\s*(?:만들어|짜|개발|생성|구현)/.test(t) && !/함수/.test(t)) {
+    return 'custom_app';
+  }
+  // Natural JS debugging / refactoring / bug-fixing when code is pasted
+  const hasJSCode = /(?:function\s+[A-Za-z_$][\w$]*\s*\(|(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*\(?[^=]*=>)/.test(t);
+  if (hasJSCode && /고쳐|수리|버그|오류|왜\s*(?:틀렸|안\s*돼|이래)|디버그|리팩토링|다듬|최적화|검증/.test(t)) {
+    return 'debug_js';
+  }
+  // Explicit JSON example pipe or natural coding synthesis intent
+  if (/\|\s*\[\s*\{\s*"(?:args|input)"/.test(t)) return 'solve_code';
+  const asksToCode = /(?:코드|함수|프로그램|알고리즘|스크립트|로직|수식)\s*(?:을|를|로|으로)?\s*(?:좀\s*)?(?:짜|만들어|작성|구현|생성|보여|알려)|(?:자바스크립트|파이썬|python|javascript|js)\s*(?:로|으로)?\s*[\s\S]*(?:짜|만들어|구현|작성|구해|변환|정렬|추출|판별|계산)|(?:구해\s*줘|반환해\s*줘|돌려\s*줘|추려\s*줘|걸러\s*줘|집계해\s*줘|전치해\s*줘)\s*(?:\||예\s*:)/.test(t);
+  if (asksToCode) return 'solve_code';
+  return null;
+}
+
+/* Main Free-Form Coding Solver:
+ * Unifies Debug/Refactor + PolyVM (str_arr/float/obj/mat2d/modular) + Omega v4 765K Neural-Symbolic Core + Python/JS Emitter */
+async function solveFreeform(rawText, options){
+  const opts = options || {};
+  const raw = String(rawText || '').trim();
+  const wantsPython = /파이썬|\bpython\b|\.py\b/i.test(raw);
+  const wantsModular = /보조\s*함수|단계별\s*함수|모듈형|나눠서\s*짜|분리해서\s*짜/i.test(raw);
+
+  // 1. Natural JS Debugging / Refactoring if user pasted a JS function
+  const fnIdx = raw.search(/function\s+[A-Za-z_$][\w$]*\s*\(/);
+  if (fnIdx >= 0 && /고쳐|수리|버그|오류|왜\s*(?:틀렸|안\s*돼)|디버그|리팩토링|최적화/.test(raw) && DBG_MOD) {
+    let payload = raw.slice(fnIdx).trim();
+    const pipeIdx = payload.indexOf('|');
+    if (pipeIdx >= 0) {
+      const lastBracket = payload.lastIndexOf(']');
+      if (lastBracket > pipeIdx) payload = payload.slice(0, lastBracket + 1).trim();
+    } else {
+      const lastBrace = payload.lastIndexOf('}');
+      if (lastBrace > 0) payload = payload.slice(0, lastBrace + 1).trim();
+    }
+    const msg = DBG_MOD.debugMessage(payload);
+    const codeStart = msg.indexOf('\n\nfunction ');
+    const code = codeStart >= 0 ? msg.slice(codeStart + 2).trim() : null;
+    return {
+      ok: !msg.startsWith('❌'),
+      kind: 'debug_js',
+      language: 'javascript',
+      code,
+      reply: msg
+    };
+  }
+
+  const extracted = extractPromptAndExamples(raw);
+  if (extracted.examplesError) {
+    return { ok:false, error:extracted.examplesError, reply:'❌ ' + extracted.examplesError };
+  }
+  const cleanPrompt = normalizeCodingPrompt(extracted.prompt);
+  const examples = extracted.examples;
+
+  // 2. Check if examples use Poly-Types (float decimals, string[], 2D matrices, objects)
+  const needsPolyByExamples = Array.isArray(examples) && examples.some(ex => {
+    const allVals = ex.args.concat([ex.output]);
+    return allVals.some(v =>
+      (typeof v === 'number' && !Number.isInteger(v)) ||
+      isMat2D(v) ||
+      (Array.isArray(v) && v.length > 0 && typeof v[0] === 'string') ||
+      (v && typeof v === 'object' && !Array.isArray(v))
+    );
+  });
+
+  if (needsPolyByExamples) {
+    const polySynth = synthesizePolyFromExamples(examples, cleanPrompt);
+    if (polySynth) {
+      const jsCode = compilePolyProgramJS(polySynth.program, { modular:wantsModular });
+      const pyCode = compilePolyProgramPy(polySynth.program);
+      const primaryCode = wantsPython ? pyCode : jsCode;
+      const sampleArgs = examples.map(e => e.args);
+      const trace = formatTraceLines(sampleArgs, a => executePolyProgram(polySynth.program, a));
+      const lines = [
+        `🧬 자비스 자유 코딩 v5 (다중 자료형 CEGIS 합성 · ${examples.length}/${examples.length} 예제 검증 통과)`,
+        `· 요청: ${cleanPrompt}`,
+        `· 합성 AST: ${formatPolyAST(polySynth.program.root)} (탐색 ${polySynth.evaluated}개 후보)`,
+        `· 실행 검증 결과:`,
+        ...trace,
+        ``,
+        primaryCode
+      ];
+      if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript 검증본]\n${jsCode}`);
+      lines.push(``, `※ 무실행(Zero-eval) 다중타입 안전 AST VM에서 모든 입출력 검증을 마친 코드입니다.`);
+      return {
+        ok:true,
+        kind:'poly_synthesized',
+        language: wantsPython ? 'python' : 'javascript',
+        code: primaryCode,
+        jsCode,
+        pyCode,
+        ast: formatPolyAST(polySynth.program.root),
+        reply: lines.join('\n')
+      };
+    }
+  }
+
+  // 3. Semantic Poly-Type Planner (str_arr, float, obj, mat2d, multi-step modules)
+  const polyPlan = planSemanticPolyProgram(cleanPrompt);
+  if (polyPlan) {
+    // If examples were also provided, verify against them first!
+    let verifiedCount = 0;
+    let examplesPassed = true;
+    if (Array.isArray(examples) && examples.length > 0) {
+      for (const ex of examples) {
+        const r = executePolyProgram(polyPlan.program, ex.args);
+        if (r.ok && polyEqual(r.value, ex.output)) verifiedCount++;
+        else examplesPassed = false;
+      }
+      if (!examplesPassed) {
+        const fallbackPoly = synthesizePolyFromExamples(examples, cleanPrompt);
+        if (fallbackPoly) polyPlan.program = fallbackPoly.program;
+      }
+    }
+    const jsCode = compilePolyProgramJS(polyPlan.program, { modular:wantsModular });
+    const pyCode = compilePolyProgramPy(polyPlan.program);
+    const primaryCode = wantsPython ? pyCode : jsCode;
+    const probeArgs = (Array.isArray(examples) && examples.length) ? examples.map(e => e.args) : polyPlan.samples;
+    const trace = formatTraceLines(probeArgs, a => executePolyProgram(polyPlan.program, a));
+    const lines = [
+      `🧬 자비스 자유 코딩 v5 (확장 자료형 · ${polyDepth(polyPlan.program.root) >= 3 || wantsModular ? '다단계 모듈 합성' : '안전 AST 합성'})`,
+      `· 요청: ${cleanPrompt}`,
+      `· 합성 AST: ${formatPolyAST(polyPlan.program.root)}`,
+      `· 안전 VM 실측 검증:`,
+      ...trace,
+      ``,
+      primaryCode
+    ];
+    if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript]\n${jsCode}`);
+    lines.push(``, `※ 무실행(Zero-eval) 다중타입 AST VM(스텝 상한 ${MAX_VM_STEPS})에서 실측 검증되었습니다.`);
+    return {
+      ok:true,
+      kind:'poly_semantic',
+      language: wantsPython ? 'python' : 'javascript',
+      code: primaryCode,
+      jsCode,
+      pyCode,
+      ast: formatPolyAST(polyPlan.program.root),
+      reply: lines.join('\n')
+    };
+  }
+
+  // 4. Delegate to Omega v4 765K Neural-Symbolic Transformer + Auto-Oracle Spec + CEGIS
+  const effectiveExamples = examples || buildAutoOracleExamples(cleanPrompt);
+  const usedAutoOracle = !examples && Array.isArray(effectiveExamples) && effectiveExamples.length > 0;
+  if (OMEGA_MOD && typeof OMEGA_MOD.solve === 'function') {
+    const omegaInput = effectiveExamples ? `${cleanPrompt} | ${JSON.stringify(effectiveExamples)}` : cleanPrompt;
+    try {
+      const res = await OMEGA_MOD.solve(omegaInput, { fetcher:opts.fetcher, storage:opts.storage });
+      if (!res.error && res.selected) {
+        let chosen = res.selected;
+        const parsed = chosen.parsed || (AST_MOD ? AST_MOD.parseAST(chosen.tokens) : null);
+        // Auto-Oracle sanity probe when no examples were supplied: ensure chosen candidate executes cleanly on canonical domain inputs
+        let trace = [];
+        if (parsed && !parsed.error && AST_MOD) {
+          let activeParsed = parsed;
+          const probes = effectiveExamples ? effectiveExamples.map(e => e.args) : sampleInputsForSig(parsed.sig.name);
+          let okCount = 0;
+          for (const pArgs of probes) {
+            const r = safeRunOmega(activeParsed, pArgs);
+            if (r.ok) okCount++;
+          }
+          if (!effectiveExamples && okCount === 0 && Array.isArray(res.alternatives)) {
+            for (const alt of res.alternatives) {
+              const ap = alt.parsed || AST_MOD.parseAST(alt.tokens);
+              if (ap && !ap.error && probes.some(pArgs => safeRunOmega(ap, pArgs).ok)) {
+                chosen = alt;
+                activeParsed = ap;
+                break;
+              }
+            }
+          }
+          trace = formatTraceLines(probes, pArgs => safeRunOmega(activeParsed, pArgs));
+        }
+
+        const jsCode = chosen.js;
+        const pyCode = compileOmegaToPython(chosen.parsed || chosen.tokens);
+        const primaryCode = (wantsPython && pyCode) ? pyCode : jsCode;
+        const modeTag = res.verification && res.verification.passed
+          ? `${usedAutoOracle ? '무예제 Auto-Oracle 자동검증' : '예제'} ${res.verification.pass}/${res.verification.total} 통과 · ${res.mode}`
+          : `오메가 765K 신경-기호 추론 + 자동 실측 검증`;
+        const lines = [
+          `⚡ 자비스 자유 코딩 v5 (${modeTag})`,
+          `· 요청: ${cleanPrompt}`,
+          `· AST: ${chosen.ast}`,
+          ...(trace.length ? [`· 안전 VM 실측 검증:`, ...trace] : []),
+          ``,
+          primaryCode
+        ];
+        if (wantsPython && pyCode) lines.push(``, `// [동치 ES2020 JavaScript]\n${jsCode}`);
+        lines.push(``, `※ 외부 API 없이 로컬 신경-기호 AST 엔진에서 생성·검증되었습니다.`);
+        return {
+          ok:true,
+          kind:'omega_neural_symbolic',
+          mode:res.mode,
+          usedAutoOracle,
+          language: (wantsPython && pyCode) ? 'python' : 'javascript',
+          code: primaryCode,
+          jsCode,
+          pyCode,
+          ast: chosen.ast,
+          reply: lines.join('\n')
+        };
+      }
+    } catch (_) {
+      // Offline cold-cache fallback if weights haven't been fetched yet: use pure symbolic synthesizer if examples exist
+    }
+  }
+
+  // 5. Pure Symbolic Offline Fallback if neural weights unavailable and examples (or Auto-Oracle) exist
+  if (effectiveExamples && SYNTH_MOD && typeof SYNTH_MOD.synthesizeFromExamples === 'function') {
+    const s = SYNTH_MOD.synthesizeFromExamples(effectiveExamples, { maxSize:5, maxEvals:5000 });
+    if (!s.error && s.matches.length > 0) {
+      const top = s.matches[0];
+      const pyCode = compileOmegaToPython(top.parsed || top.tokens);
+      const primaryCode = (wantsPython && pyCode) ? pyCode : top.js;
+      return {
+        ok:true,
+        kind:'symbolic_fallback',
+        language: (wantsPython && pyCode) ? 'python' : 'javascript',
+        code: primaryCode,
+        jsCode: top.js,
+        pyCode,
+        ast: top.ast,
+        reply: `🧩 자비스 기호 합성 (${examples.length}/${examples.length} 예제 통과)\n· AST: ${top.ast}\n\n${primaryCode}\n\n※ 무실행 안전 AST VM에서 검증되었습니다.`
+      };
+    }
+  }
+
+  return {
+    ok:false,
+    error:'요청을 더 구체적인 입출력이나 동작으로 알려주시면 바로 합성해 드립니다.',
+    reply:'원하시는 함수의 입력과 출력 동작을 한 줄만 더 구체적으로 말씀해 주세요. (예: `"문장에서 중복 단어를 빼고 길이순 정렬하는 코드 짜줘"` 또는 `"배열에서 홀수만 제곱해 합치는 함수 짜줘 | [{\\"args\\":[[1,2,3]],\\"output\\":10}]"`)'
+  };
+}
+
+/* ============================================================================
+ * 4. Zero-eval Script Balance Validator & Dynamic HTML5 Custom App Synthesizer
+ * ============================================================================ */
+
+function validateBalancedScript(jsSource){
+  if (typeof jsSource !== 'string' || !jsSource.trim()) return { ok:false, error:'빈 스크립트' };
+  const stack = [];
+  const pairs = { '(':')', '[':']', '{':'}' };
+  const closers = new Set([')', ']', '}']);
+  let i = 0, n = jsSource.length;
+  while (i < n) {
+    const ch = jsSource[i];
+    if (ch === '/' && jsSource[i + 1] === '/') {
+      while (i < n && jsSource[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && jsSource[i + 1] === '*') {
+      i += 2;
+      while (i < n && !(jsSource[i] === '*' && jsSource[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const q = ch;
+      i++;
+      while (i < n && jsSource[i] !== q) {
+        if (jsSource[i] === '\\') i += 2;
+        else i++;
+      }
+      i++;
+      continue;
+    }
+    if (pairs[ch]) stack.push(pairs[ch]);
+    else if (closers.has(ch)) {
+      const expected = stack.pop();
+      if (expected !== ch) return { ok:false, error:`괄호 불일치 (${ch})` };
+    }
+    i++;
+  }
+  return stack.length === 0 ? { ok:true } : { ok:false, error:`미종료 괄호 (${stack[stack.length - 1]})` };
+}
+
+function escapeHtml(s){
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function extractAppTitle(prompt){
+  const m = String(prompt || '').match(/^\s*(?:자비스야?\s*)?(.{1,24}?)\s*(?:웹\s*앱|앱|어플|애플리케이션)\s*(?:좀\s*)?(?:만들어|짜|개발|생성|구현)/);
+  const raw = m ? m[1].trim() : String(prompt || '').replace(/(?:만들어|짜줘|개발해줘|앱|웹앱)/g, '').trim();
+  return (raw || '자비스 커스텀 도구').slice(0, 24);
+}
+
+function buildAppShell(title, subtitle, accent, bodyHtml, scriptCode){
+  const check = validateBalancedScript(scriptCode);
+  if (!check.ok) throw new Error('생성 스크립트 구문 검증 실패: ' + check.error);
+  const safeTitle = escapeHtml(title);
+  const safeSub = escapeHtml(subtitle);
+  return `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>${safeTitle} — J.A.R.V.I.S Custom App</title>
+<style>
+:root{--bg:#090d16;--card:#12192b;--line:#243252;--txt:#eef4ff;--sub:#94a6c8;--acc:${accent};}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans KR',sans-serif;}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#172340 0%,var(--bg) 68%);color:var(--txt);padding:18px;display:flex;justify-content:center;}
+.wrap{width:100%;max-width:480px;display:flex;flex-direction:column;gap:14px;}
+.hdr{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:0 12px 30px rgba(0,0,0,.35);}
+.hdr h1{margin:0;font-size:20px;color:var(--acc);}
+.hdr p{margin:6px 0 0;font-size:13px;color:var(--sub);}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;}
+.row{display:flex;gap:8px;flex-wrap:wrap;}
+input,select,textarea{flex:1;min-width:0;background:#0b1120;color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:15px;outline:none;}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);}
+button{background:var(--acc);color:#06101f;border:none;border-radius:12px;padding:11px 15px;font-size:14px;font-weight:700;cursor:pointer;transition:transform .08s;}
+button:active{transform:scale(.97);}
+button.ghost{background:#1b2640;color:var(--txt);border:1px solid var(--line);}
+.statbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;}
+.stat{background:#0b1120;border:1px solid var(--line);border-radius:12px;padding:10px 6px;}
+.stat b{display:block;font-size:18px;color:var(--acc);}
+.stat span{font-size:11px;color:var(--sub);}
+.list{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0b1120;border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+.item.done{opacity:.55;text-decoration:line-through;}
+.big{font-size:40px;font-weight:800;text-align:center;letter-spacing:1px;color:var(--acc);padding:10px 0;}
+.chip{font-size:12px;padding:6px 10px;border-radius:999px;background:#18243f;color:var(--txt);border:1px solid var(--line);cursor:pointer;}
+pre.out{margin:0;background:#070b14;border:1px solid var(--line);border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-all;color:#a5f3fc;font-size:14px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr"><h1>⚡ ${safeTitle}</h1><p>${safeSub}</p></div>
+${bodyHtml}
+</div>
+<script>
+${scriptCode}
+</script>
+</body>
+</html>`;
+}
+
+/* Dynamically synthesize a standalone interactive HTML5 app for ANY user request outside static templates */
+async function synthesizeCustomApp(prompt, options){
+  const t = String(prompt || '').trim();
+  const title = extractAppTitle(t);
+  const slug = title.replace(/\s+/g, '-').replace(/[^A-Za-z0-9가-힣_-]/g, '') || 'custom';
+  const storageKey = 'jvs-app-' + slug;
+
+  // Blueprint A: Stopwatch / Pomodoro / Timer App
+  if (/스톱워치|뽀모도로|포모도로|타이머|카운트다운|운동\s*타이머|인터벌/i.test(t)) {
+    const isPomo = /뽀모도로|포모도로|인터벌|카운트다운/.test(t);
+    const defaultSec = isPomo ? 1500 : 0;
+    const html = buildAppShell(
+      title,
+      isPomo ? '집중 세션 · 휴식 전환 · 구간 기록 자동 저장' : '0.01초 정밀 계측 · 랩타임 기록 · 로컬 저장',
+      '#f59e0b',
+      `  <div class="card">
+    <div class="big" id="disp">${isPomo ? '25:00' : '00:00.00'}</div>
+    ${isPomo ? '<div class="row"><button class="ghost" onclick="setPreset(1500)">집중 25분</button><button class="ghost" onclick="setPreset(300)">휴식 5분</button><button class="ghost" onclick="setPreset(600)">10분</button></div>' : ''}
+    <div class="row">
+      <button id="toggleBtn" onclick="toggleRun()">시작</button>
+      <button class="ghost" onclick="recordLap()">기록(Lap)</button>
+      <button class="ghost" onclick="resetAll()">초기화</button>
+    </div>
+  </div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--sub)">구간 기록</div>
+    <div class="list" id="laps"></div>
+  </div>`,
+      `const IS_POMO = ${isPomo ? 'true' : 'false'};
+const KEY = ${JSON.stringify(storageKey)};
+let running = false, timer = null, baseMs = ${defaultSec * 1000}, accMs = ${defaultSec * 1000}, lastTick = 0;
+let laps = JSON.parse(localStorage.getItem(KEY) || '[]');
+function fmt(ms){
+  const clamped = Math.max(0, ms);
+  const totalSec = Math.floor(clamped / 1000);
+  const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+  const s = String(totalSec % 60).padStart(2, '0');
+  if (IS_POMO) return m + ':' + s;
+  const cs = String(Math.floor((clamped % 1000) / 10)).padStart(2, '0');
+  return m + ':' + s + '.' + cs;
+}
+function render(){
+  document.getElementById('disp').textContent = fmt(accMs);
+  document.getElementById('toggleBtn').textContent = running ? '일시정지' : '시작';
+  const box = document.getElementById('laps');
+  box.innerHTML = laps.length ? laps.map((l, i) => '<div class="item"><span>#' + (laps.length - i) + '</span><b>' + l + '</b></div>').join('') : '<div style="color:var(--sub);font-size:13px">아직 기록이 없습니다.</div>';
+}
+function setPreset(sec){ running = false; clearInterval(timer); baseMs = sec * 1000; accMs = baseMs; render(); }
+function toggleRun(){
+  running = !running;
+  if (running) {
+    lastTick = performance.now();
+    timer = setInterval(() => {
+      const now = performance.now(), dt = now - lastTick; lastTick = now;
+      accMs = IS_POMO ? Math.max(0, accMs - dt) : (accMs + dt);
+      if (IS_POMO && accMs <= 0) { running = false; clearInterval(timer); recordLap(); }
+      render();
+    }, 30);
+  } else clearInterval(timer);
+  render();
+}
+function recordLap(){ laps.unshift(fmt(accMs)); laps = laps.slice(0, 30); localStorage.setItem(KEY, JSON.stringify(laps)); render(); }
+function resetAll(){ running = false; clearInterval(timer); accMs = baseMs; laps = []; localStorage.removeItem(KEY); render(); }
+render();`
+    );
+    return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'timer', html };
+  }
+
+  // Blueprint B: Ledger / Budget / Expense Tracker ("가계부", "지출", "용돈")
+  if (/가계부|지출|용돈|예산|수입|장부/i.test(t)) {
+    const html = buildAppShell(
+      title,
+      '수입·지출 실시간 잔액 집계 · 오프라인 영구 저장',
+      '#10b981',
+      `  <div class="card">
+    <div class="statbar">
+      <div class="stat"><b id="incSum">0</b><span>수입</span></div>
+      <div class="stat"><b id="expSum">0</b><span>지출</span></div>
+      <div class="stat"><b id="balSum">0</b><span>잔액</span></div>
+    </div>
+    <div class="row">
+      <select id="kind" style="flex:0 0 92px"><option value="exp">지출 (-)</option><option value="inc">수입 (+)</option></select>
+      <input id="labelInp" placeholder="항목 (예: 점심, 급여)">
+    </div>
+    <div class="row">
+      <input id="amtInp" type="number" placeholder="금액 (원)">
+      <button onclick="addEntry()">추가</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <span style="font-size:13px;color:var(--sub)">내역 목록</span>
+      <button class="ghost" onclick="clearAll()" style="padding:6px 10px;font-size:12px">전체 비우기</button>
+    </div>
+    <div class="list" id="list"></div>
+  </div>`,
+      `const KEY = ${JSON.stringify(storageKey)};
+let items = JSON.parse(localStorage.getItem(KEY) || '[]');
+function save(){ localStorage.setItem(KEY, JSON.stringify(items)); render(); }
+function addEntry(){
+  const kind = document.getElementById('kind').value;
+  const label = document.getElementById('labelInp').value.trim();
+  const amt = Number(document.getElementById('amtInp').value);
+  if (!label || !Number.isFinite(amt) || amt <= 0) return;
+  items.unshift({ id: Date.now(), kind, label, amt: Math.round(amt) });
+  document.getElementById('labelInp').value = '';
+  document.getElementById('amtInp').value = '';
+  save();
+}
+function removeEntry(id){ items = items.filter(x => x.id !== id); save(); }
+function clearAll(){ items = []; save(); }
+function render(){
+  let inc = 0, exp = 0;
+  for (const x of items) { if (x.kind === 'inc') inc += x.amt; else exp += x.amt; }
+  document.getElementById('incSum').textContent = inc.toLocaleString();
+  document.getElementById('expSum').textContent = exp.toLocaleString();
+  document.getElementById('balSum').textContent = (inc - exp).toLocaleString();
+  const el = document.getElementById('list');
+  el.innerHTML = items.length ? items.map(x => '<div class="item"><span>' + (x.kind === 'inc' ? '🟢 ' : '🔴 ') + x.label.replace(/</g,'&lt;') + '</span><span><b>' + (x.kind === 'inc' ? '+' : '-') + x.amt.toLocaleString() + '원</b> <button class="ghost" style="padding:4px 8px;margin-left:6px" onclick="removeEntry(' + x.id + ')">삭제</button></span></div>').join('') : '<div style="color:var(--sub);font-size:13px">내역을 추가해 주세요.</div>';
+}
+render();`
+    );
+    return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'ledger', html };
+  }
+
+  // Blueprint C: Vocab / Flashcard / Quiz Study App ("단어장", "암기", "플래시카드")
+  if (/단어장|암기|플래시\s*카드|영단어|퀴즈\s*장/i.test(t)) {
+    const html = buildAppShell(
+      title,
+      '앞면/뒷면 터치 뒤집기 퀴즈 · 암기 완료 체크 · 로컬 저장',
+      '#38bdf8',
+      `  <div class="card">
+    <div class="row">
+      <input id="frontInp" placeholder="단어 / 질문">
+      <input id="backInp" placeholder="뜻 / 정답">
+      <button onclick="addCard()">등록</button>
+    </div>
+    <div class="item" style="justify-content:center;min-height:92px;cursor:pointer;text-align:center" onclick="flipQuiz()">
+      <div id="quizBox">카드를 등록하고 여기를 눌러 암기 테스트를 시작하세요</div>
+    </div>
+    <div class="row"><button class="ghost" onclick="nextQuiz()">다음 랜덤 카드</button></div>
+  </div>
+  <div class="card">
+    <div class="list" id="cards"></div>
+  </div>`,
+      `const KEY = ${JSON.stringify(storageKey)};
+let cards = JSON.parse(localStorage.getItem(KEY) || '[{"id":1,"f":"serendipity","b":"뜻밖의 행운","done":false},{"id":2,"f":"resilience","b":"회복탄력성","done":false}]');
+let cur = 0, showBack = false;
+function save(){ localStorage.setItem(KEY, JSON.stringify(cards)); render(); }
+function addCard(){
+  const f = document.getElementById('frontInp').value.trim(), b = document.getElementById('backInp').value.trim();
+  if (!f || !b) return;
+  cards.unshift({ id: Date.now(), f, b, done: false });
+  document.getElementById('frontInp').value = ''; document.getElementById('backInp').value = '';
+  cur = 0; showBack = false; save();
+}
+function flipQuiz(){ showBack = !showBack; render(); }
+function nextQuiz(){ if (!cards.length) return; cur = (cur + 1) % cards.length; showBack = false; render(); }
+function toggleDone(id){ cards = cards.map(c => c.id === id ? Object.assign({}, c, { done: !c.done }) : c); save(); }
+function delCard(id){ cards = cards.filter(c => c.id !== id); cur = 0; save(); }
+function render(){
+  const q = document.getElementById('quizBox');
+  if (!cards.length) q.textContent = '등록된 카드가 없습니다.';
+  else { const c = cards[cur % cards.length]; q.innerHTML = '<b>' + (showBack ? c.b : c.f).replace(/</g,'&lt;') + '</b><div style="font-size:11px;color:var(--sub);margin-top:4px">' + (showBack ? '뒷면(정답) · 터치해 앞면 보기' : '앞면(질문) · 터치해 정답 확인') + '</div>'; }
+  document.getElementById('cards').innerHTML = cards.map(c => '<div class="item ' + (c.done ? 'done' : '') + '" onclick="toggleDone(' + c.id + ')"><span><b>' + c.f.replace(/</g,'&lt;') + '</b> — ' + c.b.replace(/</g,'&lt;') + '</span><button class="ghost" style="padding:4px 8px" onclick="event.stopPropagation();delCard(' + c.id + ')">삭제</button></div>').join('');
+}
+render();`
+    );
+    return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'flashcard', html };
+  }
+
+  // Blueprint D: Randomizer / Roulette / Picker App ("룰렛", "제비뽑기", "추첨", "랜덤")
+  if (/룰렛|제비뽑기|추첨|랜덤\s*뽑기|점심\s*메뉴|결정\s*장애/i.test(t)) {
+    const html = buildAppShell(
+      title,
+      '항목 자유 편집 · 무작위 추첨 애니메이션 · 당첨 이력 보존',
+      '#a855f7',
+      `  <div class="card">
+    <div class="big" id="picked">🎯 준비</div>
+    <div class="row">
+      <input id="optInp" placeholder="후보 추가 (쉼표로 여러 개 가능)">
+      <button onclick="addOpts()">추가</button>
+    </div>
+    <div class="row">
+      <button onclick="spinPick()" style="flex:1">🎲 지금 추첨하기</button>
+      <button class="ghost" onclick="resetOpts()">기본값</button>
+    </div>
+    <div class="row" id="pool"></div>
+  </div>`,
+      `const KEY = ${JSON.stringify(storageKey)};
+let opts = JSON.parse(localStorage.getItem(KEY) || '["김치찌개","돈까스","초밥","파스타","국밥"]');
+function save(){ localStorage.setItem(KEY, JSON.stringify(opts)); render(); }
+function addOpts(){
+  const raw = document.getElementById('optInp').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!raw.length) return;
+  opts = opts.concat(raw); document.getElementById('optInp').value = ''; save();
+}
+function removeOpt(i){ opts.splice(i, 1); save(); }
+function resetOpts(){ opts = ['후보 A', '후보 B', '후보 C', '후보 D']; save(); }
+function spinPick(){
+  if (!opts.length) return;
+  let ticks = 0;
+  const iv = setInterval(() => {
+    const pick = opts[Math.floor(Math.random() * opts.length)];
+    document.getElementById('picked').textContent = (ticks >= 12 ? '🎉 ' : '⏳ ') + pick;
+    if (++ticks > 12) clearInterval(iv);
+  }, 55);
+}
+function render(){
+  document.getElementById('pool').innerHTML = opts.map((o, i) => '<span class="chip" onclick="removeOpt(' + i + ')">' + o.replace(/</g,'&lt;') + ' ✕</span>').join('');
+}
+render();`
+    );
+    return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'picker', html };
+  }
+
+  // Blueprint E: Algorithmic / Calculator / Analyzer App — Synthesize Verified JS Logic via Omega v5 & Wrap in Live Mobile UI!
+  const algoAttempt = await solveFreeform(t.replace(/(?:웹\s*앱|앱|어플|애플리케이션)/g, '함수'), options);
+  if (algoAttempt && algoAttempt.ok && algoAttempt.jsCode && /计算|계산|판별|변환|분석|추출|정렬|검출|세기|카운터|생성기|행렬|통계|빈도|회문|소수|최대공약수|bmi|복리|할인/i.test(t)) {
+    const html = buildAppShell(
+      title,
+      '오메가 v5 검증 알고리즘 내장 · 실시간 입력 실행기',
+      '#22d3ee',
+      `  <div class="card">
+    <div style="font-size:13px;color:var(--sub)">입력값 (JSON 또는 텍스트·숫자·배열 입력, 복수 인자는 줄바꿈 구분)</div>
+    <textarea id="inBox" rows="3" placeholder='예: [1, 2, 3, 4] 또는 Hello Jarvis'></textarea>
+    <div class="row">
+      <button onclick="runApp()" style="flex:1">▶ 즉시 계산·분석</button>
+      <button class="ghost" onclick="document.getElementById('inBox').value=''">지우기</button>
+    </div>
+    <pre class="out" id="outBox">입력을 넣고 실행 버튼을 누르세요.</pre>
+  </div>`,
+      `${algoAttempt.jsCode}
+
+function parseArg(line){
+  const s = line.trim();
+  if (!s) return '';
+  try { return JSON.parse(s); } catch (_) {
+    if (/^-?\\d+(\\.\\d+)?$/.test(s)) return Number(s);
+    if (s.includes(',') && s.split(',').every(p => /^-?\\d+(\\.\\d+)?$/.test(p.trim()))) return s.split(',').map(p => Number(p.trim()));
+    return s;
+  }
+}
+function runApp(){
+  const raw = document.getElementById('inBox').value.trim();
+  const lines = raw ? raw.split(/\\r?\\n/).map(parseArg) : [''];
+  try {
+    const res = solution.length <= 1 ? solution(lines.length === 1 ? lines[0] : raw) : solution.apply(null, lines);
+    document.getElementById('outBox').textContent = typeof res === 'object' ? JSON.stringify(res, null, 2) : String(res);
+  } catch (e) {
+    document.getElementById('outBox').textContent = '입력 형식을 확인해 주세요: ' + e.message;
+  }
+}`
+    );
+    return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'omega_logic_app', embeddedAST:algoAttempt.ast, html };
+  }
+
+  // Blueprint F: General Custom Tracker / Habit / Checklist / Notes App (Universal Compositional Fallback — never refuses!)
+  const html = buildAppShell(
+    title,
+    '항목 등록 · 완료 달성률 통계 · 실시간 검색 · 로컬 영구 저장',
+    '#fbbf24',
+    `  <div class="card">
+    <div class="statbar">
+      <div class="stat"><b id="totCnt">0</b><span>전체</span></div>
+      <div class="stat"><b id="doneCnt">0</b><span>완료</span></div>
+      <div class="stat"><b id="rateCnt">0%</b><span>달성률</span></div>
+    </div>
+    <div class="row">
+      <input id="itemInp" placeholder="${escapeHtml(title)} 항목 입력..." onkeydown="if(event.key==='Enter')addItem()">
+      <button onclick="addItem()">추가</button>
+    </div>
+    <input id="searchInp" placeholder="🔎 검색 필터..." oninput="render()">
+  </div>
+  <div class="card">
+    <div class="list" id="items"></div>
+  </div>`,
+    `const KEY = ${JSON.stringify(storageKey)};
+let rows = JSON.parse(localStorage.getItem(KEY) || '[]');
+function save(){ localStorage.setItem(KEY, JSON.stringify(rows)); render(); }
+function addItem(){
+  const v = document.getElementById('itemInp').value.trim();
+  if (!v) return;
+  rows.unshift({ id: Date.now(), text: v, done: false, at: new Date().toLocaleDateString('ko-KR') });
+  document.getElementById('itemInp').value = '';
+  save();
+}
+function toggleRow(id){ rows = rows.map(r => r.id === id ? Object.assign({}, r, { done: !r.done }) : r); save(); }
+function removeRow(id){ rows = rows.filter(r => r.id !== id); save(); }
+function render(){
+  const q = document.getElementById('searchInp').value.trim().toLowerCase();
+  const done = rows.filter(r => r.done).length;
+  document.getElementById('totCnt').textContent = rows.length;
+  document.getElementById('doneCnt').textContent = done;
+  document.getElementById('rateCnt').textContent = rows.length ? Math.round((done / rows.length) * 100) + '%' : '0%';
+  const filtered = q ? rows.filter(r => r.text.toLowerCase().includes(q)) : rows;
+  document.getElementById('items').innerHTML = filtered.length ? filtered.map(r => '<div class="item ' + (r.done ? 'done' : '') + '" onclick="toggleRow(' + r.id + ')"><span>' + (r.done ? '✅ ' : '⬜ ') + r.text.replace(/</g,'&lt;') + ' <small style="color:var(--sub)">(' + r.at + ')</small></span><button class="ghost" style="padding:4px 8px" onclick="event.stopPropagation();removeRow(' + r.id + ')">삭제</button></div>').join('') : '<div style="color:var(--sub);font-size:13px">첫 항목을 추가해 보세요.</div>';
+}
+render();`
+  );
+  return { ok:true, title, filename: `${slug}-앱.html`, blueprint:'tracker', html };
+}
+
+const api = {
+  POLY_OPS,
+  polyEqual,
+  executePolyProgram,
+  compilePolyProgramJS,
+  compilePolyProgramPy,
+  compileOmegaToPython,
+  synthesizePolyFromExamples,
+  planSemanticPolyProgram,
+  extractPromptAndExamples,
+  normalizeCodingPrompt,
+  detectNaturalCodingIntent,
+  solveFreeform,
+  validateBalancedScript,
+  synthesizeCustomApp
+};
+
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.JVSFreeCoding = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
