@@ -1,0 +1,3090 @@
+{
+  "schema": 4,
+  "description": "J.A.R.V.I.S Omega v4 Stage-4 Scoped LET + Bounded Loop/Fold/Scan + Boundary Guard Benchmark (15 seen-pattern + 15 strictly unseen novel)",
+  "cases": [
+    {
+      "id": "loop5a_01",
+      "tier": "tier5a_seen_loops",
+      "prompt": "다항식 계수 배열과 평가 지점 x가 주어지면 호너 법칙으로 다항식 값을 계산해줘",
+      "reference_tokens": [
+        "SIG_ARR_INT_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "MUL",
+        "VAR0",
+        "ARG1",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              2,
+              3,
+              5
+            ],
+            10
+          ],
+          "output": 235
+        },
+        {
+          "args": [
+            [
+              1,
+              -2,
+              1
+            ],
+            3
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              4,
+              0,
+              -1
+            ],
+            2
+          ],
+          "output": 15
+        },
+        {
+          "args": [
+            [
+              7
+            ],
+            5
+          ],
+          "output": 7
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              2,
+              3,
+              5
+            ],
+            10
+          ],
+          "output": 235
+        },
+        {
+          "args": [
+            [
+              1,
+              -2,
+              1
+            ],
+            3
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              4,
+              0,
+              -1
+            ],
+            2
+          ],
+          "output": 15
+        },
+        {
+          "args": [
+            [
+              7
+            ],
+            5
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            [],
+            3
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              1
+            ],
+            2
+          ],
+          "output": 7
+        }
+      ]
+    },
+    {
+      "id": "loop5a_02",
+      "tier": "tier5a_seen_loops",
+      "prompt": "양의 정수 n의 모든 약수를 찾아 합산한 약수 총합을 구해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "EQ_INT",
+        "MOD",
+        "ARG0",
+        "VAR1",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "VAR1",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            12
+          ],
+          "output": 28
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 8
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            12
+          ],
+          "output": 28
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            15
+          ],
+          "output": 24
+        },
+        {
+          "args": [
+            20
+          ],
+          "output": 42
+        }
+      ]
+    },
+    {
+      "id": "loop5a_03",
+      "tier": "tier5a_seen_loops",
+      "prompt": "자연수 n이 몇 개의 양의 약수를 가지는지 약수의 개수를 구해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "EQ_INT",
+        "MOD",
+        "ARG0",
+        "VAR1",
+        "C_0",
+        "INC",
+        "VAR0",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            12
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 2
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            12
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            16
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            18
+          ],
+          "output": 6
+        }
+      ]
+    },
+    {
+      "id": "loop5a_04",
+      "tier": "tier5a_seen_loops",
+      "prompt": "1부터 n까지 자연수 각각의 제곱을 모두 더한 제곱합을 반환해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "MUL",
+        "VAR1",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            3
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 30
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            3
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 30
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 55
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 91
+        }
+      ]
+    },
+    {
+      "id": "loop5a_05",
+      "tier": "tier5a_seen_loops",
+      "prompt": "1부터 n 이하 자연수 중에서 홀수만 모두 더한 값을 계산해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "IS_ODD",
+        "VAR1",
+        "ADD",
+        "VAR0",
+        "VAR1",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 16
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 16
+        },
+        {
+          "args": [
+            8
+          ],
+          "output": 16
+        },
+        {
+          "args": [
+            10
+          ],
+          "output": 25
+        }
+      ]
+    },
+    {
+      "id": "loop5a_06",
+      "tier": "tier5a_seen_loops",
+      "prompt": "정수 리스트를 앞에서부터 누적 합산한 접두합(prefix sum) 배열을 만들어줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_ARR",
+        "SCAN_ARR",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": [
+            1,
+            3,
+            6,
+            10
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              -1,
+              5
+            ]
+          ],
+          "output": [
+            3,
+            2,
+            7
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              10
+            ]
+          ],
+          "output": [
+            10
+          ]
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": [
+            1,
+            3,
+            6,
+            10
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              -1,
+              5
+            ]
+          ],
+          "output": [
+            3,
+            2,
+            7
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              10
+            ]
+          ],
+          "output": [
+            10
+          ]
+        },
+        {
+          "args": [
+            [
+              -2,
+              -3,
+              6
+            ]
+          ],
+          "output": [
+            -2,
+            -5,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              0,
+              4,
+              2
+            ]
+          ],
+          "output": [
+            0,
+            4,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loop5a_07",
+      "tier": "tier5a_seen_loops",
+      "prompt": "배열 각 숫자의 절댓값을 왼쪽부터 차례로 더한 누적 절댓값 합 배열을 돌려줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_ARR",
+        "SCAN_ARR",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "ABS",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              -4
+            ]
+          ],
+          "output": [
+            2,
+            5,
+            9
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              0,
+              -5
+            ]
+          ],
+          "output": [
+            1,
+            1,
+            6
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": [
+            7
+          ]
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              -4
+            ]
+          ],
+          "output": [
+            2,
+            5,
+            9
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              0,
+              -5
+            ]
+          ],
+          "output": [
+            1,
+            1,
+            6
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": [
+            7
+          ]
+        },
+        {
+          "args": [
+            [
+              -1,
+              -2,
+              -3
+            ]
+          ],
+          "output": [
+            1,
+            3,
+            6
+          ]
+        },
+        {
+          "args": [
+            [
+              4,
+              -2
+            ]
+          ],
+          "output": [
+            4,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loop5a_08",
+      "tier": "tier5a_seen_loops",
+      "prompt": "배열을 순회하며 합이 음수로 내려가면 0으로 초기화하는 비음수 카데인 최종 누산값을 구해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "MAX2",
+        "ADD",
+        "VAR0",
+        "VAR1",
+        "C_0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              -1,
+              4
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              -5,
+              -2
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              2,
+              -4,
+              5
+            ]
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              -1,
+              4
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              -5,
+              -2
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              2,
+              -4,
+              5
+            ]
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              3,
+              1,
+              -6,
+              2
+            ]
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": 6
+        }
+      ]
+    },
+    {
+      "id": "loop5a_09",
+      "tier": "tier5a_seen_loops",
+      "prompt": "배열 안에서 두 번째 인자 k보다 큰 숫자가 몇 개 들어 있는지 세어줘",
+      "reference_tokens": [
+        "SIG_ARR_INT_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "GT_INT",
+        "VAR1",
+        "ARG1",
+        "INC",
+        "VAR0",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              5,
+              8,
+              3
+            ],
+            4
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              2,
+              2,
+              2
+            ],
+            2
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [],
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -3,
+              0,
+              4
+            ],
+            -1
+          ],
+          "output": 2
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              5,
+              8,
+              3
+            ],
+            4
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              2,
+              2,
+              2
+            ],
+            2
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [],
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -3,
+              0,
+              4
+            ],
+            -1
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              5
+            ],
+            8
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              7
+            ],
+            3
+          ],
+          "output": 1
+        }
+      ]
+    },
+    {
+      "id": "loop5a_10",
+      "tier": "tier5a_seen_loops",
+      "prompt": "정수 배열에서 기준값 k 초과인 원소들만 골라 합산한 결과를 돌려줘",
+      "reference_tokens": [
+        "SIG_ARR_INT_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "GT_INT",
+        "VAR1",
+        "ARG1",
+        "ADD",
+        "VAR0",
+        "VAR1",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              5,
+              8,
+              2
+            ],
+            4
+          ],
+          "output": 13
+        },
+        {
+          "args": [
+            [
+              10,
+              3,
+              7
+            ],
+            5
+          ],
+          "output": 17
+        },
+        {
+          "args": [
+            [],
+            2
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -1,
+              4,
+              6
+            ],
+            4
+          ],
+          "output": 6
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              5,
+              8,
+              2
+            ],
+            4
+          ],
+          "output": 13
+        },
+        {
+          "args": [
+            [
+              10,
+              3,
+              7
+            ],
+            5
+          ],
+          "output": 17
+        },
+        {
+          "args": [
+            [],
+            2
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -1,
+              4,
+              6
+            ],
+            4
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              3,
+              9,
+              2
+            ],
+            1
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            [
+              5,
+              5
+            ],
+            5
+          ],
+          "output": 0
+        }
+      ]
+    },
+    {
+      "id": "loop5a_11",
+      "tier": "tier5a_seen_loops",
+      "prompt": "정수 배열 원소들의 절댓값 중 최댓값을 구해줘(빈 배열이면 0)",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "MAX2",
+        "VAR0",
+        "ABS",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              -9,
+              3,
+              5
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              1
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              -7
+            ]
+          ],
+          "output": 7
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              -9,
+              3,
+              5
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              1
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              -7
+            ]
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            [
+              0,
+              -3,
+              3
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              8,
+              -12,
+              4
+            ]
+          ],
+          "output": 12
+        }
+      ]
+    },
+    {
+      "id": "loop5a_12",
+      "tier": "tier5a_seen_loops",
+      "prompt": "입력 정수의 자릿수 합을 변수 s로 두고 s^2 + s를 계산해 반환해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LET_INT",
+        "DIGIT_SUM",
+        "ARG0",
+        "ADD",
+        "MUL",
+        "VAR0",
+        "VAR0",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            12
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            23
+          ],
+          "output": 30
+        },
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            9
+          ],
+          "output": 90
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            12
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            23
+          ],
+          "output": 30
+        },
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            9
+          ],
+          "output": 90
+        },
+        {
+          "args": [
+            105
+          ],
+          "output": 42
+        },
+        {
+          "args": [
+            -34
+          ],
+          "output": 56
+        }
+      ]
+    },
+    {
+      "id": "loop5a_13",
+      "tier": "tier5a_seen_loops",
+      "prompt": "정수 배열 원소 전체 합을 구해 그 합계의 제곱값을 돌려줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "LET_INT",
+        "ARR_SUM",
+        "ARG0",
+        "MUL",
+        "VAR0",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": 36
+        },
+        {
+          "args": [
+            [
+              -2,
+              5
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              4
+            ]
+          ],
+          "output": 16
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": 36
+        },
+        {
+          "args": [
+            [
+              -2,
+              5
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              4
+            ]
+          ],
+          "output": 16
+        },
+        {
+          "args": [
+            [
+              2,
+              -2,
+              3
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              1,
+              1
+            ]
+          ],
+          "output": 16
+        }
+      ]
+    },
+    {
+      "id": "loop5a_14",
+      "tier": "tier5a_seen_loops",
+      "prompt": "배열이 비어 있으면 0을 돌려주고 원소가 있으면 최댓값을 반환해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "IF_INT",
+        "EQ_INT",
+        "ARR_LEN",
+        "ARG0",
+        "C_0",
+        "C_0",
+        "ARR_MAX",
+        "ARG0"
+      ],
+      "examples": [
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              3,
+              8,
+              2
+            ]
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            [
+              -5,
+              -1
+            ]
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [
+              0
+            ]
+          ],
+          "output": 0
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              3,
+              8,
+              2
+            ]
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            [
+              -5,
+              -1
+            ]
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [
+              0
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              7,
+              4
+            ]
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            [
+              -10,
+              2,
+              6
+            ]
+          ],
+          "output": 6
+        }
+      ]
+    },
+    {
+      "id": "loop5a_15",
+      "tier": "tier5a_seen_loops",
+      "prompt": "첫 문자열이 비어 있을 때만 두 번째 대체 문자열을 반환하고 아니면 첫 문자열을 돌려줘",
+      "reference_tokens": [
+        "SIG_STR2_TO_STR",
+        "IF_STR",
+        "EQ_INT",
+        "STR_LEN",
+        "ARG0",
+        "C_0",
+        "ARG1",
+        "ARG0"
+      ],
+      "examples": [
+        {
+          "args": [
+            "",
+            "default"
+          ],
+          "output": "default"
+        },
+        {
+          "args": [
+            "jarvis",
+            "fallback"
+          ],
+          "output": "jarvis"
+        },
+        {
+          "args": [
+            "",
+            "ok"
+          ],
+          "output": "ok"
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            "",
+            "default"
+          ],
+          "output": "default"
+        },
+        {
+          "args": [
+            "jarvis",
+            "fallback"
+          ],
+          "output": "jarvis"
+        },
+        {
+          "args": [
+            "",
+            "ok"
+          ],
+          "output": "ok"
+        },
+        {
+          "args": [
+            "a",
+            "b"
+          ],
+          "output": "a"
+        },
+        {
+          "args": [
+            "hello",
+            "world"
+          ],
+          "output": "hello"
+        }
+      ]
+    },
+    {
+      "id": "loop5b_01",
+      "tier": "tier5b_novel_loops",
+      "prompt": "이진 자릿수 배열을 왼쪽부터 순회하며 acc * 2 + 원소 점화식으로 십진 정수를 계산해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "MUL",
+        "VAR0",
+        "C_2",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              0,
+              1,
+              1
+            ]
+          ],
+          "output": 11
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              0
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              0
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              0,
+              1,
+              1
+            ]
+          ],
+          "output": 11
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              0
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              0
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              1
+            ]
+          ],
+          "output": 7
+        }
+      ]
+    },
+    {
+      "id": "loop5b_02",
+      "tier": "tier5b_novel_loops",
+      "prompt": "십진 숫자 배열을 앞에서부터 acc * 10 + d로 이어 붙여 하나의 정수로 변환해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "MUL",
+        "VAR0",
+        "C_10",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              2,
+              0,
+              2,
+              6
+            ]
+          ],
+          "output": 2026
+        },
+        {
+          "args": [
+            [
+              4,
+              2
+            ]
+          ],
+          "output": 42
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              2,
+              0,
+              2,
+              6
+            ]
+          ],
+          "output": 2026
+        },
+        {
+          "args": [
+            [
+              4,
+              2
+            ]
+          ],
+          "output": 42
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ]
+          ],
+          "output": 135
+        },
+        {
+          "args": [
+            [
+              9,
+              0,
+              1
+            ]
+          ],
+          "output": 901
+        }
+      ]
+    },
+    {
+      "id": "loop5b_03",
+      "tier": "tier5b_novel_loops",
+      "prompt": "배열을 왼쪽부터 순회하며 매 단계 (현재 원소 - 이전 누산값) 점화식을 계산해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "SUB",
+        "VAR1",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              3,
+              7,
+              2
+            ]
+          ],
+          "output": -2
+        },
+        {
+          "args": [
+            [
+              10,
+              4
+            ]
+          ],
+          "output": -6
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              3,
+              7,
+              2
+            ]
+          ],
+          "output": -2
+        },
+        {
+          "args": [
+            [
+              10,
+              4
+            ]
+          ],
+          "output": -6
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              -2,
+              6
+            ]
+          ],
+          "output": 8
+        }
+      ]
+    },
+    {
+      "id": "loop5b_04",
+      "tier": "tier5b_novel_loops",
+      "prompt": "정수 배열 안에서 목표값 k와 정확히 같은 숫자가 몇 번 등장하는지 빈도수를 구해줘",
+      "reference_tokens": [
+        "SIG_ARR_INT_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "EQ_INT",
+        "VAR1",
+        "ARG1",
+        "INC",
+        "VAR0",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              3,
+              2,
+              3,
+              3
+            ],
+            3
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              4,
+              5,
+              6
+            ],
+            1
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [],
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              0,
+              0,
+              1
+            ],
+            0
+          ],
+          "output": 2
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              3,
+              2,
+              3,
+              3
+            ],
+            3
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              4,
+              5,
+              6
+            ],
+            1
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [],
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              0,
+              0,
+              1
+            ],
+            0
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              -2,
+              5,
+              -2
+            ],
+            -2
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              7
+            ],
+            7
+          ],
+          "output": 1
+        }
+      ]
+    },
+    {
+      "id": "loop5b_05",
+      "tier": "tier5b_novel_loops",
+      "prompt": "1부터 자연수 n까지 모든 수 각각의 자릿수 합을 전부 더한 누적 자릿수 총합을 구해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "DIGIT_SUM",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 15
+        },
+        {
+          "args": [
+            10
+          ],
+          "output": 46
+        },
+        {
+          "args": [
+            12
+          ],
+          "output": 51
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 15
+        },
+        {
+          "args": [
+            10
+          ],
+          "output": 46
+        },
+        {
+          "args": [
+            12
+          ],
+          "output": 51
+        },
+        {
+          "args": [
+            15
+          ],
+          "output": 66
+        },
+        {
+          "args": [
+            20
+          ],
+          "output": 102
+        }
+      ]
+    },
+    {
+      "id": "loop5b_06",
+      "tier": "tier5b_novel_loops",
+      "prompt": "1부터 자연수 n까지 모든 정수의 이진수 1비트 개수(팝카운트) 총합을 구해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "INT_POPCOUNT",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            3
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 5
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            3
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            8
+          ],
+          "output": 13
+        }
+      ]
+    },
+    {
+      "id": "loop5b_07",
+      "tier": "tier5b_novel_loops",
+      "prompt": "1부터 n까지의 자연수 중 k로 나누어떨어지는 k의 배수들만 모두 더한 합계를 구해줘",
+      "reference_tokens": [
+        "SIG_INT2_TO_INT",
+        "LOOP_RANGE",
+        "ARG0",
+        "C_0",
+        "IF_INT",
+        "EQ_INT",
+        "MOD",
+        "VAR1",
+        "ARG1",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "VAR1",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            10,
+            3
+          ],
+          "output": 18
+        },
+        {
+          "args": [
+            12,
+            4
+          ],
+          "output": 24
+        },
+        {
+          "args": [
+            7,
+            5
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            15,
+            5
+          ],
+          "output": 30
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            10,
+            3
+          ],
+          "output": 18
+        },
+        {
+          "args": [
+            12,
+            4
+          ],
+          "output": 24
+        },
+        {
+          "args": [
+            7,
+            5
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            15,
+            5
+          ],
+          "output": 30
+        },
+        {
+          "args": [
+            6,
+            2
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            9,
+            10
+          ],
+          "output": 0
+        }
+      ]
+    },
+    {
+      "id": "loop5b_08",
+      "tier": "tier5b_novel_loops",
+      "prompt": "정수 배열을 순회하며 매 위치에서의 비음수 카데인 부분합(음수면 0)을 차례로 기록한 배열을 구해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_ARR",
+        "SCAN_ARR",
+        "ARG0",
+        "C_0",
+        "MAX2",
+        "ADD",
+        "VAR0",
+        "VAR1",
+        "C_0"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              -1,
+              4
+            ]
+          ],
+          "output": [
+            0,
+            3,
+            2,
+            6
+          ]
+        },
+        {
+          "args": [
+            [
+              -3,
+              -1,
+              2
+            ]
+          ],
+          "output": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "args": [
+            [
+              2,
+              -5,
+              3
+            ]
+          ],
+          "output": [
+            2,
+            0,
+            3
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              -1,
+              4
+            ]
+          ],
+          "output": [
+            0,
+            3,
+            2,
+            6
+          ]
+        },
+        {
+          "args": [
+            [
+              -3,
+              -1,
+              2
+            ]
+          ],
+          "output": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "args": [
+            [
+              2,
+              -5,
+              3
+            ]
+          ],
+          "output": [
+            2,
+            0,
+            3
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              -1
+            ]
+          ],
+          "output": [
+            1,
+            3,
+            2
+          ]
+        },
+        {
+          "args": [
+            [
+              -4
+            ]
+          ],
+          "output": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loop5b_09",
+      "tier": "tier5b_novel_loops",
+      "prompt": "배열의 원소 개수 k에 대해 서로 다른 두 인덱스를 고르는 쌍의 수 k*(k-1)/2를 구해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "LET_INT",
+        "ARR_LEN",
+        "ARG0",
+        "DIV_FLOOR",
+        "MUL",
+        "VAR0",
+        "DEC",
+        "VAR0",
+        "C_2"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              10,
+              20,
+              30,
+              40
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              2
+            ]
+          ],
+          "output": 1
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              10,
+              20,
+              30,
+              40
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              2
+            ]
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            [
+              7,
+              8,
+              9
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          ],
+          "output": 10
+        }
+      ]
+    },
+    {
+      "id": "loop5b_10",
+      "tier": "tier5b_novel_loops",
+      "prompt": "음이 아닌 정수 n의 이진수 1비트 개수(팝카운트)를 구해 그 제곱값을 반환해줘",
+      "reference_tokens": [
+        "SIG_INT_TO_INT",
+        "LET_INT",
+        "INT_POPCOUNT",
+        "ARG0",
+        "MUL",
+        "VAR0",
+        "VAR0"
+      ],
+      "examples": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            3
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            8
+          ],
+          "output": 1
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            3
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            8
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            15
+          ],
+          "output": 16
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 4
+        }
+      ]
+    },
+    {
+      "id": "loop5b_11",
+      "tier": "tier5b_novel_loops",
+      "prompt": "정수 배열이 비어 있으면 -1을 반환하고, 원소가 있으면 가장 자주 등장하는 최빈값을 반환해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "IF_INT",
+        "EQ_INT",
+        "ARR_LEN",
+        "ARG0",
+        "C_0",
+        "C_NEG1",
+        "ARR_MODE",
+        "ARG0"
+      ],
+      "examples": [
+        {
+          "args": [
+            []
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [
+              9,
+              2,
+              9,
+              5
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            [
+              -4,
+              1,
+              -4
+            ]
+          ],
+          "output": -4
+        },
+        {
+          "args": [
+            [
+              0,
+              3,
+              3
+            ]
+          ],
+          "output": 3
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            []
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [
+              9,
+              2,
+              9,
+              5
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            [
+              -4,
+              1,
+              -4
+            ]
+          ],
+          "output": -4
+        },
+        {
+          "args": [
+            [
+              0,
+              3,
+              3
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            [
+              12,
+              8,
+              8
+            ]
+          ],
+          "output": 8
+        }
+      ]
+    },
+    {
+      "id": "loop5b_12",
+      "tier": "tier5b_novel_loops",
+      "prompt": "배열이 비어 있으면 빈 배열을, 원소가 있으면 순서를 거꾸로 뒤집은 배열을 반환해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_ARR",
+        "IF_ARR",
+        "EQ_INT",
+        "ARR_LEN",
+        "ARG0",
+        "C_0",
+        "C_EMPTY_ARR",
+        "ARR_REV",
+        "ARG0"
+      ],
+      "examples": [
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": [
+            3,
+            2,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": [
+            5
+          ]
+        },
+        {
+          "args": [
+            [
+              -1,
+              4,
+              2
+            ]
+          ],
+          "output": [
+            2,
+            4,
+            -1
+          ]
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": [
+            3,
+            2,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": [
+            5
+          ]
+        },
+        {
+          "args": [
+            [
+              -1,
+              4,
+              2
+            ]
+          ],
+          "output": [
+            2,
+            4,
+            -1
+          ]
+        },
+        {
+          "args": [
+            [
+              9,
+              0
+            ]
+          ],
+          "output": [
+            0,
+            9
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              3,
+              1
+            ]
+          ],
+          "output": [
+            1,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loop5b_13",
+      "tier": "tier5b_novel_loops",
+      "prompt": "문자열 s 뒤에 s를 거꾸로 뒤집은 문자열을 바로 이어 붙인 거울 대칭 문자열을 만들어줘",
+      "reference_tokens": [
+        "SIG_STR_TO_STR",
+        "STR_CONCAT",
+        "ARG0",
+        "STR_REV",
+        "ARG0"
+      ],
+      "examples": [
+        {
+          "args": [
+            "abc"
+          ],
+          "output": "abccba"
+        },
+        {
+          "args": [
+            "a"
+          ],
+          "output": "aa"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": ""
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            "abc"
+          ],
+          "output": "abccba"
+        },
+        {
+          "args": [
+            "a"
+          ],
+          "output": "aa"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "12"
+          ],
+          "output": "1221"
+        },
+        {
+          "args": [
+            "kor"
+          ],
+          "output": "korrok"
+        }
+      ]
+    },
+    {
+      "id": "loop5b_14",
+      "tier": "tier5b_novel_loops",
+      "prompt": "두 문자열 중 글자 길이가 더 긴 문자열을 반환하고, 길이가 같거나 둘째가 길면 두 번째 문자열을 돌려줘",
+      "reference_tokens": [
+        "SIG_STR2_TO_STR",
+        "IF_STR",
+        "GT_INT",
+        "STR_LEN",
+        "ARG0",
+        "STR_LEN",
+        "ARG1",
+        "ARG0",
+        "ARG1"
+      ],
+      "examples": [
+        {
+          "args": [
+            "hello",
+            "hi"
+          ],
+          "output": "hello"
+        },
+        {
+          "args": [
+            "cat",
+            "tiger"
+          ],
+          "output": "tiger"
+        },
+        {
+          "args": [
+            "ab",
+            "cd"
+          ],
+          "output": "cd"
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            "hello",
+            "hi"
+          ],
+          "output": "hello"
+        },
+        {
+          "args": [
+            "cat",
+            "tiger"
+          ],
+          "output": "tiger"
+        },
+        {
+          "args": [
+            "ab",
+            "cd"
+          ],
+          "output": "cd"
+        },
+        {
+          "args": [
+            "",
+            "x"
+          ],
+          "output": "x"
+        },
+        {
+          "args": [
+            "jarvis",
+            "ai"
+          ],
+          "output": "jarvis"
+        }
+      ]
+    },
+    {
+      "id": "loop5b_15",
+      "tier": "tier5b_novel_loops",
+      "prompt": "정수 배열을 초깃값 0부터 폴드하며 각 원소의 제곱을 차례로 누적 합산한 값을 구해줘",
+      "reference_tokens": [
+        "SIG_ARR_TO_INT",
+        "FOLD_ARR",
+        "ARG0",
+        "C_0",
+        "ADD",
+        "VAR0",
+        "SQ",
+        "VAR1"
+      ],
+      "examples": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            [
+              -3,
+              4
+            ]
+          ],
+          "output": 25
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": 25
+        }
+      ],
+      "oracle_tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            [
+              -3,
+              4
+            ]
+          ],
+          "output": 25
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              5
+            ]
+          ],
+          "output": 25
+        },
+        {
+          "args": [
+            [
+              -2,
+              -1,
+              2
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            [
+              0,
+              6
+            ]
+          ],
+          "output": 36
+        }
+      ]
+    }
+  ]
+}

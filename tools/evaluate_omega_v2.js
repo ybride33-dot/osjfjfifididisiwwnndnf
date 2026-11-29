@@ -25,7 +25,12 @@ if (fs.existsSync('/tmp/omega-pre-sp-weights.json')) {
 
 const omegaBench = JSON.parse(fs.readFileSync(r('training/omega-benchmark-v1.json'), 'utf8'));
 const hardBench = JSON.parse(fs.readFileSync(r('training/omega-benchmark-v2-hard.json'), 'utf8'));
+const loopsBench = JSON.parse(fs.readFileSync(r('training/omega-benchmark-v4-loops.json'), 'utf8'));
 const v1Bench = JSON.parse(fs.readFileSync(r('training/coding-benchmark-v1.json'), 'utf8'));
+const spLogV4 = fs.existsSync(r('training/omega-v4-selfplay-log.json'))
+  ? JSON.parse(fs.readFileSync(r('training/omega-v4-selfplay-log.json'), 'utf8'))
+  : null;
+const defaultConcepts = (spLogV4 && Array.isArray(spLogV4.discovered_concepts)) ? spLogV4.discovered_concepts : [];
 
 function passesOracle(tokens, oracleTests){
   if (!tokens) return false;
@@ -71,9 +76,9 @@ function passesOracle(tokens, oracleTests){
     const ok8 = Boolean(picked8 && passesOracle(picked8.tokens, c.oracle_tests));
     if (ok8) bucket.pass8++;
 
-    // Omega Full (Beam@8 + Neural-Prior-Guided CEGIS using the 3 user examples, then check all 6 oracle_tests)
+    // Omega Full (Beam@8 + Neural-Prior-Guided CEGIS + Joint Reranker using the user examples, then check all oracle_tests)
     const fullRaw = `${c.prompt} | ${JSON.stringify(c.examples)}`;
-    const solved = await V2.solve(fullRaw, { fetcher, beamWidth:8 });
+    const solved = await V2.solve(fullRaw, { fetcher, beamWidth:8, concepts:defaultConcepts });
     const okCegis = Boolean(!solved.error && solved.selected && passesOracle(solved.selected.tokens, c.oracle_tests));
     if (okCegis) bucket.cegis++;
 
@@ -113,7 +118,7 @@ function passesOracle(tokens, oracleTests){
     const ok8 = Boolean(picked8 && passesOracle(picked8.tokens, c.oracle_tests));
     if (ok8) hb.pass8++;
 
-    const solved = await V2.solve(`${c.prompt} | ${JSON.stringify(c.examples)}`, { fetcher, beamWidth:8 });
+    const solved = await V2.solve(`${c.prompt} | ${JSON.stringify(c.examples)}`, { fetcher, beamWidth:8, concepts:defaultConcepts });
     const okC = Boolean(!solved.error && solved.selected && passesOracle(solved.selected.tokens, c.oracle_tests));
     if (okC) hb.cegis++;
     hardDetails.push({
@@ -128,6 +133,44 @@ function passesOracle(tokens, oracleTests){
     });
   }
 
+  // Evaluate on frozen 30-case Stage-4 Scoped Loop / LET / Boundary Benchmark (omega-benchmark-v4-loops.json)
+  const loopTiers = {
+    tier5a_seen_loops: { total:0, pass1:0, pass8:0, cegis:0 },
+    tier5b_novel_loops: { total:0, pass1:0, pass8:0, cegis:0 }
+  };
+  const loopDetails = [];
+  for (const c of loopsBench.cases) {
+    const lb = loopTiers[c.tier];
+    lb.total++;
+    const beam = V2.beamSearch(model, c.prompt, 8);
+    const top1 = beam.candidates[0] || null;
+    const ok1 = Boolean(top1 && passesOracle(top1.tokens, c.oracle_tests));
+    if (ok1) lb.pass1++;
+
+    let picked8 = null;
+    for (const cand of beam.candidates) {
+      const v3 = SYNTH.verifyAST(cand.parsed, c.examples);
+      if (!v3.error && v3.passed) { picked8 = cand; break; }
+    }
+    const ok8 = Boolean(picked8 && passesOracle(picked8.tokens, c.oracle_tests));
+    if (ok8) lb.pass8++;
+
+    const solved = await V2.solve(`${c.prompt} | ${JSON.stringify(c.examples)}`, { fetcher, beamWidth:8, concepts:defaultConcepts });
+    const okC = Boolean(!solved.error && solved.selected && passesOracle(solved.selected.tokens, c.oracle_tests));
+    if (okC) lb.cegis++;
+    loopDetails.push({
+      id: c.id,
+      tier: c.tier,
+      prompt: c.prompt,
+      pass1: ok1,
+      pass8: ok8,
+      cegis: okC,
+      solve_mode: solved.mode,
+      selected_tokens: solved.selected ? solved.selected.tokens : null,
+      reference_tokens: c.reference_tokens
+    });
+  }
+
   // Evaluate on frozen 50-case v1 benchmark
   let v1Pass1 = 0, v1Cegis = 0;
   const v1Details = [];
@@ -136,7 +179,7 @@ function passesOracle(tokens, oracleTests){
     const ok1 = Boolean(top1 && passesOracle(top1.tokens, c.examples));
     if (ok1) v1Pass1++;
 
-    const solved = await V2.solve(`${c.prompt} | ${JSON.stringify(c.examples)}`, { fetcher, beamWidth:8 });
+    const solved = await V2.solve(`${c.prompt} | ${JSON.stringify(c.examples)}`, { fetcher, beamWidth:8, concepts:defaultConcepts });
     const okC = Boolean(!solved.error && solved.selected && passesOracle(solved.selected.tokens, c.examples));
     if (okC) v1Cegis++;
 
@@ -182,6 +225,18 @@ function passesOracle(tokens, oracleTests){
     tier4b_cegis: hardTiers.tier4b_novel.cegis
   };
 
+  const loopsSummary = {
+    total: loopsBench.cases.length,
+    tier5a_total: loopTiers.tier5a_seen_loops.total,
+    tier5a_pass1: loopTiers.tier5a_seen_loops.pass1,
+    tier5a_pass8: loopTiers.tier5a_seen_loops.pass8,
+    tier5a_cegis: loopTiers.tier5a_seen_loops.cegis,
+    tier5b_total: loopTiers.tier5b_novel_loops.total,
+    tier5b_pass1: loopTiers.tier5b_novel_loops.pass1,
+    tier5b_pass8: loopTiers.tier5b_novel_loops.pass8,
+    tier5b_cegis: loopTiers.tier5b_novel_loops.cegis
+  };
+
   const v1Summary = {
     total: v1Bench.cases.length,
     pass1: v1Pass1,
@@ -190,24 +245,29 @@ function passesOracle(tokens, oracleTests){
 
   weightsData.metadata.omega_benchmark = omegaSummary;
   weightsData.metadata.hard_benchmark = hardSummary;
+  weightsData.metadata.loops_benchmark = loopsSummary;
   weightsData.metadata.v1_benchmark = v1Summary;
   fs.writeFileSync(r('coding-transformer-v2-weights.json'), JSON.stringify(weightsData));
 
   const evalReport = {
-    schema: 3,
-    note: 'Omega v3 evaluation across 162 frozen test cases: 72-case Omega v1 benchmark + 40-case Stage-3/4 Hard benchmark + 50-case v1 benchmark.',
+    schema: 4,
+    note: 'Omega v4 evaluation across 192 frozen test cases: 72-case Omega v1 + 40-case Stage-3/4 Hard + 30-case Stage-4 Scoped Loop/LET + 50-case v1 benchmark.',
     omega_summary: omegaSummary,
     hard_summary: hardSummary,
+    loops_summary: loopsSummary,
     v1_summary: v1Summary,
     tiers,
     hard_tiers: hardTiers,
+    loop_tiers: loopTiers,
     omega_details: details,
     hard_details: hardDetails,
+    loop_details: loopDetails,
     v1_details: v1Details
   };
   fs.writeFileSync(r('training/omega-evaluation.json'), JSON.stringify(evalReport, null, 2) + '\n');
   console.log('OMEGA V1 (72-CASE) SUMMARY:', JSON.stringify(omegaSummary, null, 2));
   console.log('OMEGA HARD (40-CASE) SUMMARY:', JSON.stringify(hardSummary, null, 2));
+  console.log('OMEGA LOOPS/LET (30-CASE) SUMMARY:', JSON.stringify(loopsSummary, null, 2));
   console.log('V1 (50-CASE) SUMMARY:', JSON.stringify(v1Summary, null, 2));
 })().catch(e => {
   console.error(e);

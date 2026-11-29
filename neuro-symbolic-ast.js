@@ -230,7 +230,18 @@ const OPS = [
   { name:'STR_FIRST_UNIQ_IDX', kind:'op', args:['str'], ret:'int' },
   { name:'STR_LCP', kind:'op', args:['str','str'], ret:'str' },
   { name:'STR_IS_SUBSEQ', kind:'op', args:['str','str'], ret:'bool' },
-  { name:'STR_CAESAR', kind:'op', args:['str','int'], ret:'str' }
+  { name:'STR_CAESAR', kind:'op', args:['str','int'], ret:'str' },
+  // Stage 4 Lexical Variable Bindings, Bounded State-Accumulating Loops & Polymorphic Conditionals
+  { name:'VAR0', kind:'var', varIndex:0, args:[], ret:null },
+  { name:'VAR1', kind:'var', varIndex:1, args:[], ret:null },
+  { name:'LET_INT', kind:'let', bindType:'int', args:['int','int'], ret:'int' },
+  { name:'LET_INT_ARR', kind:'let', bindType:'arr', args:['arr','int'], ret:'int' },
+  { name:'FOLD_ARR', kind:'fold', envTypes:['int','int'], args:['arr','int','int'], ret:'int', nullable:true },
+  { name:'LOOP_RANGE', kind:'loop', envTypes:['int','int'], args:['int','int','int'], ret:'int', nullable:true },
+  { name:'SCAN_ARR', kind:'scan', envTypes:['int','int'], args:['arr','int','int'], ret:'arr' },
+  { name:'IF_ARR', kind:'op', args:['bool','arr','arr'], ret:'arr' },
+  { name:'IF_STR', kind:'op', args:['bool','str','str'], ret:'str' },
+  { name:'STR_CONCAT', kind:'op', args:['str','str'], ret:'str' }
 ];
 
 const TOKENS = [];
@@ -260,8 +271,21 @@ const VOCAB_OUT = EOS_ID + 1; // 0 .. EOS_ID
 // ('int'->C_0, 'bool'->C_TRUE, 'arr'->C_EMPTY_ARR, 'str'->C_EMPTY_STR, 'sarr'->C_EMPTY_SARR, 'fn1'->FN_SQ, 'pred1'->PRED_EVEN)
 // Therefore minTokensNeeded for ANY single pending type is ALWAYS 1!
 
+function childEnvForSlot(tok, curEnv, slotIdx){
+  const env = curEnv || [];
+  if (tok.kind === 'let') {
+    if (slotIdx === 0) return env;
+    return [tok.bindType, ...(env.length ? [env[0]] : [])];
+  }
+  if (tok.kind === 'fold' || tok.kind === 'loop' || tok.kind === 'scan') {
+    if (slotIdx === 2) return tok.envTypes.slice();
+    return env;
+  }
+  return env;
+}
+
 function normalizeTokens(tokens){
-  if (!Array.isArray(tokens) || tokens.length < 2 || tokens.length > 32) return null;
+  if (!Array.isArray(tokens) || tokens.length < 2 || tokens.length > 48) return null;
   const names = [];
   for (const t of tokens) {
     if (typeof t === 'number') {
@@ -285,7 +309,7 @@ function parseAST(tokens){
   const sig = SIG_BY_NAME[names[0]];
   if (!sig) return { error:'첫 토큰은 함수 시그니처여야 합니다.' };
   let cursor = 1;
-  function readExpr(expectedType, depth){
+  function readExpr(expectedType, env, depth){
     if (depth > 32) throw new Error('AST 최대 깊이를 초과했습니다.');
     if (cursor >= names.length) throw new Error('AST 토큰이 조기 종료되었습니다.');
     const tok = OP_BY_NAME[names[cursor++]];
@@ -296,16 +320,22 @@ function parseAST(tokens){
       if (actual !== expectedType) throw new Error('인자 타입 불일치: ' + actual + ' !== ' + expectedType);
       return { op:tok.name, type:actual, children:[], nullable:false };
     }
+    if (tok.kind === 'var') {
+      if (tok.varIndex >= env.length) throw new Error('바인딩되지 않은 지역 변수 참조입니다: ' + tok.name);
+      const actual = env[tok.varIndex];
+      if (actual !== expectedType) throw new Error('지역 변수 타입 불일치: ' + actual + ' !== ' + expectedType);
+      return { op:tok.name, type:actual, children:[], nullable:false };
+    }
     if (tok.ret !== expectedType) throw new Error('반환 타입 불일치: ' + tok.ret + ' !== ' + expectedType);
     const children = [];
-    for (const childType of tok.args) {
-      children.push(readExpr(childType, depth + 1));
+    for (let i = 0; i < tok.args.length; i++) {
+      children.push(readExpr(tok.args[i], childEnvForSlot(tok, env, i), depth + 1));
     }
     const nullable = tok.ret === 'int' && (Boolean(tok.nullable) || children.some(c => c.nullable));
     return { op:tok.name, type:tok.ret, children, nullable };
   }
   try {
-    const rootNode = readExpr(sig.ret, 0);
+    const rootNode = readExpr(sig.ret, [], 0);
     if (cursor !== names.length) return { error:'남은 잉여 AST 토큰이 있습니다.' };
     return { sig, root:rootNode, tokens:names, tokenIds:names.map(n => TOKEN_BY_NAME[n].id) };
   } catch (e) {
@@ -318,6 +348,10 @@ function initDecodeState(){
   return { pos:0, sig:null, stack:[], done:false };
 }
 
+function frameInfo(entry){
+  return typeof entry === 'string' ? { type:entry, env:[] } : entry;
+}
+
 function advanceDecodeState(state, tokenId){
   if (state.done) return state;
   if (tokenId === EOS_ID) {
@@ -328,24 +362,32 @@ function advanceDecodeState(state, tokenId){
   if (!tok) throw new Error('알 수 없는 토큰 ID');
   if (state.pos === 0) {
     if (!tok.isSig) throw new Error('0번 위치에는 시그니처만 허용됩니다.');
-    return { pos:1, sig:tok, stack:[tok.ret], done:false };
+    return { pos:1, sig:tok, stack:[{ type:tok.ret, env:[] }], done:false };
   }
   if (tok.isSig || state.stack.length === 0) throw new Error('잘못된 토큰 전이');
-  const expected = state.stack[state.stack.length - 1];
+  const top = frameInfo(state.stack[state.stack.length - 1]);
+  const expected = top.type;
+  const curEnv = top.env;
   const nextStack = state.stack.slice(0, -1);
   if (tok.kind === 'arg') {
     if (tok.argIndex >= state.sig.params.length || state.sig.params[tok.argIndex] !== expected) {
       throw new Error('인자 타입 위반');
     }
+  } else if (tok.kind === 'var') {
+    if (tok.varIndex >= curEnv.length || curEnv[tok.varIndex] !== expected) {
+      throw new Error('지역 변수 스코프/타입 위반');
+    }
   } else {
     if (tok.ret !== expected) throw new Error('연산자 반환 타입 위반');
-    for (let i = tok.args.length - 1; i >= 0; i--) nextStack.push(tok.args[i]);
+    for (let i = tok.args.length - 1; i >= 0; i--) {
+      nextStack.push({ type:tok.args[i], env:childEnvForSlot(tok, curEnv, i) });
+    }
   }
   return { pos:state.pos + 1, sig:state.sig, stack:nextStack, done:false };
 }
 
 function validNextTokenIds(state, maxCtx){
-  const limit = maxCtx || 20;
+  const limit = maxCtx || 26;
   if (state.done) return [];
   if (state.pos === 0) {
     return SIGNATURES.map((_, i) => i);
@@ -353,7 +395,9 @@ function validNextTokenIds(state, maxCtx){
   if (state.stack.length === 0) {
     return [EOS_ID];
   }
-  const expected = state.stack[state.stack.length - 1];
+  const top = frameInfo(state.stack[state.stack.length - 1]);
+  const expected = top.type;
+  const curEnv = top.env;
   const basePending = state.stack.length - 1;
   // After emitting 1 token at state.pos, remaining slots for (nextStack + EOS) is (limit - (state.pos + 1)).
   // We need basePending + tok.args.length + 1 <= limit - state.pos - 1
@@ -365,6 +409,10 @@ function validNextTokenIds(state, maxCtx){
     if (tok.args.length > maxNewChildren) continue;
     if (tok.kind === 'arg') {
       if (tok.argIndex < state.sig.params.length && state.sig.params[tok.argIndex] === expected) {
+        valid.push(id);
+      }
+    } else if (tok.kind === 'var') {
+      if (tok.varIndex < curEnv.length && curEnv[tok.varIndex] === expected) {
         valid.push(id);
       }
     } else if (tok.ret === expected) {
@@ -426,7 +474,7 @@ function checkWorkStr(s){
   return s;
 }
 
-function evalAST(parsed, args){
+function evalAST(parsed, args, initialEnvVals){
   const sig = parsed.sig;
   if (!validateArgsForSig(sig, args)) {
     throw new TypeError('입력 인자가 시그니처 ' + sig.desc + ' 범위(정수 ±100000, 배열 200개, 문자열 500자)에 맞지 않습니다.');
@@ -436,36 +484,88 @@ function evalAST(parsed, args){
     steps += cost || 1;
     if (steps > MAX_STEPS) throw new RangeError('실행 단계 예산을 초과했습니다.');
   }
-  function walk(node){
+  function walk(node, envVals){
     tick(1);
     const op = node.op;
     if (op === 'ARG0') return Array.isArray(args[0]) ? args[0].slice() : normZero(args[0]);
     if (op === 'ARG1') return Array.isArray(args[1]) ? args[1].slice() : normZero(args[1]);
+    if (op === 'VAR0') return Array.isArray(envVals[0]) ? envVals[0].slice() : normZero(envVals[0]);
+    if (op === 'VAR1') return Array.isArray(envVals[1]) ? envVals[1].slice() : normZero(envVals[1]);
     const meta = OP_BY_NAME[op];
     if (meta.kind === 'const') return Array.isArray(meta.val) ? meta.val.slice() : meta.val;
     if (meta.kind === 'fn1' || meta.kind === 'pred1') return op;
 
-    if (op === 'IF_INT') {
-      const cond = walk(node.children[0]);
-      if (cond === null) return null;
-      return cond ? walk(node.children[1]) : walk(node.children[2]);
+    if (op === 'IF_INT' || op === 'IF_ARR' || op === 'IF_STR') {
+      const cond = walk(node.children[0], envVals);
+      if (cond === null) return op === 'IF_INT' ? null : (op === 'IF_ARR' ? [] : '');
+      return cond ? walk(node.children[1], envVals) : walk(node.children[2], envVals);
+    }
+    if (op === 'LET_INT') {
+      const bVal = walk(node.children[0], envVals);
+      if (bVal === null) return null;
+      return walk(node.children[1], [safeInt(bVal), ...(envVals.length ? [envVals[0]] : [])]);
+    }
+    if (op === 'LET_INT_ARR') {
+      const bArr = walk(node.children[0], envVals);
+      return walk(node.children[1], [bArr.slice(), ...(envVals.length ? [envVals[0]] : [])]);
+    }
+    if (op === 'FOLD_ARR') {
+      const arrVal = walk(node.children[0], envVals);
+      let acc = walk(node.children[1], envVals);
+      if (acc === null) return null;
+      acc = safeInt(acc);
+      for (let i = 0; i < arrVal.length; i++) {
+        tick(1);
+        acc = walk(node.children[2], [acc, normZero(arrVal[i])]);
+        if (acc === null) return null;
+        acc = safeInt(acc);
+      }
+      return safeInt(acc);
+    }
+    if (op === 'LOOP_RANGE') {
+      const nVal = walk(node.children[0], envVals);
+      let acc = walk(node.children[1], envVals);
+      if (nVal === null || acc === null || nVal > MAX_WORK_ARR) return null;
+      acc = safeInt(acc);
+      for (let i = 1; i <= nVal; i++) {
+        tick(1);
+        acc = walk(node.children[2], [acc, i]);
+        if (acc === null) return null;
+        acc = safeInt(acc);
+      }
+      return safeInt(acc);
+    }
+    if (op === 'SCAN_ARR') {
+      const arrVal = walk(node.children[0], envVals);
+      let acc = walk(node.children[1], envVals);
+      if (acc === null) return [];
+      acc = safeInt(acc);
+      const out = [];
+      for (let i = 0; i < arrVal.length; i++) {
+        tick(1);
+        acc = walk(node.children[2], [acc, normZero(arrVal[i])]);
+        if (acc === null) return [];
+        acc = safeInt(acc);
+        out.push(acc);
+      }
+      return checkWorkArr(out);
     }
     if (op === 'AND') {
-      const a = walk(node.children[0]);
+      const a = walk(node.children[0], envVals);
       if (a === false) return false;
-      const b = walk(node.children[1]);
+      const b = walk(node.children[1], envVals);
       if (a === null || b === null) return false;
       return Boolean(a && b);
     }
     if (op === 'OR') {
-      const a = walk(node.children[0]);
+      const a = walk(node.children[0], envVals);
       if (a === true) return true;
-      const b = walk(node.children[1]);
+      const b = walk(node.children[1], envVals);
       if (a === null || b === null) return false;
       return Boolean(a || b);
     }
 
-    const vals = node.children.map(walk);
+    const vals = node.children.map(c => walk(c, envVals));
     // Null propagation: null from empty-array reductions safely yields null for int, false for bool, [] for arr
     if (vals.some(v => v === null)) {
       if (meta.ret === 'int') return null;
@@ -941,17 +1041,18 @@ function evalAST(parsed, args){
         }
         return checkWorkStr(out);
       }
+      case 'STR_CONCAT': return checkWorkStr(vals[0] + vals[1]);
       default:
         throw new Error('지원하지 않는 AST 연산: ' + op);
     }
   }
-  return walk(parsed.root);
+  return walk(parsed.root, initialEnvVals || []);
 }
 
-function run(tokensOrParsed, args){
+function run(tokensOrParsed, args, initialEnvVals){
   const parsed = tokensOrParsed && tokensOrParsed.sig && tokensOrParsed.root ? tokensOrParsed : parseAST(tokensOrParsed);
   if (parsed.error) throw new Error(parsed.error);
-  return evalAST(parsed, args);
+  return evalAST(parsed, args, initialEnvVals);
 }
 
 /* Compile verified AST into clean, standalone ES2020 JavaScript function solution(...) */
@@ -1002,7 +1103,10 @@ function compileToJS(tokensOrParsed){
     }
   }
 
-  function emit(node){
+  let uid = 0;
+
+  function emit(node, envNames){
+    const env = envNames || [];
     const op = node.op;
     if (op === 'ARG0') {
       const p = sig.jsParams[0];
@@ -1012,23 +1116,68 @@ function compileToJS(tokensOrParsed){
       const p = sig.jsParams[1];
       return sig.params[1] === 'int' ? (needZ(), `_z(${p})`) : p;
     }
+    if (op === 'VAR0') return env[0];
+    if (op === 'VAR1') return env[1];
     const meta = OP_BY_NAME[op];
     if (meta.kind === 'const') return JSON.stringify(meta.val);
-    if (op === 'IF_INT') {
-      const c = emit(node.children[0]), t = emit(node.children[1]), f = emit(node.children[2]);
-      return `((${c}) === null ? null : ((${c}) ? (${t}) : (${f})))`;
+    if (op === 'IF_INT' || op === 'IF_ARR' || op === 'IF_STR') {
+      const fb = op === 'IF_INT' ? 'null' : (op === 'IF_ARR' ? '[]' : '""');
+      const c = emit(node.children[0], env), t = emit(node.children[1], env), f = emit(node.children[2], env);
+      return `((${c}) === null ? ${fb} : ((${c}) ? (${t}) : (${f})))`;
+    }
+    if (op === 'LET_INT') {
+      needZ();
+      const id = ++uid;
+      const rawName = `_lr${id}`, vName = `_l${id}`;
+      const valCode = emit(node.children[0], env);
+      const bodyCode = emit(node.children[1], [vName, ...(env.length ? [env[0]] : [])]);
+      return `((${rawName} => { if (${rawName} === null) return null; const ${vName} = _z(${rawName}); return ${bodyCode}; })(${valCode}))`;
+    }
+    if (op === 'LET_INT_ARR') {
+      const id = ++uid;
+      const vName = `_la${id}`;
+      const valCode = emit(node.children[0], env);
+      const bodyCode = emit(node.children[1], [vName, ...(env.length ? [env[0]] : [])]);
+      return `((${vName} => (${bodyCode}))(${valCode}))`;
+    }
+    if (op === 'FOLD_ARR') {
+      needZ();
+      const id = ++uid;
+      const aName = `_fa${id}`, initName = `_fi${id}`, accName = `_acc${id}`, itName = `_it${id}`, xName = `_x${id}`;
+      const arrCode = emit(node.children[0], env);
+      const initCode = emit(node.children[1], env);
+      const stepCode = emit(node.children[2], [accName, xName]);
+      return `(((${aName}, ${initName}) => { if (${initName} === null) return null; let ${accName} = _z(${initName}); for (const ${itName} of ${aName}) { const ${xName} = _z(${itName}); ${accName} = ${stepCode}; if (${accName} === null) return null; ${accName} = _z(${accName}); } return ${accName}; })(${arrCode}, ${initCode}))`;
+    }
+    if (op === 'LOOP_RANGE') {
+      needZ();
+      const id = ++uid;
+      const nName = `_ln${id}`, initName = `_li${id}`, accName = `_acc${id}`, iName = `_i${id}`;
+      const nCode = emit(node.children[0], env);
+      const initCode = emit(node.children[1], env);
+      const stepCode = emit(node.children[2], [accName, iName]);
+      return `(((${nName}, ${initName}) => { if (${nName} === null || ${initName} === null || ${nName} > 500) return null; let ${accName} = _z(${initName}); for (let ${iName} = 1; ${iName} <= ${nName}; ${iName}++) { ${accName} = ${stepCode}; if (${accName} === null) return null; ${accName} = _z(${accName}); } return ${accName}; })(${nCode}, ${initCode}))`;
+    }
+    if (op === 'SCAN_ARR') {
+      needZ();
+      const id = ++uid;
+      const aName = `_sa${id}`, initName = `_si${id}`, accName = `_acc${id}`, itName = `_it${id}`, xName = `_x${id}`, outName = `_so${id}`;
+      const arrCode = emit(node.children[0], env);
+      const initCode = emit(node.children[1], env);
+      const stepCode = emit(node.children[2], [accName, xName]);
+      return `(((${aName}, ${initName}) => { if (${initName} === null) return []; let ${accName} = _z(${initName}); const ${outName} = []; for (const ${itName} of ${aName}) { const ${xName} = _z(${itName}); ${accName} = ${stepCode}; if (${accName} === null) return []; ${accName} = _z(${accName}); ${outName}.push(${accName}); } return ${outName}; })(${arrCode}, ${initCode}))`;
     }
     if (op === 'AND') {
-      const a = emit(node.children[0]), b = emit(node.children[1]);
+      const a = emit(node.children[0], env), b = emit(node.children[1], env);
       return `Boolean((${a}) && (${b}))`;
     }
     if (op === 'OR') {
-      const a = emit(node.children[0]), b = emit(node.children[1]);
+      const a = emit(node.children[0], env), b = emit(node.children[1], env);
       return `Boolean((${a}) || (${b}))`;
     }
 
     const childHasNull = node.children.some(c => c.nullable);
-    const cExprs = node.children.map(c => (c.type === 'fn1' || c.type === 'pred1') ? c.op : emit(c));
+    const cExprs = node.children.map(c => (c.type === 'fn1' || c.type === 'pred1') ? c.op : emit(c, env));
 
     function buildCore(vars){
       switch (op) {
@@ -1152,6 +1301,7 @@ function compileToJS(tokensOrParsed){
         case 'STR_LCP': return `(((x, y) => { const a = Array.from(x), b = Array.from(y), m = Math.min(a.length, b.length); let i = 0; while (i < m && a[i] === b[i]) i++; return a.slice(0, i).join(''); })(${vars[0]}, ${vars[1]}))`;
         case 'STR_IS_SUBSEQ': return `(((x, y) => { const a = Array.from(x), b = Array.from(y); let i = 0; for (let j = 0; j < b.length && i < a.length; j++) if (a[i] === b[j]) i++; return i === a.length; })(${vars[0]}, ${vars[1]}))`;
         case 'STR_CAESAR': return `(((s, k) => { const sh = ((k % 26) + 26) % 26; let o = ''; for (const c of s) { const p = c.codePointAt(0); if (p >= 97 && p <= 122) o += String.fromCodePoint(97 + ((p - 97 + sh) % 26)); else if (p >= 65 && p <= 90) o += String.fromCodePoint(65 + ((p - 65 + sh) % 26)); else o += c; } return o; })(${vars[0]}, ${vars[1]}))`;
+        case 'STR_CONCAT': return `((${vars[0]}) + (${vars[1]}))`;
         default: throw new Error('컴파일 미지원 연산: ' + op);
       }
     }
@@ -1164,7 +1314,7 @@ function compileToJS(tokensOrParsed){
     const argExprs = [];
     const mapped = cExprs.map((e, idx) => {
       if (node.children[idx].type === 'fn1' || node.children[idx].type === 'pred1') return e;
-      const vName = '_v' + idx;
+      const vName = `_v${++uid}`;
       paramNames.push(vName);
       argExprs.push(e);
       return vName;
@@ -1173,7 +1323,7 @@ function compileToJS(tokensOrParsed){
     return `(((${paramNames.join(', ')}) => (${check}) ? ${nullFallback} : ${buildCore(mapped)})(${argExprs.join(', ')}))`;
   }
 
-  const bodyExpr = emit(parsed.root);
+  const bodyExpr = emit(parsed.root, []);
   const lines = [`function solution(${sig.jsParams.join(', ')}) {`];
   for (const h of helpers.values()) lines.push('  ' + h);
   lines.push('  return ' + bodyExpr + ';');
@@ -1199,10 +1349,10 @@ function deepEqual(a, b){
   return false;
 }
 
-function parseSubExpr(paramTypes, retType, exprTokens){
+function parseSubExpr(paramTypes, retType, exprTokens, initialEnv){
   const fakeSig = { name:'SUB', params:paramTypes, ret:retType, jsParams:paramTypes.map((_, i) => 'p' + i), desc:'sub' };
   let cursor = 0;
-  function readExpr(expectedType, depth){
+  function readExpr(expectedType, env, depth){
     if (depth > 32 || cursor >= exprTokens.length) return null;
     const tok = OP_BY_NAME[exprTokens[cursor++]];
     if (!tok) return null;
@@ -1210,17 +1360,21 @@ function parseSubExpr(paramTypes, retType, exprTokens){
       if (tok.argIndex >= paramTypes.length || paramTypes[tok.argIndex] !== expectedType) return null;
       return { op:tok.name, type:expectedType, children:[], nullable:false };
     }
+    if (tok.kind === 'var') {
+      if (tok.varIndex >= env.length || env[tok.varIndex] !== expectedType) return null;
+      return { op:tok.name, type:expectedType, children:[], nullable:false };
+    }
     if (tok.ret !== expectedType) return null;
     const children = [];
-    for (const ct of tok.args) {
-      const c = readExpr(ct, depth + 1);
+    for (let i = 0; i < tok.args.length; i++) {
+      const c = readExpr(tok.args[i], childEnvForSlot(tok, env, i), depth + 1);
       if (!c) return null;
       children.push(c);
     }
     const nullable = tok.ret === 'int' && (Boolean(tok.nullable) || children.some(c => c.nullable));
     return { op:tok.name, type:tok.ret, children, nullable };
   }
-  const rootNode = readExpr(retType, 0);
+  const rootNode = readExpr(retType, initialEnv || [], 0);
   if (!rootNode || cursor !== exprTokens.length) return null;
   return { sig:fakeSig, root:rootNode };
 }
@@ -1235,6 +1389,7 @@ const api = {
   EOS_ID,
   BOS_ID,
   VOCAB_OUT,
+  childEnvForSlot,
   parseAST,
   parseSubExpr,
   initDecodeState,
