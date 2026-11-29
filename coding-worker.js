@@ -14,6 +14,7 @@ importScripts(
   './coding-library-learner.js',
   './coding-transformer-v2.js',
   './coding-freeform.js',
+  './coding-architect.js',
   './coding-mutant.js'
 );
 
