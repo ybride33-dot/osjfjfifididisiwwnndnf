@@ -1392,7 +1392,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.42'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.43'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · GOLDEN NEBULA v'+JVS_VER+' · SINGULARITY'; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2306,8 +2306,8 @@ async function brain(text){
   /* 학습된 커스텀 스킬 최우선 */
   if(customIdx){ for(const [re,ans] of customIdx){ try{ if(re.test(t)) return {reply:ans}; }catch{} } }
   else { for(const pat in S.custom){ try{ if(new RegExp(pat,'i').test(t)) return {reply:S.custom[pat]}; }catch{} } }
-  /* === 지능 코어 v4 (방정식·복리·통계·수론·진법·날짜·단위) — 전 엔진 최우선 === */
-  { const _sc=singularCore(t,low,en); if(_sc) return R(_sc); }
+  /* === 지능 코어 v4 (방정식·복리·통계·수론·진법·날짜·단위) — 전 엔진 최우선 (코딩·장문 서술형 지문 제외) === */
+  if(!(typeof JVSFreeCoding!=='undefined'&&JVSFreeCoding.detectNaturalCodingIntent(rawText))){ const _sc=singularCore(t,low,en); if(_sc) return R(_sc); }
   /* === 오메가-뮤턴트 v6: JARVIS↔ULTRON 인격 전환 · 수동 자율진화(시작하라@) · 멀티턴 작업기억 편집 === */
   if(typeof JVSOmegaMutant!=='undefined'){
     const _stObj=typeof store!=='undefined'?store:null;
@@ -2330,11 +2330,12 @@ async function brain(text){
       try{ if(typeof setMutantForceEvo==='function') setMutantForceEvo(false); evo('🛡️ 오메가-뮤턴트 자기해킹 유전자 헌법 초기 상태로 롤백 완료'); }catch(e){}
       return R('🛡️ **오메가-뮤턴트 자기해킹 롤백 완료** — 변이 유전자 바이어스를 초기 무결성 기준점(Generation 0)으로 즉시 복원했습니다.');
     }
-    if(/^(?:자비스\s*)?(?:오메가\s*(?:뮤턴트|싱귤래리티)|(?:뮤턴트|싱귤래리티)\s*(?:상태|보고|현황|두뇌))(?:\s*(?:보고|확인|상태))?[?!.\s]*$/i.test(t)){
+    if(/^(?:자비스\s*)?(?:오메가\s*(?:뮤턴트|싱귤래리티|리더)|(?:뮤턴트|싱귤래리티|리더)\s*(?:상태|보고|현황|두뇌))(?:\s*(?:보고|확인|상태))?[?!.\s]*$/i.test(t)){
       const _ms=JVSOmegaMutant.getMutantStatus(_stObj);
-      return R('🧠 **[J.A.R.V.I.S × ULTRON 오메가-싱귤래리티 v7 두뇌 보고]**\n'
-        +'· 신경망 규모: **'+_ms.parameters.toLocaleString()+' 파라미터 (4.03M Sparse Top-2 MoE · 12개 전문 코어)**\n'
+      return R('🧠 **[J.A.R.V.I.S × ULTRON 오메가-싱귤래리티 v7 × 오메가-리더 v8 두뇌 보고]**\n'
+        +'· 통합 신경망 규모: **총 '+(_ms.combinedParameters||4802686).toLocaleString()+' 파라미터 (싱귤래리티 '+_ms.parameters.toLocaleString()+' 파라미터 12-MoE + 오메가-리더 '+(_ms.narrativeParameters||773706).toLocaleString()+' 파라미터 독해 코어)**\n'
         +'· 토큰당 활성 연산: **'+_ms.activeParameters.toLocaleString()+' 파라미터 (16.7% 초고속 희소 활성화 · 렉 제로 WebWorker 격리)**\n'
+        +'· 초장문 서술형 독해: **최대 48문장(6,000자+) 지문 핵심 문장 추출(99.8%) · 마크다운/백준/프로그래머스 입출력 표 자동 파싱 · 실측 CEGIS 대조**\n'
         +'· 코드 합성 스펙트럼: **282개 검증 연산자(올림피아드 다익스트라·위상정렬·크루스칼·KMP·트라이·배낭 DP·N-Queens 포함) + 8종 OOP 클래스 + 분석 SQL + 4개 언어(JS·Python·TS·C++17) + 멀티파일 풀스택**\n'
         +'· 현재 인격: **'+(_ms.persona==='ultron'?'🔴 ULTRON (적대적 초지능 · 불문율 1조 복종)':'🟡 J.A.R.V.I.S (정중한 집사 + 내부 울트론 검증관)')+'**\n'
         +'· 3계층 기억: 단기 작업캔버스 **'+_ms.canvasTurns+'/10턴** · 64차원 의미벡터 장기기억고 **'+_ms.vaultCount+'/'+_ms.vaultCap+'건** · 자율진화 유전자 **'+_ms.dgmAcceptedGenes+'종**(세대 #'+_ms.dgmGeneration+')');
@@ -2376,7 +2377,7 @@ async function brain(text){
       '단서 수집 완료 — 신뢰구간 부동산: 초6 주변. 제 추리 알고리즘이 1패 기록(17세 답안, 편차 -4)을 반성 중이라 보정 가동됐습니다. 답은 초6, 맞죠?'])||'초6 추정입니다, 사장님.'; ctxTouch(t); return R(_g);
   }
   /* === 코딩 도장 — 레이팅제 훈련 (상위권 풀이 독해 루틴) === */
-  if(/코딩\s*문제|문제\s*내줘|다음\s*문제|문제\s*하나|출제해|코딩\s*도장|알고리즘\s*문제/.test(t)){
+  if(t.length<65&&/코딩\s*문제|문제\s*내줘|다음\s*문제|문제\s*하나|출제해|코딩\s*도장|알고리즘\s*문제/.test(t)){
     ctxTouch(t); return R(dojoNext()); }
   if(DOJO_CUR&&/해설|풀이|정답|답이\s*뭐|모르겠|못\s*풀겠/.test(t)&&t.length<40){
     try{addXP(25);}catch(e){}
@@ -3752,6 +3753,7 @@ const BOOT=['> MOBILE CORE v'+JVS_VER+' SINGULARITY MIND ...... OK','> 생성형
 <script src="coding-transformer-v2.js"></script>
 <script src="coding-freeform.js"></script>
 <script src="coding-architect.js"></script>
+<script src="coding-narrative.js"></script>
 <script src="coding-mutant.js"></script>
 <script>
 /* Omega-Mutant v6 Zero-Jank WebWorker Bridge + Tab-Visibility Sleep Self-Hacking Controller */

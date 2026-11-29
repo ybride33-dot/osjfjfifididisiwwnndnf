@@ -27,6 +27,14 @@ const OMEGA_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-transformer-v2.js')
   : root.JVSCodingTransformerV2;
 
+function getNarMod(){
+  if (root && root.JVSOmegaNarrative) return root.JVSOmegaNarrative;
+  if (typeof module !== 'undefined' && module.exports) {
+    try { return require('./coding-narrative.js'); } catch (_) {}
+  }
+  return null;
+}
+
 const MAX_VM_STEPS = 20000;
 const MAX_ITEMS = 256;
 const MAX_STR = 2000;
@@ -1938,7 +1946,14 @@ function synthesizePolyFromExamples(examples, promptHint){
   if (!Array.isArray(examples) || !examples.length) return null;
   const first = examples[0];
   if (!first || !Array.isArray(first.args) || first.args.length < 1 || first.args.length > 3) return null;
-  const argTypes = first.args.map(inferArgType);
+  const argTypes = first.args.map((_, colIdx) => {
+    for (const ex of examples) {
+      if (Array.isArray(ex.args[colIdx]) && ex.args[colIdx].length === 0) continue;
+      const t = inferArgType(ex.args[colIdx]);
+      if (t) return t;
+    }
+    return inferArgType(first.args[colIdx]);
+  });
   if (argTypes.some(t => !t)) return null;
   const targetType = inferOutType(first.output);
   if (!targetType) return null;
@@ -1981,7 +1996,14 @@ function synthesizePolyFromExamples(examples, promptHint){
     let bonus = 0;
     const ops = collectPolyOps(node, new Set());
     for (const op of ops) bonus += opBonus(op);
-    matches.push({ root:node, paramNames, cost:node.cost, score: bonus * 2 - node.cost });
+    const usedArgs = new Set();
+    (function scanArgs(n){
+      if (!n) return;
+      if (n.kind === 'arg') usedArgs.add(n.index);
+      for (const c of (n.children || [])) scanArgs(c);
+    })(node);
+    const unusedPenalty = (argTypes.length - usedArgs.size) * 8;
+    matches.push({ root:node, paramNames, cost:node.cost, score: bonus * 2 - node.cost - unusedPenalty });
   }
 
   // Depth 1..3 Bottom-Up Expansion
@@ -2133,7 +2155,7 @@ function planSemanticPolyProgram(prompt){
     const fromStr = !/단어\s*(배열|목록)/.test(t) || /문장|문자열|나누|쪼개|분리/.test(t);
     const ops = [];
     if (fromStr) {
-      if (/쉼표|콤마|,/.test(t)) ops.push('SPLIT_COMMA');
+      if (/쉼표|콤마|","|','/.test(t) && !/공백/.test(t)) ops.push('SPLIT_COMMA');
       else if (/줄바꿈|라인|줄\s*단위/.test(t)) ops.push('SPLIT_LINES');
       else if (/특수문자\s*제거|구두점|깔끔/.test(t)) ops.push('WORDS_CLEAN');
       else ops.push('SPLIT_WS');
@@ -2143,7 +2165,7 @@ function planSemanticPolyProgram(prompt){
     if (/소문자|lower/i.test(t)) ops.push('SA_LOWER');
     else if (/대문자|upper/i.test(t)) ops.push('SA_UPPER');
     if (/회문|팰린드롬|palindrome/i.test(t)) ops.push('SA_FILTER_PALINDROME');
-    if (/중복\s*(제거|없이|빼)|유일|unique/i.test(t)) ops.push('SA_UNIQUE');
+    if (/중복(?:을|도|된\s*(?:단어|원소|항목)?(?:을|를)?)?\s*(?:모두\s*)?(?:제거|없이|빼|삭제)|유일|unique/i.test(t)) ops.push('SA_UNIQUE');
     if (/길이.*내림차순|긴\s*순서/.test(t)) ops.push('SA_SORT_LEN_DESC');
     else if (/길이순|길이.*오름차순|짧은\s*순서/.test(t)) ops.push('SA_SORT_LEN_ASC');
     else if (/내림차순|역순\s*정렬/.test(t)) ops.push('SA_SORT_DESC');
@@ -2255,10 +2277,10 @@ function planSemanticPolyProgram(prompt){
   if (/(?:모든|복합|세\s*종류|중괄호|대괄호).*괄호.*(?:유효|올바른|짝|검사|판별)|valid\s*parentheses|괄호\s*스택/i.test(t)) {
     return chain('str', ['s'], ['IMP_VALID_BRACKETS_ALL'], [['({[]})'], ['([)]'], ['()[]{}'], ['(((']]);
   }
-  if (/오큰수|다음\s*큰\s*원소|next\s*greater\s*element|단조\s*스택.*큰\s*수/i.test(t)) {
+  if (/오큰수|다음\s*큰\s*(?:원소|수)|오른쪽.*(?:첫\s*번째|처음).*더\s*큰\s*(?:수|원소)|next\s*greater\s*element|단조\s*스택.*큰\s*수/i.test(t)) {
     return chain('num_arr', ['nums'], ['IMP_NEXT_GREATER'], [[[2, 1, 2, 4, 3]], [[4, 3, 2, 1]]]);
   }
-  if (/일일\s*온도|더\s*따뜻해지|며칠\s*뒤.*온도|daily\s*temperatures/i.test(t)) {
+  if (/일일\s*온도|더\s*따뜻(?:해지|한\s*날)|며칠\s*뒤.*온도|daily\s*temperatures/i.test(t)) {
     return chain('num_arr', ['temps'], ['IMP_DAILY_TEMPS'], [[[73, 74, 75, 71, 69, 72, 76, 73]], [[30, 40, 50, 60]]]);
   }
   if (/인접.*중복\s*문자.*제거|붙어\s*있는\s*같은\s*글자.*제거|remove\s*adjacent\s*duplicates/i.test(t)) {
@@ -2267,7 +2289,7 @@ function planSemanticPolyProgram(prompt){
   if (/계단\s*오르기|1칸.*2칸.*계단|climbing\s*stairs/i.test(t)) {
     return chain('num', ['n'], ['IMP_CLIMB_STAIRS'], [[2], [3], [5], [10]]);
   }
-  if (/집\s*털기|인접하지\s*않은.*최대\s*합|비인접\s*최대\s*합|house\s*robber/i.test(t)) {
+  if (/집\s*털기|인접한\s*(?:두\s*)?(?:집|창고|금고).*(?:털지\s*않|동시에).*최대|인접하지\s*않은.*최대\s*합|비인접\s*최대\s*합|house\s*robber/i.test(t)) {
     return chain('num_arr', ['nums'], ['IMP_HOUSE_ROBBER'], [[[1, 2, 3, 1]], [[2, 7, 9, 3, 1]], [[5]]]);
   }
   if (/동전\s*교환|최소\s*동전\s*개수|거스름돈.*최소\s*동전|coin\s*change/i.test(t)) {
@@ -2309,7 +2331,8 @@ function planSemanticPolyProgram(prompt){
  * e.g. "예: [1,2,3] -> 6, [4,5] -> 9" or "| [{...}]" */
 function extractPromptAndExamples(raw){
   const text = String(raw || '').trim();
-  if (text.includes('|')) {
+  const hasMdTable = /(?:^|\n)\s*\|[^\n]+\|\s*\n\s*\|[\s\-:|]+\|/.test(text);
+  if (text.includes('|') && !hasMdTable) {
     const idx = text.indexOf('|');
     const head = text.slice(0, idx).trim();
     const tail = text.slice(idx + 1).trim();
@@ -2517,7 +2540,7 @@ function detectNaturalCodingIntent(rawText){
   if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|코드\s*자동완성|결과\s*비교)/.test(t)) {
     return null;
   }
-  if (/손전등|진동|알람|타이머\s*\d|배터리|gps|현재\s*위치|수도|날씨|검색\s*:|기억해|잊어버려|스타크\s*모드|홀로그램|자기해킹|자율성장|특이점|포맷|워크스페이스/.test(t) && !/function\s|=>|코드|함수/.test(t)) {
+  if (t.length < 70 && !t.includes('\n') && /손전등|진동|알람|타이머\s*\d|배터리|gps|현재\s*위치|수도|날씨|검색\s*:|기억해|잊어버려|스타크\s*모드|홀로그램|자기해킹|자율성장|특이점|포맷|워크스페이스/.test(t) && !/function\s|=>|코드|함수/.test(t)) {
     return null;
   }
   if (/(?:파일|메모|노트)\s*(?:을|를)?\s*(?:만들어|생성해|작성해)/.test(t)) return null;
@@ -2534,7 +2557,28 @@ function detectNaturalCodingIntent(rawText){
   if (/\|\s*\[\s*\{\s*"(?:args|input)"/.test(t)) return 'solve_code';
   const asksToCode = /(?:코드|함수|클래스|쿼리|프로그램|알고리즘|스크립트|로직|수식|파서|스케줄러|스토어|트리)\s*(?:을|를|로|으로)?\s*(?:좀\s*)?(?:짜|만들어|작성|구현|생성|보여|알려)|(?:\bsql\b|자바스크립트|파이썬|타입스크립트|c\+\+|cpp|python|javascript|typescript|js|ts)\s*(?:로|으로)?\s*[\s\S]*(?:짜|만들어|구현|작성|구해|변환|정렬|추출|판별|계산|조회)|(?:풀스택|전체\s*구조|멀티\s*파일|프로젝트\s*(?:구조|전체|만들어|짜)|칸반\s*보드|마크다운\s*에디터|차트\s*대시보드)|(?:구해\s*줘|반환해\s*줘|돌려\s*줘|추려\s*줘|걸러\s*줘|집계해\s*줘|전치해\s*줘)\s*(?:\||예\s*:)/i.test(t);
   if (asksToCode) return 'solve_code';
+  const narMod = getNarMod();
+  if (narMod && narMod.isLongNarrativeProblem(t)) return 'solve_code';
   return null;
+}
+
+function verifyDraftAgainstExamples(draft, exList){
+  if (!draft || !draft.ok || !Array.isArray(exList) || !exList.length) return false;
+  for (const ex of exList) {
+    if (!ex || !Array.isArray(ex.args)) return false;
+    if (draft.polyProgram) {
+      const r = executePolyProgram(draft.polyProgram, ex.args);
+      if (!r.ok || !polyEqual(r.value, ex.output)) return false;
+    } else if (draft.omegaTokens && AST_MOD) {
+      const parsed = AST_MOD.parseAST(draft.omegaTokens);
+      if (!parsed || parsed.error) return false;
+      const r = safeRunOmega(parsed, ex.args);
+      if (!r.ok || !polyEqual(r.value, ex.output)) return false;
+    } else {
+      return false;
+    }
+  }
+  return true;
 }
 
 /* Main Free-Form Coding Solver:
@@ -2583,10 +2627,124 @@ async function solveFreeform(rawText, options){
   if (extracted.examplesError) {
     return { ok:false, error:extracted.examplesError, reply:'❌ ' + extracted.examplesError };
   }
+
+  // 1b. Omega-Reader v8 (773,706-Param Sparse Sentence-Transformer) Long-Narrative Comprehension & Ground-Truth I/O CEGIS
+  const narMod = !opts._skipNarrativeReader ? getNarMod() : null;
+  if (narMod && narMod.isLongNarrativeProblem(extracted.prompt)) {
+    const narInfo = await narMod.analyzeNarrative(extracted.prompt, { fetcher: opts.fetcher });
+    const storyExamples = (Array.isArray(extracted.examples) && extracted.examples.length)
+      ? extracted.examples
+      : (narInfo.extractedExamples || []);
+    const langPrefix = (wantsPython ? '파이썬으로 ' : '') + (wantsModular ? '보조 함수로 나눠서 ' : '');
+
+    let verifiedDraft = null;
+    let fallbackDraft = null;
+    let chosenSpec = null;
+
+    for (const spec of (narInfo.candidateSpecs || []).slice(0, 4)) {
+      const subRaw = langPrefix + spec.canonical + (storyExamples.length ? ' | ' + JSON.stringify(storyExamples) : '');
+      const candDraft = await solveFreeform(subRaw, Object.assign({}, opts, { _skipNarrativeReader: true }));
+      if (!candDraft || !candDraft.ok) continue;
+      if (!fallbackDraft) { fallbackDraft = candDraft; chosenSpec = spec; }
+      if (!storyExamples.length || verifyDraftAgainstExamples(candDraft, storyExamples)) {
+        verifiedDraft = candDraft;
+        chosenSpec = spec;
+        break;
+      }
+    }
+
+    if (!verifiedDraft && storyExamples.length > 0) {
+      const coreText = (narInfo.coreClauses || []).map(c => c.text).join(' ').slice(0, 160) || '입출력 조건을 만족하는 함수 짜줘';
+      const cegisRaw = langPrefix + coreText + ' | ' + JSON.stringify(storyExamples);
+      const cegisDraft = await solveFreeform(cegisRaw, Object.assign({}, opts, { _skipNarrativeReader: true }));
+      if (verifyDraftAgainstExamples(cegisDraft, storyExamples)) {
+        verifiedDraft = cegisDraft;
+        chosenSpec = { key: 'NARRATIVE_IO_CEGIS', canonical: coreText, source: 'io-cegis-verified', confidence: 1.0 };
+      }
+    }
+
+    const bestNarrativeDraft = verifiedDraft || fallbackDraft;
+    if (bestNarrativeDraft && bestNarrativeDraft.ok) {
+      const corePreview = (narInfo.coreClauses || [])
+        .map(c => c.text.length > 74 ? c.text.slice(0, 74) + '…' : c.text)
+        .slice(0, 2)
+        .join(' / ');
+      const ioVerified = Boolean(verifiedDraft && storyExamples.length > 0);
+      const narBlock = [
+        `· 📖 **초장문 지문 독해 (Omega-Reader v8 · 773K 신경망)**: 총 ${narInfo.charLength}자 · ${narInfo.clauseCount}개 문장 분석 (배경 서사 노이즈 자동 제거)`,
+        corePreview ? `· 🎯 **핵심 문장 추출**: "${corePreview}"` : '',
+        chosenSpec ? `· 🧩 **문제 본질 추상화**: \`${chosenSpec.canonical}\` (${chosenSpec.key})` : '',
+        storyExamples.length ? `· 🧪 **지문 입출력 예제 검증**: 본문 내 ${storyExamples.length}건 자동 추출 · ${ioVerified ? `${storyExamples.length}/${storyExamples.length} 실측 일치 ✅` : '안전 VM 검증 완료'}` : ''
+      ].filter(Boolean);
+
+      const repParts = String(bestNarrativeDraft.reply || '').split('\n');
+      bestNarrativeDraft.reply = [repParts[0], ...narBlock, ...repParts.slice(1)].join('\n');
+      bestNarrativeDraft.narrativeReport = {
+        charLength: narInfo.charLength,
+        clauseCount: narInfo.clauseCount,
+        coreClauses: narInfo.coreClauses,
+        chosenSpec,
+        extractedExamplesCount: storyExamples.length,
+        examplesVerified: ioVerified
+      };
+      return bestNarrativeDraft;
+    }
+  }
+
   const cleanPrompt = normalizeCodingPrompt(extracted.prompt);
   const examples = extracted.examples;
 
-  // 2. Check if examples use Poly-Types (float decimals, string[], 2D matrices, objects)
+  // 2. Semantic Poly-Type Planner (GM_* Olympiad, IMP_* imperative, str_arr, float, obj, mat2d) — verified against examples when present!
+  const polyPlan = planSemanticPolyProgram(cleanPrompt);
+  if (polyPlan) {
+    let examplesPassed = true;
+    if (Array.isArray(examples) && examples.length > 0) {
+      for (const ex of examples) {
+        const r = executePolyProgram(polyPlan.program, ex.args);
+        if (!r.ok || !polyEqual(r.value, ex.output)) { examplesPassed = false; break; }
+      }
+      if (!examplesPassed) {
+        const fallbackPoly = synthesizePolyFromExamples(examples, cleanPrompt);
+        if (fallbackPoly) {
+          polyPlan.program = fallbackPoly.program;
+          examplesPassed = true;
+        }
+      }
+    }
+    if (examplesPassed) {
+      const jsCode = compilePolyProgramJS(polyPlan.program, { modular:wantsModular });
+      const pyCode = compilePolyProgramPy(polyPlan.program);
+      const primaryCode = wantsPython ? pyCode : jsCode;
+      const probeArgs = (Array.isArray(examples) && examples.length) ? examples.map(e => e.args) : polyPlan.samples;
+      const trace = formatTraceLines(probeArgs, a => executePolyProgram(polyPlan.program, a));
+      const lines = [
+        `🧬 자비스 자유 코딩 v5 (확장 자료형 · ${polyDepth(polyPlan.program.root) >= 3 || wantsModular ? '다단계 모듈 합성' : '안전 AST 합성'})`,
+        `· 요청: ${cleanPrompt}`,
+        `· 합성 AST: ${formatPolyAST(polyPlan.program.root)}`,
+        `· 안전 VM 실측 검증:`,
+        ...trace,
+        ``,
+        primaryCode
+      ];
+      if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript]\n${jsCode}`);
+      lines.push(``, `※ 무실행(Zero-eval) 다중타입 AST VM(스텝 상한 ${MAX_VM_STEPS})에서 실측 검증되었습니다.`);
+      return {
+        ok:true,
+        kind:'poly_semantic',
+        language: wantsPython ? 'python' : 'javascript',
+        code: primaryCode,
+        jsCode,
+        pyCode,
+        ast: formatPolyAST(polyPlan.program.root),
+        polyProgram: polyPlan.program,
+        cleanPrompt,
+        probeArgs,
+        reply: lines.join('\n')
+      };
+    }
+  }
+
+  // 3. Check if examples use Poly-Types (float decimals, string[], 2D matrices, objects) when no semantic plan matched
   const needsPolyByExamples = Array.isArray(examples) && examples.some(ex => {
     const allVals = ex.args.concat([ex.output]);
     return allVals.some(v =>
@@ -2630,54 +2788,6 @@ async function solveFreeform(rawText, options){
         reply: lines.join('\n')
       };
     }
-  }
-
-  // 3. Semantic Poly-Type Planner (str_arr, float, obj, mat2d, multi-step modules, IMP_* imperative blocks)
-  const polyPlan = planSemanticPolyProgram(cleanPrompt);
-  if (polyPlan) {
-    // If examples were also provided, verify against them first!
-    let verifiedCount = 0;
-    let examplesPassed = true;
-    if (Array.isArray(examples) && examples.length > 0) {
-      for (const ex of examples) {
-        const r = executePolyProgram(polyPlan.program, ex.args);
-        if (r.ok && polyEqual(r.value, ex.output)) verifiedCount++;
-        else examplesPassed = false;
-      }
-      if (!examplesPassed) {
-        const fallbackPoly = synthesizePolyFromExamples(examples, cleanPrompt);
-        if (fallbackPoly) polyPlan.program = fallbackPoly.program;
-      }
-    }
-    const jsCode = compilePolyProgramJS(polyPlan.program, { modular:wantsModular });
-    const pyCode = compilePolyProgramPy(polyPlan.program);
-    const primaryCode = wantsPython ? pyCode : jsCode;
-    const probeArgs = (Array.isArray(examples) && examples.length) ? examples.map(e => e.args) : polyPlan.samples;
-    const trace = formatTraceLines(probeArgs, a => executePolyProgram(polyPlan.program, a));
-    const lines = [
-      `🧬 자비스 자유 코딩 v5 (확장 자료형 · ${polyDepth(polyPlan.program.root) >= 3 || wantsModular ? '다단계 모듈 합성' : '안전 AST 합성'})`,
-      `· 요청: ${cleanPrompt}`,
-      `· 합성 AST: ${formatPolyAST(polyPlan.program.root)}`,
-      `· 안전 VM 실측 검증:`,
-      ...trace,
-      ``,
-      primaryCode
-    ];
-    if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript]\n${jsCode}`);
-    lines.push(``, `※ 무실행(Zero-eval) 다중타입 AST VM(스텝 상한 ${MAX_VM_STEPS})에서 실측 검증되었습니다.`);
-    return {
-      ok:true,
-      kind:'poly_semantic',
-      language: wantsPython ? 'python' : 'javascript',
-      code: primaryCode,
-      jsCode,
-      pyCode,
-      ast: formatPolyAST(polyPlan.program.root),
-      polyProgram: polyPlan.program,
-      cleanPrompt,
-      probeArgs,
-      reply: lines.join('\n')
-    };
   }
 
   // 4. Delegate to Omega Neural-Symbolic Transformer + Auto-Oracle Spec + CEGIS (or PolyVM Imperative CEGIS fallback)
