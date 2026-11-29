@@ -1,0 +1,1006 @@
+/* J.A.R.V.I.S Zero-Install Android/Web OpenClaw Engine (jarvis-claw.js)
+ * - 100% App-Install-Free on Android Chrome PWA (Zero Termux, Zero external servers required):
+ *   1) Real Python 3 Execution via On-Demand Pyodide CPython WASM Worker (`jarvis-py-worker.js`) + `V:\` Two-Way Sync
+ *   2) Direct User GitHub Control via Official CORS REST API (`api.github.com`: Repo List/Create, File Read/Commit/Push, Issues)
+ *   3) Direct User Gmail Read & Background Send via User-Owned 20-Line Google Apps Script Bridge (`text/plain` CORS-safe) + `mailto:` Fallback
+ * - Strict Security:
+ *   - Credentials stored ONLY in `localStorage['jvs-claw-secrets']` (strictly excluded from full backups & restores)
+ *   - Mandatory Human-in-the-Loop `[✅ 승인 실행] / [❌ 취소]` gate before any external write (email send, GitHub push/repo/issue)
+ */
+(function(root){
+'use strict';
+
+const SECRET_KEY = 'jvs-claw-secrets';
+const PENDING_KEY = 'jvs-claw-pending';
+const PY_TIMEOUT_MS = 25000;
+
+const GAS_BRIDGE_SCRIPT = [
+  '/* J.A.R.V.I.S 개인 Gmail 우체부 브릿지 (script.google.com 새 프로젝트에 붙여넣기 → 웹 앱 배포: 본인 / 모든 사용자) */',
+  'const SECRET_KEY = "CHANGE_ME_PASSWORD"; // 아래 자비스 설정창에 입력할 나만의 비밀번호와 똑같이 적어주세요',
+  'function doPost(e) {',
+  '  try {',
+  '    const req = JSON.parse(e.postData.contents || "{}");',
+  '    if (!SECRET_KEY || SECRET_KEY === "CHANGE_ME_PASSWORD" || req.key !== SECRET_KEY) {',
+  '      return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "비밀번호 불일치 또는 미설정" })).setMimeType(ContentService.MimeType.JSON);',
+  '    }',
+  '    if (req.action === "ping") {',
+  '      return ContentService.createTextOutput(JSON.stringify({ ok: true, email: Session.getActiveUser().getEmail(), unread: GmailApp.getInboxUnreadCount() })).setMimeType(ContentService.MimeType.JSON);',
+  '    }',
+  '    if (req.action === "list_inbox") {',
+  '      const limit = Math.min(10, Math.max(1, Number(req.limit) || 5));',
+  '      const q = req.unreadOnly ? "is:unread in:inbox" : "in:inbox";',
+  '      const threads = GmailApp.search(q, 0, limit);',
+  '      const items = threads.map(th => {',
+  '        const m = th.getMessages().pop();',
+  '        return { from: m.getFrom(), subject: m.getSubject(), date: m.getDate().toISOString(), unread: th.isUnread(), snippet: m.getPlainBody().slice(0, 220).replace(/\\s+/g, " ").trim() };',
+  '      });',
+  '      return ContentService.createTextOutput(JSON.stringify({ ok: true, unreadTotal: GmailApp.getInboxUnreadCount(), items })).setMimeType(ContentService.MimeType.JSON);',
+  '    }',
+  '    if (req.action === "send_mail") {',
+  '      GmailApp.sendEmail(String(req.to), String(req.subject), String(req.body));',
+  '      return ContentService.createTextOutput(JSON.stringify({ ok: true, sentTo: req.to })).setMimeType(ContentService.MimeType.JSON);',
+  '    }',
+  '    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "알 수 없는 요청" })).setMimeType(ContentService.MimeType.JSON);',
+  '  } catch (err) {',
+  '    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);',
+  '  }',
+  '}'
+].join('\n');
+
+/* ============================================================================
+ * 1. UTF-8 Base64 & Local Secret Vault Helpers
+ * ============================================================================ */
+
+function utf8ToBase64(str){
+  const s = String(str || '');
+  if (typeof Buffer !== 'undefined') return Buffer.from(s, 'utf8').toString('base64');
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function base64ToUtf8(b64){
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  if (typeof Buffer !== 'undefined') return Buffer.from(clean, 'base64').toString('utf8');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf8').decode(bytes);
+}
+
+function getStorage(customStore){
+  if (customStore) return customStore;
+  try { if (typeof localStorage !== 'undefined') return localStorage; } catch (_) {}
+  return null;
+}
+
+function loadSecrets(customStore){
+  const st = getStorage(customStore);
+  const base = { ghToken: '', ghDefaultRepo: '', ghUser: '', mailGasUrl: '', mailGasKey: '', mailAccount: '' };
+  if (!st) return base;
+  try {
+    const raw = st.getItem(SECRET_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return base;
+    for (const k of Object.keys(base)) {
+      if (typeof parsed[k] === 'string') base[k] = parsed[k].trim();
+    }
+  } catch (_) {}
+  return base;
+}
+
+function saveSecrets(patch, customStore){
+  const st = getStorage(customStore);
+  const next = Object.assign(loadSecrets(customStore), patch || {});
+  for (const k of Object.keys(next)) next[k] = typeof next[k] === 'string' ? next[k].trim() : '';
+  if (st) {
+    try { st.setItem(SECRET_KEY, JSON.stringify(next)); } catch (_) {}
+  }
+  return next;
+}
+
+function clearSecrets(customStore){
+  const st = getStorage(customStore);
+  if (st) {
+    try { st.removeItem(SECRET_KEY); } catch (_) {}
+  }
+}
+
+function loadPending(customStore){
+  const st = getStorage(customStore);
+  if (!st) return null;
+  try {
+    const raw = st.getItem(PENDING_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function savePending(actionObj, customStore){
+  const st = getStorage(customStore);
+  if (!st) return;
+  try {
+    if (!actionObj) st.removeItem(PENDING_KEY);
+    else st.setItem(PENDING_KEY, JSON.stringify(actionObj));
+  } catch (_) {}
+}
+
+/* ============================================================================
+ * 2. Organ 1: On-Demand Real Python 3 Runner (WebWorker Pyodide + V:\ Sync)
+ * ============================================================================ */
+
+let pyWorker = null;
+let pySeq = 0;
+let pyLoadedOnce = false;
+const pyPendingMap = new Map();
+
+function resetPyWorker(reason){
+  if (pyWorker) {
+    try { pyWorker.terminate(); } catch (_) {}
+    pyWorker = null;
+  }
+  for (const [, entry] of pyPendingMap.entries()) {
+    clearTimeout(entry.timer);
+    entry.resolve({ ok: false, error: reason || '파이썬 실행 시간 초과로 워커를 안전 종료했습니다.' });
+  }
+  pyPendingMap.clear();
+}
+
+function ensureBrowserPyWorker(){
+  if (pyWorker) return pyWorker;
+  if (typeof Worker === 'undefined') return null;
+  pyWorker = new Worker('./jarvis-py-worker.js');
+  pyWorker.onmessage = function(ev){
+    const d = ev && ev.data ? ev.data : {};
+    const entry = pyPendingMap.get(d.id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    pyPendingMap.delete(d.id);
+    if (d.ok) pyLoadedOnce = true;
+    entry.resolve(d);
+  };
+  pyWorker.onerror = function(err){
+    resetPyWorker('파이썬 워커 로드 실패: ' + (err && err.message ? err.message : '네트워크 확인 필요'));
+  };
+  return pyWorker;
+}
+
+async function runPython(code, options){
+  const opts = options || {};
+  const src = String(code || '').trim();
+  if (!src) return { ok: false, error: '실행할 파이썬 코드가 비어 있습니다.' };
+
+  if (typeof opts.pyRunner === 'function') {
+    const res = await opts.pyRunner(src, opts.ws || {});
+    if (res && res.ok && res.wsDiff && opts.ws && typeof opts.ws === 'object') {
+      Object.assign(opts.ws, res.wsDiff);
+    }
+    return res;
+  }
+
+  const w = ensureBrowserPyWorker();
+  if (!w) {
+    return { ok: false, error: '현재 환경에서 WebWorker를 시작할 수 없습니다.' };
+  }
+  const id = ++pySeq;
+  const timeoutMs = opts.timeoutMs || (pyLoadedOnce ? 12000 : PY_TIMEOUT_MS);
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      resetPyWorker(`파이썬 실행 제한시간(${Math.round(timeoutMs / 1000)}초)을 초과해 무한루프 보호장치가 작동했습니다.`);
+    }, timeoutMs);
+    pyPendingMap.set(id, { resolve, timer });
+    w.postMessage({ id, action: 'run_python', code: src, ws: opts.ws || {} });
+  }).then(res => {
+    if (res && res.ok && res.wsDiff && opts.ws && typeof opts.ws === 'object') {
+      Object.assign(opts.ws, res.wsDiff);
+      if (typeof opts.onWorkspaceSave === 'function') opts.onWorkspaceSave(res.wsDiff);
+    }
+    return res;
+  });
+}
+
+async function runPythonFormatted(code, options){
+  const wsRef = options && options.ws ? options.ws : (root && root.S && root.S.ws ? root.S.ws : {});
+  const res = await runPython(code, Object.assign({
+    ws: wsRef,
+    onWorkspaceSave: () => { try { if (typeof root.saveS === 'function') root.saveS(); } catch (_) {} }
+  }, options || {}));
+  if (!res.ok) return '❌ Python 오류:\n' + res.error;
+  const parts = [];
+  if (res.stdout) parts.push(res.stdout);
+  if (res.stderr) parts.push('[stderr]\n' + res.stderr);
+  if (!res.stdout && res.result !== null && res.result !== undefined && res.result !== 'None') {
+    parts.push('=> ' + res.result);
+  }
+  const newFiles = res.wsDiff ? Object.keys(res.wsDiff) : [];
+  if (newFiles.length) parts.push(`📁 V:\\ 저장됨: ${newFiles.join(', ')}`);
+  if (!parts.length) parts.push('(출력 없음 · 정상 종료)');
+  parts.push(`⏱ ${res.elapsedMs || 0}ms (CPython WASM)`);
+  return parts.join('\n');
+}
+
+/* ============================================================================
+ * 3. Organ 2: GitHub Direct REST v3 Client (`api.github.com`)
+ * ============================================================================ */
+
+function normalizeRepoSlug(repoStr, fallbackRepo){
+  const s = String(repoStr || fallbackRepo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(s)) return null;
+  return s;
+}
+
+async function ghRequest(pathUrl, options){
+  const opts = options || {};
+  const f = opts.fetcher || (typeof fetch === 'function' ? fetch.bind(root) : null);
+  if (!f) return { ok: false, error: '네트워크 fetch 함수를 사용할 수 없습니다.' };
+  const token = opts.token || loadSecrets(opts.store).ghToken;
+  if (!token) return { ok: false, error: 'GitHub 토큰(PAT)이 아직 등록되지 않았습니다. `클로 설정`에서 토큰을 등록해 주세요.' };
+
+  const headers = {
+    'Accept': 'application/vnd.github+json',
+    'Authorization': 'Bearer ' + token,
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+
+  try {
+    const res = await f('https://api.github.com' + pathUrl, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) {}
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: (data && data.message) ? `GitHub API (${res.status}): ${data.message}` : `GitHub API 오류 (${res.status})`
+      };
+    }
+    return { ok: true, status: res.status, data };
+  } catch (err) {
+    return { ok: false, error: 'GitHub 네트워크 통신 실패: ' + (err && err.message ? err.message : String(err)) };
+  }
+}
+
+async function verifyGitHubToken(token, options){
+  return ghRequest('/user', Object.assign({}, options, { token }));
+}
+
+async function listGitHubRepos(options){
+  const limit = Math.min(20, Math.max(1, Number(options && options.limit) || 8));
+  return ghRequest(`/user/repos?sort=updated&per_page=${limit}`, options);
+}
+
+async function readGitHubFile(repoSlug, filePath, options){
+  const cleanPath = String(filePath || '').replace(/^\/+/, '');
+  if (!repoSlug || !cleanPath) return { ok: false, error: '저장소(owner/repo)와 파일 경로를 확인해 주세요.' };
+  const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+  const r = await ghRequest(`/repos/${repoSlug}/contents/${encodedPath}`, options);
+  if (!r.ok) return r;
+  if (!r.data || typeof r.data.content !== 'string') {
+    return { ok: false, error: '폴더이거나 텍스트로 읽을 수 없는 항목입니다.' };
+  }
+  return {
+    ok: true,
+    path: r.data.path,
+    sha: r.data.sha,
+    htmlUrl: r.data.html_url,
+    content: base64ToUtf8(r.data.content)
+  };
+}
+
+async function pushGitHubFile(repoSlug, filePath, content, commitMessage, options){
+  const cleanPath = String(filePath || '').replace(/^\/+/, '');
+  if (!repoSlug || !cleanPath) return { ok: false, error: '저장소(owner/repo)와 업로드할 파일명을 확인해 주세요.' };
+  const encodedPath = cleanPath.split('/').map(encodeURIComponent).join('/');
+
+  // Check if file already exists to include its current blob `sha`
+  let existingSha = null;
+  const probe = await ghRequest(`/repos/${repoSlug}/contents/${encodedPath}`, options);
+  if (probe.ok && probe.data && probe.data.sha) existingSha = probe.data.sha;
+
+  const body = {
+    message: commitMessage || `chore: update ${cleanPath} via J.A.R.V.I.S Claw`,
+    content: utf8ToBase64(content)
+  };
+  if (existingSha) body.sha = existingSha;
+
+  const putRes = await ghRequest(`/repos/${repoSlug}/contents/${encodedPath}`, Object.assign({}, options, {
+    method: 'PUT',
+    body
+  }));
+  if (!putRes.ok) return putRes;
+  return {
+    ok: true,
+    updated: Boolean(existingSha),
+    path: cleanPath,
+    repo: repoSlug,
+    commitSha: putRes.data && putRes.data.commit ? putRes.data.commit.sha : '',
+    htmlUrl: (putRes.data && putRes.data.content && putRes.data.content.html_url) || `https://github.com/${repoSlug}/blob/main/${cleanPath}`
+  };
+}
+
+async function createGitHubRepo(name, isPrivate, description, options){
+  const cleanName = String(name || '').trim().replace(/[^A-Za-z0-9_.-]/g, '-');
+  if (!cleanName) return { ok: false, error: '생성할 저장소 이름을 확인해 주세요.' };
+  const r = await ghRequest('/user/repos', Object.assign({}, options, {
+    method: 'POST',
+    body: {
+      name: cleanName,
+      private: Boolean(isPrivate),
+      auto_init: true,
+      description: description || 'Created via J.A.R.V.I.S Mobile Claw'
+    }
+  }));
+  if (!r.ok) return r;
+  return { ok: true, fullName: r.data.full_name, htmlUrl: r.data.html_url, private: r.data.private };
+}
+
+async function createGitHubIssue(repoSlug, title, bodyText, options){
+  if (!repoSlug || !title) return { ok: false, error: '저장소(owner/repo)와 이슈 제목을 확인해 주세요.' };
+  const r = await ghRequest(`/repos/${repoSlug}/issues`, Object.assign({}, options, {
+    method: 'POST',
+    body: { title: String(title), body: String(bodyText || '') }
+  }));
+  if (!r.ok) return r;
+  return { ok: true, number: r.data.number, htmlUrl: r.data.html_url, title: r.data.title };
+}
+
+/* ============================================================================
+ * 4. Organ 3: Android Zero-Install Gmail Client (GAS `text/plain` Bridge + `mailto:`)
+ * ============================================================================ */
+
+async function callGmailBridge(payload, options){
+  const opts = options || {};
+  const f = opts.fetcher || (typeof fetch === 'function' ? fetch.bind(root) : null);
+  if (!f) return { ok: false, error: '네트워크 fetch 함수를 사용할 수 없습니다.' };
+  const sec = loadSecrets(opts.store);
+  const url = opts.mailGasUrl || sec.mailGasUrl;
+  const key = opts.mailGasKey || sec.mailGasKey;
+  if (!url || !/^https:\/\/script\.google\.com\/macros\/s\//i.test(url)) {
+    return { ok: false, unconfigured: true, error: 'Gmail 자동 우체부(Google Apps Script URL)가 아직 등록되지 않았습니다.' };
+  }
+  try {
+    const res = await f(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({}, payload, { key }))
+    });
+    const txt = await res.text();
+    let data = null;
+    try { data = JSON.parse(txt); } catch (_) {}
+    if (!res.ok || !data) return { ok: false, error: `Gmail 브릿지 응답 오류 (${res.status})` };
+    return data;
+  } catch (err) {
+    return { ok: false, error: 'Gmail 브릿지 네트워크 오류: ' + (err && err.message ? err.message : String(err)) };
+  }
+}
+
+function buildMailtoUrl(to, subject, body){
+  const q = [];
+  if (subject) q.push('subject=' + encodeURIComponent(subject));
+  if (body) q.push('body=' + encodeURIComponent(body));
+  return 'mailto:' + encodeURIComponent(to || '') + (q.length ? '?' + q.join('&') : '');
+}
+
+function parseEmailRequest(raw){
+  const t = String(raw || '').trim();
+  const emailMatch = t.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
+  if (!emailMatch) return null;
+  const to = emailMatch[1];
+
+  let subject = '';
+  let body = '';
+
+  const explicitSubj = t.match(/제목(?:은|을|:|\s)\s*["'“”]?([^"'“”\n]+?)["'“”]?(?=\s+(?:내용|본문)(?:은|을|:|\s)|[:,]|$)/);
+  const explicitBody = t.match(/(?:내용|본문)(?:은|을|:|\s)\s*["'“”]?([\s\S]+?)["'“”]?(?:\s*(?:라고|으로|로)?\s*(?:메일|이메일|지메일)?\s*(?:보내|발송|전송)[\s\S]*$|$)/);
+
+  if (explicitSubj) subject = explicitSubj[1].trim();
+  if (explicitBody) body = explicitBody[1].trim();
+
+  if (!body) {
+    const colonIdx = t.indexOf(':');
+    if (colonIdx > emailMatch.index) {
+      body = t.slice(colonIdx + 1).replace(/\s*(?:메일|이메일|지메일)\s*(?:보내|발송|전송)[\s\S]*$/, '').trim();
+    }
+  }
+  if (!body) {
+    const stripped = t
+      .replace(emailMatch[0], '')
+      .replace(/(?:한테|에게|께|로|으로)\s*/, ' ')
+      .replace(/(?:메일|이메일|지메일)\s*(?:좀\s*)?(?:직접\s*|바로\s*)?(?:보내|발송|전송)[\s\S]*$/, '')
+      .trim();
+    body = stripped || '안녕하세요, J.A.R.V.I.S에서 전달드리는 메시지입니다.';
+  }
+  if (!subject) {
+    subject = body.length <= 28 ? body : body.slice(0, 26) + '…';
+  }
+  return { to, subject, body };
+}
+
+/* ============================================================================
+ * 5. Approval-Gated Execution & Natural Conversation Router
+ * ============================================================================ */
+
+async function executePendingAction(options){
+  const opts = options || {};
+  const pending = loadPending(opts.store);
+  if (!pending) {
+    return {
+      ok: false,
+      reply: '현재 승인 대기 중인 외부 작업(메일 발송 · GitHub 푸시/생성)이 없습니다.'
+    };
+  }
+  savePending(null, opts.store);
+
+  if (pending.kind === 'push_file') {
+    const r = await pushGitHubFile(pending.repo, pending.path, pending.content, pending.message, opts);
+    if (!r.ok) return { ok: false, reply: '❌ GitHub 푸시 실패: ' + r.error };
+    return {
+      ok: true,
+      reply: [
+        `✅ **GitHub 커밋 & 푸시 완료!**`,
+        `· 저장소: \`${r.repo}\``,
+        `· 경로: \`${r.path}\` (${r.updated ? '기존 파일 업데이트' : '새 파일 생성'})`,
+        r.commitSha ? `· 커밋 SHA: \`${r.commitSha.slice(0, 7)}\`` : ''
+      ].filter(Boolean).join('\n'),
+      actions: [{ label: '🐙 GitHub에서 파일 보기', type: 'link', url: r.htmlUrl }]
+    };
+  }
+
+  if (pending.kind === 'create_repo') {
+    const r = await createGitHubRepo(pending.name, pending.isPrivate, pending.description, opts);
+    if (!r.ok) return { ok: false, reply: '❌ GitHub 저장소 생성 실패: ' + r.error };
+    saveSecrets({ ghDefaultRepo: r.fullName }, opts.store);
+    return {
+      ok: true,
+      reply: `✅ **새 GitHub 저장소 생성 완료!**\n· 이름: \`${r.fullName}\` (${r.private ? '🔒 비공개' : '🌐 공개'})\n· 기본 푸시 저장소로 자동 설정되었습니다.`,
+      actions: [{ label: '🐙 저장소 열기', type: 'link', url: r.htmlUrl }]
+    };
+  }
+
+  if (pending.kind === 'create_issue') {
+    const r = await createGitHubIssue(pending.repo, pending.title, pending.body, opts);
+    if (!r.ok) return { ok: false, reply: '❌ GitHub 이슈 등록 실패: ' + r.error };
+    return {
+      ok: true,
+      reply: `✅ **GitHub 이슈 #${r.number} 등록 완료!**\n· 제목: ${r.title}`,
+      actions: [{ label: `🐙 이슈 #${r.number} 열기`, type: 'link', url: r.htmlUrl }]
+    };
+  }
+
+  if (pending.kind === 'send_mail') {
+    const r = await callGmailBridge({
+      action: 'send_mail',
+      to: pending.to,
+      subject: pending.subject,
+      body: pending.body
+    }, opts);
+    if (!r.ok) {
+      return {
+        ok: false,
+        reply: '❌ Gmail 발송 실패: ' + (r.error || '설정 확인 필요'),
+        actions: [{ label: '📨 Gmail 앱으로 열기', type: 'link', url: buildMailtoUrl(pending.to, pending.subject, pending.body) }]
+      };
+    }
+    return {
+      ok: true,
+      reply: `✅ **Gmail 직접 발송 완료!**\n· 수신자: \`${pending.to}\`\n· 제목: ${pending.subject}`
+    };
+  }
+
+  return { ok: false, reply: '알 수 없는 대기 작업 형식입니다.' };
+}
+
+function extractFencedPython(raw){
+  const m = String(raw || '').match(/```(?:python|py)\s*\n([\s\S]*?)```/i);
+  if (m) return m[1].trim();
+  const prefixMatch = String(raw || '').match(/^(?:자비스\s*)?(?:파이썬|python|\bpy\b)\s*(?:실행|런|돌려봐|돌려줘)\s*[:：]\s*([\s\S]+)$/i);
+  if (prefixMatch) return prefixMatch[1].trim();
+  return null;
+}
+
+function getLatestCodeArtifact(ctx){
+  if (ctx && ctx.latestCode && ctx.latestCode.code) return ctx.latestCode;
+  const st = getStorage(ctx && ctx.store);
+  if (st) {
+    try {
+      const cv = JSON.parse(st.getItem('jvs-mutant-canvas') || '{}');
+      if (Array.isArray(cv.turns)) {
+        for (let i = cv.turns.length - 1; i >= 0; i--) {
+          const turn = cv.turns[i];
+          if (turn && turn.type === 'code' && (turn.pyCode || turn.code)) {
+            return {
+              language: turn.language || 'javascript',
+              code: turn.code,
+              pyCode: turn.pyCode || null,
+              jsCode: turn.jsCode || null,
+              probeArgs: turn.probeArgs || null
+            };
+          }
+          if (turn && turn.type === 'app' && turn.html) {
+            return {
+              language: 'html',
+              code: turn.html,
+              filename: turn.filename || 'index.html'
+            };
+          }
+        }
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+function isClawCommand(rawText){
+  const t = String(rawText || '').trim();
+  if (!t) return false;
+  if (/^(?:자비스\s*)?(?:클로|오픈클로|openclaw)(?:\s*(?:설정|상태|현황|도움말|열기|패널))?[?!.\s]*$/i.test(t)) return true;
+  if (/^(?:자비스\s*)?(?:클로|발송|푸시)\s*(?:승인|실행\s*승인|취소)[?!.\s]*$/i.test(t)) return true;
+  if (/^(?:자비스\s*)?(?:깃헙|깃허브|github|지메일|gmail)\s*(?:연결|연동|설정)[?!.\s]*$/i.test(t)) return true;
+  if (extractFencedPython(t)) return true;
+  if (/(?:방금\s*(?:짠|만든)\s*코드|이\s*코드).*(?:파이썬|python|\bpy\b).*(?:실행|돌려|런)/i.test(t)) return true;
+  if (/(?:파이썬|python|\bpy\b).*(?:실제로?\s*실행|직접\s*실행|실행해서?\s*(?:결과|출력|보여|확인)|돌려봐|돌려줘)/i.test(t)) return true;
+  if (/(?:깃헙|깃허브|github)/i.test(t) && /(?:레포|저장소|목록|푸시|커밋|올려|업로드|이슈|읽어|가져와|생성|만들어)/i.test(t)) return true;
+  if (/(?:안\s*읽은\s*메일|받은\s*편지함|최근\s*(?:메일|이메일|지메일)|지메일\s*(?:확인|요약|조회|목록))/i.test(t)) return true;
+  if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(t) && /(?:메일|이메일|지메일).*(?:보내|발송|전송)/i.test(t)) return true;
+  return false;
+}
+
+async function handleChat(rawText, context){
+  const ctx = context || {};
+  const t = String(rawText || '').trim();
+  const sec = loadSecrets(ctx.store);
+
+  // 1. Approval / Cancel Gate
+  if (/^(?:자비스\s*)?(?:클로|발송|푸시)\s*(?:승인|실행\s*승인)[?!.\s]*$/i.test(t)) {
+    return executePendingAction(ctx);
+  }
+  if (/^(?:자비스\s*)?(?:클로|발송|푸시)\s*취소[?!.\s]*$/i.test(t)) {
+    const had = loadPending(ctx.store);
+    savePending(null, ctx.store);
+    return { ok: true, reply: had ? '🛑 대기 중이던 외부 작업을 안전하게 취소했습니다.' : '취소할 대기 작업이 없습니다.' };
+  }
+
+  // 2. Status / Control Deck Open
+  if (/^(?:자비스\s*)?(?:클로|오픈클로|openclaw)(?:\s*(?:설정|상태|현황|도움말|열기|패널))?[?!.\s]*$/i.test(t) ||
+      /^(?:자비스\s*)?(?:깃헙|깃허브|github|지메일|gmail)\s*(?:연결|연동|설정)[?!.\s]*$/i.test(t)) {
+    const pend = loadPending(ctx.store);
+    return {
+      ok: true,
+      openClawPanel: /설정|연결|연동|열기|패널/.test(t),
+      reply: [
+        `🦾 **[J.A.R.V.I.S 안드로이드 무설치 OpenClaw 상태]**`,
+        `· 🐍 **Python 3 (CPython WASM)**: ${pyLoadedOnce ? '메모리 적재 완료 (즉시 실행)' : '온디맨드 대기 중 (실행 시 자동 로드 · V:\\ 연동)'}`,
+        `· 🐙 **GitHub 직결**: ${sec.ghToken ? `연결됨${sec.ghUser ? ' (@' + sec.ghUser + ')' : ''}${sec.ghDefaultRepo ? ' · 기본 레포 `' + sec.ghDefaultRepo + '`' : ''}` : '미등록 (`클로 설정`에서 토큰 1줄 입력)'}`,
+        `· 📧 **Gmail 우체부**: ${sec.mailGasUrl ? `자동 송수신 연결됨${sec.mailAccount ? ' (' + sec.mailAccount + ')' : ''}` : '자동 브릿지 미등록 (Gmail 앱 즉시 열기 폴백 활성)'}`,
+        pend ? `· ⏳ **승인 대기 작업**: \`${pend.kind}\` (\`클로 승인\` 또는 \`클로 취소\`)` : `· 🛡️ **안전 잠금**: 메일 발송 · GitHub 푸시는 항상 사장님 승인 후 실행됩니다.`,
+        ``,
+        `💡 예시: \`파이썬 실행: print(sum(range(1, 101)))\` / \`내 깃헙 레포 목록 보여줘\` / \`안 읽은 메일 요약해줘\` / \`test@example.com한테 제목 인사 내용 반갑습니다 메일 보내줘\``
+      ].join('\n'),
+      actions: [{ label: '⚙️ 클로 설정 & 콘솔 열기', type: 'claw_ui' }]
+    };
+  }
+
+  // 3. Python Execution (`py`)
+  const fencedPy = extractFencedPython(t);
+  if (fencedPy || /(?:방금\s*(?:짠|만든)\s*코드|이\s*코드).*(?:파이썬|python|\bpy\b).*(?:실행|돌려|런)/i.test(t) ||
+      /(?:파이썬|python|\bpy\b).*(?:실제로?\s*실행|직접\s*실행|실행해서?\s*(?:결과|출력|보여|확인)|돌려봐|돌려줘)/i.test(t)) {
+    let pySource = fencedPy;
+
+    if (!pySource && /(?:방금\s*(?:짠|만든)\s*코드|이\s*코드)/.test(t)) {
+      const art = getLatestCodeArtifact(ctx);
+      if (art && art.pyCode) {
+        pySource = art.pyCode;
+        if (!/\bprint\s*\(/.test(pySource) && Array.isArray(art.probeArgs) && art.probeArgs.length) {
+          const callArgs = art.probeArgs[0].map(a => JSON.stringify(a)).join(', ');
+          pySource += `\nprint("solution(${callArgs}) =", solution(${callArgs}))`;
+        }
+      }
+    }
+
+    if (!pySource && typeof ctx.solveCoding === 'function') {
+      const cleanTask = t.replace(/(?:실제로?\s*실행|직접\s*실행|실행해서?\s*(?:결과|출력|보여|확인)\s*(?:해\s*줘|해\s*봐)?|돌려봐|돌려줘)/g, '짜줘');
+      const drafted = await ctx.solveCoding('파이썬으로 ' + cleanTask);
+      if (drafted && drafted.ok && (drafted.pyCode || drafted.language === 'python')) {
+        pySource = drafted.pyCode || drafted.code;
+        if (!/\bprint\s*\(/.test(pySource)) {
+          const pArgs = Array.isArray(drafted.probeArgs) && drafted.probeArgs.length ? drafted.probeArgs[0] : null;
+          if (pArgs) {
+            const lit = pArgs.map(a => JSON.stringify(a)).join(', ');
+            pySource += `\nprint(solution(${lit}))`;
+          }
+        }
+      }
+    }
+
+    if (!pySource) {
+      return {
+        ok: false,
+        reply: '실행할 파이썬 코드를 찾지 못했습니다. `파이썬 실행: print(2 ** 10)` 처럼 적거나 먼저 코드를 생성해 주세요.',
+        actions: [{ label: '🐍 파이썬 콘솔 열기', type: 'claw_ui' }]
+      };
+    }
+
+    const outStr = await runPythonFormatted(pySource, ctx);
+    return {
+      ok: true,
+      reply: `🐍 **Python 3 실제 실행 결과**\n\`\`\`python\n${pySource}\n\`\`\`\n\`\`\`text\n${outStr}\n\`\`\``,
+      actions: [
+        { label: '📋 파이썬 코드 복사', type: 'copy', content: pySource },
+        { label: '⚙️ 클로 콘솔 열기', type: 'claw_ui' }
+      ]
+    };
+  }
+
+  // 4. GitHub Direct Commands
+  if (/(?:깃헙|깃허브|github)/i.test(t)) {
+    const slugInText = (t.match(/\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/) || [])[1] || null;
+    const repoSlug = normalizeRepoSlug(slugInText, sec.ghDefaultRepo);
+
+    // 4a. List Repos
+    if (/(?:레포|저장소)\s*(?:목록|리스트|보여|조회|확인)/.test(t)) {
+      const r = await listGitHubRepos(ctx);
+      if (!r.ok) {
+        return { ok: false, reply: '❌ ' + r.error, actions: [{ label: '⚙️ GitHub 토큰 설정', type: 'claw_ui' }] };
+      }
+      const rows = (r.data || []).map((repo, idx) =>
+        `${idx + 1}. \`${repo.full_name}\` ${repo.private ? '🔒' : '🌐'} (★${repo.stargazers_count || 0})`
+      );
+      return {
+        ok: true,
+        reply: `🐙 **내 최근 GitHub 저장소 (${rows.length}개)**\n` + (rows.length ? rows.join('\n') : '저장소가 없습니다.'),
+        actions: [{ label: '⚙️ 클로 설정', type: 'claw_ui' }]
+      };
+    }
+
+    // 4b. Read File from Repo
+    const readMatch = t.match(/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)\s*(?:파일\s*)?(?:읽어|가져와|불러와|보여줘)/i);
+    if (readMatch && !/(?:올려|푸시|커밋|업로드)/.test(t)) {
+      if (!repoSlug) {
+        return { ok: false, reply: '어느 저장소인지 `owner/repo` 형식으로 알려주시거나 `클로 설정`에서 기본 저장소를 지정해 주세요.' };
+      }
+      const r = await readGitHubFile(repoSlug, readMatch[1], ctx);
+      if (!r.ok) return { ok: false, reply: '❌ ' + r.error };
+      if (ctx.ws && typeof ctx.ws === 'object') {
+        const baseName = r.path.split('/').pop();
+        ctx.ws[baseName] = r.content;
+        if (typeof ctx.onWorkspaceSave === 'function') ctx.onWorkspaceSave();
+      }
+      const preview = r.content.length > 900 ? r.content.slice(0, 900) + '\n...(생략)...' : r.content;
+      return {
+        ok: true,
+        reply: `🐙 **\`${repoSlug}/${r.path}\` 로드 완료** (V:\\ 에도 사본 저장됨)\n\`\`\`\n${preview}\n\`\`\``,
+        actions: [{ label: '🐙 GitHub 원본 열기', type: 'link', url: r.htmlUrl }]
+      };
+    }
+
+    // 4c. Create New Repo (Approval-Gated)
+    const createRepoMatch = t.match(/(?:새\s*)?(?:비공개\s*|공개\s*)?([A-Za-z0-9_.-]{2,50})\s*(?:레포|저장소).*(?:만들어|생성)/i);
+    if (createRepoMatch && !slugInText) {
+      if (!sec.ghToken) {
+        return { ok: false, reply: '❌ GitHub 토큰이 아직 등록되지 않았습니다.', actions: [{ label: '⚙️ GitHub 토큰 설정', type: 'claw_ui' }] };
+      }
+      const isPrivate = /비공개|private|프라이빗/i.test(t);
+      const repoName = createRepoMatch[1];
+      savePending({ kind: 'create_repo', name: repoName, isPrivate, description: 'Created via J.A.R.V.I.S Claw' }, ctx.store);
+      return {
+        ok: true,
+        reply: [
+          `🛡️ **[승인 요청] 새 GitHub 저장소 생성**`,
+          `· 저장소 이름: \`${repoName}\``,
+          `· 공개 범위: **${isPrivate ? '🔒 비공개(Private)' : '🌐 공개(Public)'}**`,
+          ``,
+          `아래 **[✅ 승인 실행]** 버튼을 누르시거나 \`클로 승인\`이라고 말씀해 주세요.`
+        ].join('\n'),
+        actions: [
+          { label: '✅ 승인 실행', type: 'claw_say', cmd: '클로 승인' },
+          { label: '❌ 취소', type: 'claw_say', cmd: '클로 취소' }
+        ]
+      };
+    }
+
+    // 4d. Create Issue (Approval-Gated)
+    if (/이슈.*(?:등록|생성|만들어|올려)/.test(t)) {
+      if (!sec.ghToken) {
+        return { ok: false, reply: '❌ GitHub 토큰이 아직 등록되지 않았습니다.', actions: [{ label: '⚙️ GitHub 토큰 설정', type: 'claw_ui' }] };
+      }
+      if (!repoSlug) {
+        return { ok: false, reply: '이슈를 등록할 `owner/repo` 저장소 이름을 함께 적어주세요.' };
+      }
+      const titleM = t.match(/제목(?:은|을|:|\s)\s*["'“”]?([^"'“”\n]+?)["'“”]?(?=\s+(?:내용|본문)|이슈|$)/);
+      const bodyM = t.match(/(?:내용|본문)(?:은|을|:|\s)\s*["'“”]?([\s\S]+?)["'“”]?(?:\s*이슈|$)/);
+      const issueTitle = titleM ? titleM[1].trim() : 'J.A.R.V.I.S 이슈 리포트';
+      const issueBody = bodyM ? bodyM[1].trim() : t;
+      savePending({ kind: 'create_issue', repo: repoSlug, title: issueTitle, body: issueBody }, ctx.store);
+      return {
+        ok: true,
+        reply: `🛡️ **[승인 요청] GitHub 이슈 등록**\n· 대상: \`${repoSlug}\`\n· 제목: ${issueTitle}`,
+        actions: [
+          { label: '✅ 승인 실행', type: 'claw_say', cmd: '클로 승인' },
+          { label: '❌ 취소', type: 'claw_say', cmd: '클로 취소' }
+        ]
+      };
+    }
+
+    // 4e. Commit & Push File (Approval-Gated)
+    if (/(?:올려|푸시|커밋|업로드|저장해)/.test(t)) {
+      if (!sec.ghToken) {
+        return { ok: false, reply: '❌ GitHub 토큰이 아직 등록되지 않았습니다.', actions: [{ label: '⚙️ GitHub 토큰 설정', type: 'claw_ui' }] };
+      }
+      if (!repoSlug) {
+        return { ok: false, reply: '푸시할 대상 저장소를 `owner/repo` 형식으로 말씀해 주시거나 `클로 설정`에서 기본 저장소를 등록해 주세요.' };
+      }
+      const pathMatch = t.replace(slugInText || '', '').match(/\b([A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,8})\b/);
+      let targetPath = pathMatch ? pathMatch[1] : null;
+      let fileContent = null;
+
+      if (targetPath && ctx.ws && typeof ctx.ws[targetPath] === 'string') {
+        fileContent = ctx.ws[targetPath];
+      }
+      if (fileContent === null) {
+        const art = getLatestCodeArtifact(ctx);
+        if (art && art.code) {
+          fileContent = art.code;
+          if (!targetPath) {
+            const extMap = { python: 'py', typescript: 'ts', cpp: 'cpp', sql: 'sql', html: 'html' };
+            targetPath = art.filename || ('jarvis-solution.' + (extMap[art.language] || 'js'));
+          }
+        }
+      }
+      if (!fileContent || !targetPath) {
+        return { ok: false, reply: '푸시할 코드나 `V:\\` 워크스페이스 파일을 찾지 못했습니다. 먼저 코드를 생성하거나 파일명을 지정해 주세요.' };
+      }
+
+      savePending({
+        kind: 'push_file',
+        repo: repoSlug,
+        path: targetPath,
+        content: fileContent,
+        message: `feat: add ${targetPath} via J.A.R.V.I.S Claw`
+      }, ctx.store);
+
+      return {
+        ok: true,
+        reply: [
+          `🛡️ **[승인 요청] GitHub 파일 커밋 & 푸시**`,
+          `· 저장소: \`${repoSlug}\``,
+          `· 파일 경로: \`${targetPath}\` (${fileContent.length.toLocaleString()}자)`,
+          ``,
+          `승인하시면 내 GitHub 저장소에 즉시 커밋·푸시됩니다.`
+        ].join('\n'),
+        actions: [
+          { label: '✅ 승인 후 푸시', type: 'claw_say', cmd: '클로 승인' },
+          { label: '❌ 취소', type: 'claw_say', cmd: '클로 취소' }
+        ]
+      };
+    }
+  }
+
+  // 5. Gmail Inbox Read
+  if (/(?:안\s*읽은\s*메일|받은\s*편지함|최근\s*(?:메일|이메일|지메일)|지메일\s*(?:확인|요약|조회|목록))/i.test(t)) {
+    const unreadOnly = /안\s*읽은/.test(t);
+    const r = await callGmailBridge({ action: 'list_inbox', unreadOnly, limit: 5 }, ctx);
+    if (!r.ok) {
+      return {
+        ok: false,
+        reply: `📧 ${r.error}\n· \`클로 설정\`에서 20줄짜리 내 구글 스크립트 우체부를 1회만 연결하시면 앱 설치 없이 안 읽은 메일 요약과 백그라운드 직접 발송이 작동합니다.`,
+        actions: [{ label: '⚙️ Gmail 우체부 연결 설정', type: 'claw_ui' }]
+      };
+    }
+    const items = Array.isArray(r.items) ? r.items : [];
+    const lines = items.map((m, i) =>
+      `${i + 1}. ${m.unread ? '🔵' : '⚪'} **${m.subject || '(제목 없음)'}** — _${m.from}_\n   └ ${m.snippet || '(본문 없음)'}`
+    );
+    return {
+      ok: true,
+      reply: [
+        `📧 **내 Gmail ${unreadOnly ? '안 읽은 메일' : '최근 받은편지함'} 조회** (전체 미열람 ${r.unreadTotal || 0}통)`,
+        ...(lines.length ? lines : ['조건에 맞는 메일이 없습니다.'])
+      ].join('\n')
+    };
+  }
+
+  // 6. Gmail Direct Send (Approval-Gated when bridge configured; honest `mailto:` fallback otherwise)
+  const mailReq = parseEmailRequest(t);
+  if (mailReq) {
+    const mailtoUrl = buildMailtoUrl(mailReq.to, mailReq.subject, mailReq.body);
+    if (!sec.mailGasUrl) {
+      return {
+        ok: true,
+        reply: [
+          `📨 **메일 초안 작성 완료** (자동 발송 브릿지 미연결 상태)`,
+          `· 수신자: \`${mailReq.to}\``,
+          `· 제목: ${mailReq.subject}`,
+          `· 본문: ${mailReq.body}`,
+          ``,
+          `현재 자동 발송 우체부가 미등록 상태라 **아래 버튼으로 안드로이드 Gmail 앱에 제목·본문을 자동 채워 바로 열거나**, \`클로 설정\`에서 1회 연결 후 백그라운드 직접 발송을 쓰실 수 있습니다.`
+        ].join('\n'),
+        actions: [
+          { label: '📨 Gmail 앱으로 바로 열기', type: 'link', url: mailtoUrl },
+          { label: '⚙️ 직접 발송 우체부 연결', type: 'claw_ui' }
+        ]
+      };
+    }
+
+    savePending({
+      kind: 'send_mail',
+      to: mailReq.to,
+      subject: mailReq.subject,
+      body: mailReq.body
+    }, ctx.store);
+
+    return {
+      ok: true,
+      reply: [
+        `🛡️ **[승인 요청] Gmail 백그라운드 직접 발송**`,
+        `· 수신자: \`${mailReq.to}\``,
+        `· 제목: **${mailReq.subject}**`,
+        `· 본문: ${mailReq.body}`,
+        ``,
+        `**[✅ 승인 후 즉시 발송]**을 누르시면 내 Gmail 계정에서 실제로 발송됩니다.`
+      ].join('\n'),
+      actions: [
+        { label: '✅ 승인 후 즉시 발송', type: 'claw_say', cmd: '클로 승인' },
+        { label: '❌ 취소', type: 'claw_say', cmd: '클로 취소' },
+        { label: '📨 Gmail 앱으로 열기', type: 'link', url: mailtoUrl }
+      ]
+    };
+  }
+
+  return null;
+}
+
+/* ============================================================================
+ * 6. Interactive Claw Settings & Python Console UI (`openPanel('claw')`)
+ * ============================================================================ */
+
+function mountPanel(container, hooks){
+  if (!container) return;
+  const hk = hooks || {};
+  const toastFn = hk.toast || (msg => { try { if (typeof root.toast === 'function') root.toast(msg); } catch (_) {} });
+  const sec = loadSecrets(hk.store);
+
+  container.innerHTML = `
+    <div class="evolog" style="margin-bottom:10px;line-height:1.55">
+      <b>🦾 안드로이드 무설치 OpenClaw</b> — Termux나 외부 앱 설치 없이 <b>① 진짜 Python 3(CPython WASM)</b>, <b>② 내 GitHub 직결 커밋/레포 제어</b>, <b>③ 내 Gmail 조회·직접 발송</b>을 수행합니다.<br>
+      <small style="opacity:.8">🔒 모든 열쇠는 이 폰 내부에만 보관되며 <b>백업 파일 내보내기에서 자동 제외</b>됩니다.</small>
+    </div>
+
+    <div class="sec">🐍 1. 실시간 Python 3 (CPython WASM · V:\\ 워크스페이스 연동)</div>
+    <textarea id="clawPyCode" rows="4" style="width:100%;box-sizing:border-box;background:#120c03;color:#ffe6b3;border:1px solid rgba(255,182,74,.35);border-radius:8px;padding:9px;font-family:monospace;font-size:12.5px">import sys, math
+primes = [n for n in range(2, 50) if all(n % d for d in range(2, int(math.isqrt(n)) + 1))]
+print("Python:", sys.version.split()[0])
+print("50 이하 소수:", primes)</textarea>
+    <div style="display:flex;gap:8px;margin-top:6px">
+      <button id="clawPyRunBtn" style="flex:1;padding:10px;border-radius:8px;border:1px solid #ffb64a;background:linear-gradient(140deg,#ffb64a,#ff8a2a);color:#231400;font-weight:800;cursor:pointer">▶ Python 3 실제 실행</button>
+    </div>
+    <pre id="clawPyOut" style="margin-top:6px;padding:9px;border-radius:8px;background:#0a0702;border:1px solid rgba(255,182,74,.22);color:#a7f3d0;font-size:12px;white-space:pre-wrap;word-break:break-all">버튼을 누르면 CPython 3.12 엔진이 실행됩니다 (최초 1회 WASM 캐시 후 오프라인 작동).</pre>
+
+    <div class="sec">🐙 2. 내 GitHub 직결 (서버 없는 공식 CORS API)</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <input id="clawGhToken" type="password" placeholder="GitHub Personal Access Token (ghp_... / github_pat_...)" value="${sec.ghToken.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+      <input id="clawGhRepo" type="text" placeholder="기본 푸시 저장소 (선택, 예: myid/jarvis-notes)" value="${sec.ghDefaultRepo.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+      <div style="display:flex;gap:8px">
+        <button id="clawGhSaveBtn" style="flex:1;padding:9px;border-radius:7px;border:1px solid #ffb64a;background:#33210a;color:#ffd58a;font-weight:700;cursor:pointer">🐙 연결 확인 & 저장</button>
+        <button id="clawGhClearBtn" style="padding:9px 12px;border-radius:7px;border:1px solid rgba(255,120,100,.4);background:#26100d;color:#ffb4a8;cursor:pointer">삭제</button>
+      </div>
+      <div id="clawGhStatus" style="font-size:11.5px;color:#ffd58a">${sec.ghToken ? '✅ 토큰 저장됨' + (sec.ghUser ? ' (@' + sec.ghUser + ')' : '') : 'GitHub Settings → Personal access tokens (repo 권한) 입력'}</div>
+    </div>
+
+    <div class="sec">📧 3. 내 Gmail 무설치 우체부 (읽기 · 백그라운드 직접 발송)</div>
+    <div class="evolog" style="font-size:11.5px;line-height:1.5;margin-bottom:6px">
+      1) 아래 <b>[📋 구글 우체부 코드 복사]</b> 터치 → <a href="https://script.google.com" target="_blank" style="color:#ffb64a">script.google.com</a> 새 프로젝트에 붙여넣고 2번째 줄 비밀번호만 내 암호로 수정<br>
+      2) 우측 상단 <b>배포 → 새 배포 → 유형: 웹 앱</b> (실행 주체: <b>나</b>, 액세스: <b>모든 사용자</b>) 배포 후 나온 URL과 내 암호를 아래에 저장하면 끝!
+    </div>
+    <button id="clawCopyGasBtn" style="width:100%;padding:9px;margin-bottom:6px;border-radius:7px;border:1px solid #ffb64a;background:#2a1d06;color:#ffd58a;font-weight:700;cursor:pointer">📋 구글 우체부 스크립트(25줄) 원터치 복사</button>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <input id="clawGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${sec.mailGasUrl.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+      <input id="clawGasKey" type="password" placeholder="스크립트 2번째 줄에 적은 나만의 비밀번호" value="${sec.mailGasKey.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+      <button id="clawMailSaveBtn" style="width:100%;padding:9px;border-radius:7px;border:1px solid #ffb64a;background:#33210a;color:#ffd58a;font-weight:700;cursor:pointer">📧 Gmail 연결 테스트 & 저장</button>
+      <div id="clawMailStatus" style="font-size:11.5px;color:#ffd58a">${sec.mailGasUrl ? '✅ 우체부 URL 등록됨' + (sec.mailAccount ? ' (' + sec.mailAccount + ')' : '') : '미연결 시에도 안드로이드 Gmail 앱 자동입력 열기는 즉시 작동합니다.'}</div>
+    </div>
+  `;
+
+  const $ = sel => container.querySelector(sel);
+
+  $('#clawPyRunBtn').onclick = async () => {
+    const outEl = $('#clawPyOut');
+    outEl.textContent = '🐍 CPython 3.12 (WebAssembly) 준비 및 실행 중…';
+    outEl.textContent = await runPythonFormatted($('#clawPyCode').value, { ws: hk.ws });
+  };
+
+  $('#clawGhSaveBtn').onclick = async () => {
+    const tok = $('#clawGhToken').value.trim();
+    const repo = $('#clawGhRepo').value.trim();
+    const stEl = $('#clawGhStatus');
+    if (!tok) { stEl.textContent = '⚠️ 토큰을 입력해 주세요.'; return; }
+    stEl.textContent = '🐙 GitHub 계정 확인 중…';
+    const check = await verifyGitHubToken(tok, { store: hk.store });
+    if (!check.ok) {
+      stEl.textContent = '❌ ' + check.error;
+      return;
+    }
+    const login = (check.data && check.data.login) ? check.data.login : '';
+    saveSecrets({ ghToken: tok, ghDefaultRepo: repo, ghUser: login }, hk.store);
+    stEl.textContent = `✅ @${login} 연결 완료!` + (repo ? ` (기본 저장소: ${repo})` : '');
+    toastFn('🐙 GitHub @' + login + ' 연결 완료');
+  };
+
+  $('#clawGhClearBtn').onclick = () => {
+    clearSecrets(hk.store);
+    $('#clawGhToken').value = '';
+    $('#clawGhRepo').value = '';
+    $('#clawGasUrl').value = '';
+    $('#clawGasKey').value = '';
+    $('#clawGhStatus').textContent = '모든 로컬 클로 열쇠가 삭제되었습니다.';
+    toastFn('🗑️ 클로 열쇠 삭제 완료');
+  };
+
+  $('#clawCopyGasBtn').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(GAS_BRIDGE_SCRIPT);
+      toastFn('📋 구글 앱스 스크립트 복사 완료!');
+    } catch (_) {
+      toastFn('복사 실패 — 브라우저 권한을 확인해 주세요.');
+    }
+  };
+
+  $('#clawMailSaveBtn').onclick = async () => {
+    const url = $('#clawGasUrl').value.trim();
+    const key = $('#clawGasKey').value.trim();
+    const stEl = $('#clawMailStatus');
+    if (!url || !key) { stEl.textContent = '⚠️ 배포 URL과 비밀번호를 모두 입력해 주세요.'; return; }
+    stEl.textContent = '📧 Gmail 우체부 핑 확인 중…';
+    const res = await callGmailBridge({ action: 'ping' }, { mailGasUrl: url, mailGasKey: key, store: hk.store });
+    if (!res.ok) {
+      saveSecrets({ mailGasUrl: url, mailGasKey: key }, hk.store);
+      stEl.textContent = '⚠️ URL은 저장했으나 응답 확인 실패: ' + (res.error || '배포 권한(모든 사용자) 및 비밀번호 확인');
+      return;
+    }
+    saveSecrets({ mailGasUrl: url, mailGasKey: key, mailAccount: res.email || '' }, hk.store);
+    stEl.textContent = `✅ 연결 완료: ${res.email || '내 Gmail'} (안 읽은 메일 ${res.unread || 0}통)`;
+    toastFn('📧 Gmail 우체부 연결 성공!');
+  };
+}
+
+const api = {
+  SECRET_KEY,
+  PENDING_KEY,
+  GAS_BRIDGE_SCRIPT,
+  utf8ToBase64,
+  base64ToUtf8,
+  loadSecrets,
+  saveSecrets,
+  clearSecrets,
+  loadPending,
+  savePending,
+  runPython,
+  runPythonFormatted,
+  normalizeRepoSlug,
+  verifyGitHubToken,
+  listGitHubRepos,
+  readGitHubFile,
+  pushGitHubFile,
+  createGitHubRepo,
+  createGitHubIssue,
+  callGmailBridge,
+  buildMailtoUrl,
+  parseEmailRequest,
+  executePendingAction,
+  isClawCommand,
+  handleChat,
+  mountPanel
+};
+
+if (typeof globalThis !== 'undefined') globalThis.JVSClaw = api;
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.JVSClaw = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
