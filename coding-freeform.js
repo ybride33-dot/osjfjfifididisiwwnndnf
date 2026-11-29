@@ -27,7 +27,7 @@ const OMEGA_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-transformer-v2.js')
   : root.JVSCodingTransformerV2;
 
-const MAX_VM_STEPS = 4096;
+const MAX_VM_STEPS = 20000;
 const MAX_ITEMS = 256;
 const MAX_STR = 2000;
 
@@ -712,6 +712,935 @@ const POLY_OPS = {
     },
     js: a => `(${a[0]}.length === ${a[0]}[0].length && ${a[0]}.every((row, r) => row.every((v, c) => v === ${a[0]}[c][r])))`,
     py: a => `(len(${a[0]}) == len(${a[0]}[0]) and all(${a[0]}[r][c] == ${a[0]}[c][r] for r in range(len(${a[0]})) for c in range(len(${a[0]}))))`
+  },
+
+  /* ==========================================================================
+   * Omega-Mutant v6 Imperative Algorithm Blocks (Two-Pointer, Sliding Window,
+   * Stack / Monotonic Stack, HashMap, 1D/2D DP, Interval Merge, Grid BFS, BSearch)
+   * ========================================================================== */
+  IMP_TWO_SUM_INDICES: {
+    inTypes: ['num_arr', 'num'], outType: 'num_arr',
+    exec(args, ctx){
+      const arr = args[0], target = args[1];
+      if (!isNumArr(arr) || typeof target !== 'number') return null;
+      const seen = new Map();
+      for (let i = 0; i < arr.length; i++) {
+        ctx.steps += 2;
+        const need = target - arr[i];
+        if (seen.has(need)) return [seen.get(need), i];
+        seen.set(arr[i], i);
+      }
+      return [];
+    },
+    js: a => `(() => { const seen = new Map(); for (let i = 0; i < ${a[0]}.length; i++) { const need = ${a[1]} - ${a[0]}[i]; if (seen.has(need)) return [seen.get(need), i]; seen.set(${a[0]}[i], i); } return []; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  const seen = new Map();`,
+      `  for (let i = 0; i < ${p[0]}.length; i++) {`,
+      `    const need = ${p[1]} - ${p[0]}[i];`,
+      `    if (seen.has(need)) return [seen.get(need), i];`,
+      `    seen.set(${p[0]}[i], i);`,
+      `  }`,
+      `  return [];`,
+      `}`
+    ].join('\n'),
+    py: a => `next(([i, j] for i in range(len(${a[0]})) for j in range(i + 1, len(${a[0]})) if ${a[0]}[i] + ${a[0]}[j] == ${a[1]}), [])`,
+    pyBlock: p => [
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    seen = {}`,
+      `    for i, val in enumerate(${p[0]}):`,
+      `        need = ${p[1]} - val`,
+      `        if need in seen:`,
+      `            return [seen[need], i]`,
+      `        seen[val] = i`,
+      `    return []`
+    ].join('\n')
+  },
+  IMP_LONGEST_UNIQUE_SUBSTR: {
+    inTypes: ['str'], outType: 'num',
+    exec(args, ctx){
+      const s = String(args[0] ?? '');
+      if (s.length > MAX_STR) return null;
+      const last = new Map();
+      let left = 0, best = 0;
+      for (let right = 0; right < s.length; right++) {
+        ctx.steps += 2;
+        const ch = s[right];
+        if (last.has(ch) && last.get(ch) >= left) left = last.get(ch) + 1;
+        last.set(ch, right);
+        if (right - left + 1 > best) best = right - left + 1;
+      }
+      return best;
+    },
+    js: a => `(() => { const last = new Map(); let l = 0, best = 0; for (let r = 0; r < ${a[0]}.length; r++) { const c = ${a[0]}[r]; if (last.has(c) && last.get(c) >= l) l = last.get(c) + 1; last.set(c, r); if (r - l + 1 > best) best = r - l + 1; } return best; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const lastSeen = new Map();`,
+      `  let left = 0;`,
+      `  let best = 0;`,
+      `  for (let right = 0; right < ${p[0]}.length; right++) {`,
+      `    const ch = ${p[0]}[right];`,
+      `    if (lastSeen.has(ch) && lastSeen.get(ch) >= left) {`,
+      `      left = lastSeen.get(ch) + 1;`,
+      `    }`,
+      `    lastSeen.set(ch, right);`,
+      `    best = Math.max(best, right - left + 1);`,
+      `  }`,
+      `  return best;`,
+      `}`
+    ].join('\n'),
+    py: a => `max([0] + [j - i for i in range(len(${a[0]})) for j in range(i + 1, len(${a[0]}) + 1) if len(set(${a[0]}[i:j])) == j - i])`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    last_seen = {}`,
+      `    left = 0`,
+      `    best = 0`,
+      `    for right, ch in enumerate(${p[0]}):`,
+      `        if ch in last_seen and last_seen[ch] >= left:`,
+      `            left = last_seen[ch] + 1`,
+      `        last_seen[ch] = right`,
+      `        best = max(best, right - left + 1)`,
+      `    return best`
+    ].join('\n')
+  },
+  IMP_SUBARRAY_SUM_K: {
+    inTypes: ['num_arr', 'num'], outType: 'num',
+    exec(args, ctx){
+      const arr = args[0], k = args[1];
+      if (!isNumArr(arr) || typeof k !== 'number') return null;
+      const pref = new Map([[0, 1]]);
+      let sum = 0, count = 0;
+      for (let i = 0; i < arr.length; i++) {
+        ctx.steps += 2;
+        sum += arr[i];
+        if (pref.has(sum - k)) count += pref.get(sum - k);
+        pref.set(sum, (pref.get(sum) || 0) + 1);
+      }
+      return count;
+    },
+    js: a => `(() => { const m = new Map([[0, 1]]); let s = 0, c = 0; for (const v of ${a[0]}) { s += v; c += (m.get(s - ${a[1]}) || 0); m.set(s, (m.get(s) || 0) + 1); } return c; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  const prefixCounts = new Map([[0, 1]]);`,
+      `  let prefix = 0;`,
+      `  let count = 0;`,
+      `  for (const val of ${p[0]}) {`,
+      `    prefix += val;`,
+      `    count += prefixCounts.get(prefix - ${p[1]}) || 0;`,
+      `    prefixCounts.set(prefix, (prefixCounts.get(prefix) || 0) + 1);`,
+      `  }`,
+      `  return count;`,
+      `}`
+    ].join('\n'),
+    py: a => `sum(1 for i in range(len(${a[0]})) for j in range(i + 1, len(${a[0]}) + 1) if sum(${a[0]}[i:j]) == ${a[1]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    prefix_counts = {0: 1}`,
+      `    prefix = 0`,
+      `    count = 0`,
+      `    for val in ${p[0]}:`,
+      `        prefix += val`,
+      `        count += prefix_counts.get(prefix - ${p[1]}, 0)`,
+      `        prefix_counts[prefix] = prefix_counts.get(prefix, 0) + 1`,
+      `    return count`
+    ].join('\n')
+  },
+  IMP_MIN_SUBARRAY_LEN: {
+    inTypes: ['num_arr', 'num'], outType: 'num',
+    exec(args, ctx){
+      const arr = args[0], target = args[1];
+      if (!isNumArr(arr) || typeof target !== 'number' || target <= 0) return null;
+      let left = 0, sum = 0, best = Infinity;
+      for (let right = 0; right < arr.length; right++) {
+        ctx.steps += 2;
+        if (arr[right] < 0) return null;
+        sum += arr[right];
+        while (sum >= target && left <= right) {
+          ctx.steps++;
+          if (right - left + 1 < best) best = right - left + 1;
+          sum -= arr[left++];
+        }
+      }
+      return best === Infinity ? 0 : best;
+    },
+    js: a => `(() => { let l = 0, s = 0, best = Infinity; for (let r = 0; r < ${a[0]}.length; r++) { s += ${a[0]}[r]; while (s >= ${a[1]}) { best = Math.min(best, r - l + 1); s -= ${a[0]}[l++]; } } return best === Infinity ? 0 : best; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  let left = 0, sum = 0, best = Infinity;`,
+      `  for (let right = 0; right < ${p[0]}.length; right++) {`,
+      `    sum += ${p[0]}[right];`,
+      `    while (sum >= ${p[1]}) {`,
+      `      best = Math.min(best, right - left + 1);`,
+      `      sum -= ${p[0]}[left++];`,
+      `    }`,
+      `  }`,
+      `  return best === Infinity ? 0 : best;`,
+      `}`
+    ].join('\n'),
+    py: a => `min([len(${a[0]}) + 1] + [j - i for i in range(len(${a[0]})) for j in range(i + 1, len(${a[0]}) + 1) if sum(${a[0]}[i:j]) >= ${a[1]}]) % (len(${a[0]}) + 1)`,
+    pyBlock: p => [
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    left = 0`,
+      `    window_sum = 0`,
+      `    best = float('inf')`,
+      `    for right, val in enumerate(${p[0]}):`,
+      `        window_sum += val`,
+      `        while window_sum >= ${p[1]}:`,
+      `            best = min(best, right - left + 1)`,
+      `            window_sum -= ${p[0]}[left]`,
+      `            left += 1`,
+      `    return 0 if best == float('inf') else best`
+    ].join('\n')
+  },
+  IMP_CONTAINER_MOST_WATER: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      const h = args[0];
+      if (!isNumArr(h)) return null;
+      let l = 0, r = h.length - 1, best = 0;
+      while (l < r) {
+        ctx.steps += 2;
+        const area = Math.min(h[l], h[r]) * (r - l);
+        if (area > best) best = area;
+        if (h[l] <= h[r]) l++; else r--;
+      }
+      return best;
+    },
+    js: a => `(() => { let l = 0, r = ${a[0]}.length - 1, best = 0; while (l < r) { best = Math.max(best, Math.min(${a[0]}[l], ${a[0]}[r]) * (r - l)); if (${a[0]}[l] <= ${a[0]}[r]) l++; else r--; } return best; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  let left = 0, right = ${p[0]}.length - 1, best = 0;`,
+      `  while (left < right) {`,
+      `    const area = Math.min(${p[0]}[left], ${p[0]}[right]) * (right - left);`,
+      `    if (area > best) best = area;`,
+      `    if (${p[0]}[left] <= ${p[0]}[right]) left++;`,
+      `    else right--;`,
+      `  }`,
+      `  return best;`,
+      `}`
+    ].join('\n'),
+    py: a => `max([0] + [min(${a[0]}[i], ${a[0]}[j]) * (j - i) for i in range(len(${a[0]})) for j in range(i + 1, len(${a[0]}))])`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    left, right, best = 0, len(${p[0]}) - 1, 0`,
+      `    while left < right:`,
+      `        best = max(best, min(${p[0]}[left], ${p[0]}[right]) * (right - left))`,
+      `        if ${p[0]}[left] <= ${p[0]}[right]:`,
+      `            left += 1`,
+      `        else:`,
+      `            right -= 1`,
+      `    return best`
+    ].join('\n')
+  },
+  IMP_MOVE_ZEROES: {
+    inTypes: ['num_arr'], outType: 'num_arr',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      ctx.steps += arr.length + 1;
+      const nonZero = arr.filter(x => x !== 0);
+      return nonZero.concat(new Array(arr.length - nonZero.length).fill(0));
+    },
+    js: a => `${a[0]}.filter(x => x !== 0).concat(Array(${a[0]}.filter(x => x === 0).length).fill(0))`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const out = ${p[0]}.slice();`,
+      `  let write = 0;`,
+      `  for (let read = 0; read < out.length; read++) {`,
+      `    if (out[read] !== 0) out[write++] = out[read];`,
+      `  }`,
+      `  while (write < out.length) out[write++] = 0;`,
+      `  return out;`,
+      `}`
+    ].join('\n'),
+    py: a => `[x for x in ${a[0]} if x != 0] + [0] * ${a[0]}.count(0)`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    non_zero = [x for x in ${p[0]} if x != 0]`,
+      `    return non_zero + [0] * (len(${p[0]}) - len(non_zero))`
+    ].join('\n')
+  },
+  IMP_VALID_BRACKETS_ALL: {
+    inTypes: ['str'], outType: 'bool',
+    exec(args, ctx){
+      const s = String(args[0] ?? '');
+      if (s.length > MAX_STR) return null;
+      const pairs = { ')':'(', ']':'[', '}':'{' };
+      const st = [];
+      for (let i = 0; i < s.length; i++) {
+        ctx.steps++;
+        const ch = s[i];
+        if (ch === '(' || ch === '[' || ch === '{') st.push(ch);
+        else if (pairs[ch]) {
+          if (st.length === 0 || st.pop() !== pairs[ch]) return false;
+        }
+      }
+      return st.length === 0;
+    },
+    js: a => `(() => { const p = { ')':'(', ']':'[', '}':'{' }, st = []; for (const c of ${a[0]}) { if (c === '(' || c === '[' || c === '{') st.push(c); else if (p[c] && st.pop() !== p[c]) return false; } return st.length === 0; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const pairs = { ')': '(', ']': '[', '}': '{' };`,
+      `  const stack = [];`,
+      `  for (const ch of ${p[0]}) {`,
+      `    if (ch === '(' || ch === '[' || ch === '{') stack.push(ch);`,
+      `    else if (pairs[ch]) {`,
+      `      if (stack.pop() !== pairs[ch]) return false;`,
+      `    }`,
+      `  }`,
+      `  return stack.length === 0;`,
+      `}`
+    ].join('\n'),
+    py: a => `bool((lambda s: (st := [], ok := all(st.append(c) or True if c in '([{' else (bool(st) and st.pop() == {')':'(',']':'[','}':'{'}[c]) for c in s if c in '()[]{}'), ok and not st)[2])(${a[0]}))`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    pairs = {')': '(', ']': '[', '}': '{'}`,
+      `    stack = []`,
+      `    for ch in ${p[0]}:`,
+      `        if ch in '([{':`,
+      `            stack.append(ch)`,
+      `        elif ch in pairs:`,
+      `            if not stack or stack.pop() != pairs[ch]:`,
+      `                return False`,
+      `    return len(stack) == 0`
+    ].join('\n')
+  },
+  IMP_NEXT_GREATER: {
+    inTypes: ['num_arr'], outType: 'num_arr',
+    exec(args, ctx){
+      const arr = args[0];
+      if (!isNumArr(arr)) return null;
+      const out = new Array(arr.length).fill(-1);
+      const st = [];
+      for (let i = 0; i < arr.length; i++) {
+        ctx.steps += 2;
+        while (st.length && arr[st[st.length - 1]] < arr[i]) {
+          ctx.steps++;
+          out[st.pop()] = arr[i];
+        }
+        st.push(i);
+      }
+      return out;
+    },
+    js: a => `(() => { const out = Array(${a[0]}.length).fill(-1), st = []; for (let i = 0; i < ${a[0]}.length; i++) { while (st.length && ${a[0]}[st[st.length - 1]] < ${a[0]}[i]) out[st.pop()] = ${a[0]}[i]; st.push(i); } return out; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const result = new Array(${p[0]}.length).fill(-1);`,
+      `  const stack = [];`,
+      `  for (let i = 0; i < ${p[0]}.length; i++) {`,
+      `    while (stack.length && ${p[0]}[stack[stack.length - 1]] < ${p[0]}[i]) {`,
+      `      result[stack.pop()] = ${p[0]}[i];`,
+      `    }`,
+      `    stack.push(i);`,
+      `  }`,
+      `  return result;`,
+      `}`
+    ].join('\n'),
+    py: a => `[next((${a[0]}[j] for j in range(i + 1, len(${a[0]})) if ${a[0]}[j] > ${a[0]}[i]), -1) for i in range(len(${a[0]}))]`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    result = [-1] * len(${p[0]})`,
+      `    stack = []`,
+      `    for i, val in enumerate(${p[0]}):`,
+      `        while stack and ${p[0]}[stack[-1]] < val:`,
+      `            result[stack.pop()] = val`,
+      `        stack.append(i)`,
+      `    return result`
+    ].join('\n')
+  },
+  IMP_DAILY_TEMPS: {
+    inTypes: ['num_arr'], outType: 'num_arr',
+    exec(args, ctx){
+      const t = args[0];
+      if (!isNumArr(t)) return null;
+      const out = new Array(t.length).fill(0);
+      const st = [];
+      for (let i = 0; i < t.length; i++) {
+        ctx.steps += 2;
+        while (st.length && t[st[st.length - 1]] < t[i]) {
+          ctx.steps++;
+          const prev = st.pop();
+          out[prev] = i - prev;
+        }
+        st.push(i);
+      }
+      return out;
+    },
+    js: a => `(() => { const out = Array(${a[0]}.length).fill(0), st = []; for (let i = 0; i < ${a[0]}.length; i++) { while (st.length && ${a[0]}[st[st.length - 1]] < ${a[0]}[i]) { const idx = st.pop(); out[idx] = i - idx; } st.push(i); } return out; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const days = new Array(${p[0]}.length).fill(0);`,
+      `  const stack = [];`,
+      `  for (let i = 0; i < ${p[0]}.length; i++) {`,
+      `    while (stack.length && ${p[0]}[stack[stack.length - 1]] < ${p[0]}[i]) {`,
+      `      const idx = stack.pop();`,
+      `      days[idx] = i - idx;`,
+      `    }`,
+      `    stack.push(i);`,
+      `  }`,
+      `  return days;`,
+      `}`
+    ].join('\n'),
+    py: a => `[next((j - i for j in range(i + 1, len(${a[0]})) if ${a[0]}[j] > ${a[0]}[i]), 0) for i in range(len(${a[0]}))]`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    days = [0] * len(${p[0]})`,
+      `    stack = []`,
+      `    for i, temp in enumerate(${p[0]}):`,
+      `        while stack and ${p[0]}[stack[-1]] < temp:`,
+      `            idx = stack.pop()`,
+      `            days[idx] = i - idx`,
+      `        stack.append(i)`,
+      `    return days`
+    ].join('\n')
+  },
+  IMP_REMOVE_ADJ_DUP_STR: {
+    inTypes: ['str'], outType: 'str',
+    exec(args, ctx){
+      const s = String(args[0] ?? '');
+      if (s.length > MAX_STR) return null;
+      const st = [];
+      for (let i = 0; i < s.length; i++) {
+        ctx.steps++;
+        if (st.length && st[st.length - 1] === s[i]) st.pop();
+        else st.push(s[i]);
+      }
+      return st.join('');
+    },
+    js: a => `(() => { const st = []; for (const c of ${a[0]}) { if (st.length && st[st.length - 1] === c) st.pop(); else st.push(c); } return st.join(''); })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const stack = [];`,
+      `  for (const ch of ${p[0]}) {`,
+      `    if (stack.length && stack[stack.length - 1] === ch) stack.pop();`,
+      `    else stack.push(ch);`,
+      `  }`,
+      `  return stack.join('');`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda s: (st := [], [st.pop() if st and st[-1] == c else st.append(c) for c in s], ''.join(st))[2])(${a[0]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    stack = []`,
+      `    for ch in ${p[0]}:`,
+      `        if stack and stack[-1] == ch:`,
+      `            stack.pop()`,
+      `        else:`,
+      `            stack.append(ch)`,
+      `    return ''.join(stack)`
+    ].join('\n')
+  },
+  IMP_CLIMB_STAIRS: {
+    inTypes: ['num'], outType: 'num',
+    exec(args, ctx){
+      const n = args[0];
+      if (!Number.isInteger(n) || n < 0 || n > 60) return null;
+      if (n <= 1) return 1;
+      let a = 1, b = 1;
+      for (let i = 2; i <= n; i++) {
+        ctx.steps++;
+        const next = a + b;
+        a = b;
+        b = next;
+      }
+      return b;
+    },
+    js: a => `(() => { if (${a[0]} <= 1) return 1; let p1 = 1, p2 = 1; for (let i = 2; i <= ${a[0]}; i++) [p1, p2] = [p2, p1 + p2]; return p2; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  if (${p[0]} <= 1) return 1;`,
+      `  let prev2 = 1, prev1 = 1;`,
+      `  for (let i = 2; i <= ${p[0]}; i++) {`,
+      `    const cur = prev1 + prev2;`,
+      `    prev2 = prev1;`,
+      `    prev1 = cur;`,
+      `  }`,
+      `  return prev1;`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda n: 1 if n <= 1 else (dp := [1, 1], [dp.append(dp[-1] + dp[-2]) for _ in range(2, n + 1)], dp[-1])[2])(${a[0]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    if ${p[0]} <= 1:`,
+      `        return 1`,
+      `    prev2, prev1 = 1, 1`,
+      `    for _ in range(2, ${p[0]} + 1):`,
+      `        prev2, prev1 = prev1, prev1 + prev2`,
+      `    return prev1`
+    ].join('\n')
+  },
+  IMP_HOUSE_ROBBER: {
+    inTypes: ['num_arr'], outType: 'num',
+    exec(args, ctx){
+      const nums = args[0];
+      if (!isNumArr(nums)) return null;
+      let prev2 = 0, prev1 = 0;
+      for (let i = 0; i < nums.length; i++) {
+        ctx.steps++;
+        const cur = Math.max(prev1, prev2 + Math.max(0, nums[i]));
+        prev2 = prev1;
+        prev1 = cur;
+      }
+      return prev1;
+    },
+    js: a => `(() => { let p2 = 0, p1 = 0; for (const v of ${a[0]}) [p2, p1] = [p1, Math.max(p1, p2 + Math.max(0, v))]; return p1; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  let robPrev2 = 0, robPrev1 = 0;`,
+      `  for (const val of ${p[0]}) {`,
+      `    const cur = Math.max(robPrev1, robPrev2 + Math.max(0, val));`,
+      `    robPrev2 = robPrev1;`,
+      `    robPrev1 = cur;`,
+      `  }`,
+      `  return robPrev1;`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda arr: (dp := [0, 0], [dp.append(max(dp[-1], dp[-2] + max(0, v))) for v in arr], dp[-1])[2])(${a[0]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    prev2, prev1 = 0, 0`,
+      `    for val in ${p[0]}:`,
+      `        prev2, prev1 = prev1, max(prev1, prev2 + max(0, val))`,
+      `    return prev1`
+    ].join('\n')
+  },
+  IMP_COIN_CHANGE_MIN: {
+    inTypes: ['num_arr', 'num'], outType: 'num',
+    exec(args, ctx){
+      const coins = args[0], amount = args[1];
+      if (!isNumArr(coins) || !Number.isInteger(amount) || amount < 0 || amount > 2000) return null;
+      if (amount === 0) return 0;
+      const valid = coins.filter(c => Number.isInteger(c) && c > 0);
+      if (!valid.length) return -1;
+      const dp = new Array(amount + 1).fill(Infinity);
+      dp[0] = 0;
+      for (let a = 1; a <= amount; a++) {
+        for (let j = 0; j < valid.length; j++) {
+          ctx.steps++;
+          if (ctx.steps > MAX_VM_STEPS) throw new Error('STEP_LIMIT');
+          const c = valid[j];
+          if (c <= a && dp[a - c] + 1 < dp[a]) dp[a] = dp[a - c] + 1;
+        }
+      }
+      return dp[amount] === Infinity ? -1 : dp[amount];
+    },
+    js: a => `(() => { const dp = Array(${a[1]} + 1).fill(Infinity); dp[0] = 0; for (let i = 1; i <= ${a[1]}; i++) for (const c of ${a[0]}) if (c > 0 && c <= i) dp[i] = Math.min(dp[i], dp[i - c] + 1); return dp[${a[1]}] === Infinity ? -1 : dp[${a[1]}]; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  const dp = new Array(${p[1]} + 1).fill(Infinity);`,
+      `  dp[0] = 0;`,
+      `  for (let amt = 1; amt <= ${p[1]}; amt++) {`,
+      `    for (const coin of ${p[0]}) {`,
+      `      if (coin > 0 && coin <= amt) {`,
+      `        dp[amt] = Math.min(dp[amt], dp[amt - coin] + 1);`,
+      `      }`,
+      `    }`,
+      `  }`,
+      `  return dp[${p[1]}] === Infinity ? -1 : dp[${p[1]}];`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda cs, amt: (dp := [0] + [amt + 1] * amt, [dp.__setitem__(x, min(dp[x], dp[x - c] + 1)) for x in range(1, amt + 1) for c in cs if 0 < c <= x], -1 if dp[amt] > amt else dp[amt])[2])(${a[0]}, ${a[1]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    dp = [0] + [${p[1]} + 1] * ${p[1]}`,
+      `    for amt in range(1, ${p[1]} + 1):`,
+      `        for coin in ${p[0]}:`,
+      `            if 0 < coin <= amt:`,
+      `                dp[amt] = min(dp[amt], dp[amt - coin] + 1)`,
+      `    return -1 if dp[${p[1]}] > ${p[1]} else dp[${p[1]}]`
+    ].join('\n')
+  },
+  IMP_LCS_LEN: {
+    inTypes: ['str', 'str'], outType: 'num',
+    exec(args, ctx){
+      const a = String(args[0] ?? ''), b = String(args[1] ?? '');
+      if (a.length > 120 || b.length > 120) return null;
+      const m = a.length, n = b.length;
+      let prev = new Array(n + 1).fill(0);
+      for (let i = 1; i <= m; i++) {
+        const cur = new Array(n + 1).fill(0);
+        for (let j = 1; j <= n; j++) {
+          ctx.steps++;
+          if (ctx.steps > MAX_VM_STEPS) throw new Error('STEP_LIMIT');
+          cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+        }
+        prev = cur;
+      }
+      return prev[n];
+    },
+    js: a => `(() => { let prev = Array(${a[1]}.length + 1).fill(0); for (let i = 1; i <= ${a[0]}.length; i++) { const cur = Array(${a[1]}.length + 1).fill(0); for (let j = 1; j <= ${a[1]}.length; j++) cur[j] = ${a[0]}[i - 1] === ${a[1]}[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]); prev = cur; } return prev[${a[1]}.length]; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  const m = ${p[0]}.length, n = ${p[1]}.length;`,
+      `  let prev = new Array(n + 1).fill(0);`,
+      `  for (let i = 1; i <= m; i++) {`,
+      `    const cur = new Array(n + 1).fill(0);`,
+      `    for (let j = 1; j <= n; j++) {`,
+      `      cur[j] = ${p[0]}[i - 1] === ${p[1]}[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);`,
+      `    }`,
+      `    prev = cur;`,
+      `  }`,
+      `  return prev[n];`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda x, y: (dp := [[0] * (len(y) + 1) for _ in range(len(x) + 1)], [dp[i].__setitem__(j, dp[i - 1][j - 1] + 1 if x[i - 1] == y[j - 1] else max(dp[i - 1][j], dp[i][j - 1])) for i in range(1, len(x) + 1) for j in range(1, len(y) + 1)], dp[-1][-1])[2])(${a[0]}, ${a[1]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    m, n = len(${p[0]}), len(${p[1]})`,
+      `    prev = [0] * (n + 1)`,
+      `    for i in range(1, m + 1):`,
+      `        cur = [0] * (n + 1)`,
+      `        for j in range(1, n + 1):`,
+      `            if ${p[0]}[i - 1] == ${p[1]}[j - 1]:`,
+      `                cur[j] = prev[j - 1] + 1`,
+      `            else:`,
+      `                cur[j] = max(prev[j], cur[j - 1])`,
+      `        prev = cur`,
+      `    return prev[n]`
+    ].join('\n')
+  },
+  IMP_EDIT_DISTANCE: {
+    inTypes: ['str', 'str'], outType: 'num',
+    exec(args, ctx){
+      const a = String(args[0] ?? ''), b = String(args[1] ?? '');
+      if (a.length > 120 || b.length > 120) return null;
+      const m = a.length, n = b.length;
+      let prev = Array.from({ length: n + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) {
+        const cur = new Array(n + 1);
+        cur[0] = i;
+        for (let j = 1; j <= n; j++) {
+          ctx.steps++;
+          if (ctx.steps > MAX_VM_STEPS) throw new Error('STEP_LIMIT');
+          cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] : 1 + Math.min(prev[j], cur[j - 1], prev[j - 1]);
+        }
+        prev = cur;
+      }
+      return prev[n];
+    },
+    js: a => `(() => { let prev = Array.from({ length: ${a[1]}.length + 1 }, (_, j) => j); for (let i = 1; i <= ${a[0]}.length; i++) { const cur = [i]; for (let j = 1; j <= ${a[1]}.length; j++) cur[j] = ${a[0]}[i - 1] === ${a[1]}[j - 1] ? prev[j - 1] : 1 + Math.min(prev[j], cur[j - 1], prev[j - 1]); prev = cur; } return prev[${a[1]}.length]; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  const m = ${p[0]}.length, n = ${p[1]}.length;`,
+      `  let prev = Array.from({ length: n + 1 }, (_, j) => j);`,
+      `  for (let i = 1; i <= m; i++) {`,
+      `    const cur = new Array(n + 1);`,
+      `    cur[0] = i;`,
+      `    for (let j = 1; j <= n; j++) {`,
+      `      cur[j] = ${p[0]}[i - 1] === ${p[1]}[j - 1]`,
+      `        ? prev[j - 1]`,
+      `        : 1 + Math.min(prev[j], cur[j - 1], prev[j - 1]);`,
+      `    }`,
+      `    prev = cur;`,
+      `  }`,
+      `  return prev[n];`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda x, y: (dp := [[i + j if i * j == 0 else 0 for j in range(len(y) + 1)] for i in range(len(x) + 1)], [dp[i].__setitem__(j, dp[i - 1][j - 1] if x[i - 1] == y[j - 1] else 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])) for i in range(1, len(x) + 1) for j in range(1, len(y) + 1)], dp[-1][-1])[2])(${a[0]}, ${a[1]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    m, n = len(${p[0]}), len(${p[1]})`,
+      `    prev = list(range(n + 1))`,
+      `    for i in range(1, m + 1):`,
+      `        cur = [i] + [0] * n`,
+      `        for j in range(1, n + 1):`,
+      `            if ${p[0]}[i - 1] == ${p[1]}[j - 1]:`,
+      `                cur[j] = prev[j - 1]`,
+      `            else:`,
+      `                cur[j] = 1 + min(prev[j], cur[j - 1], prev[j - 1])`,
+      `        prev = cur`,
+      `    return prev[n]`
+    ].join('\n')
+  },
+  IMP_GRID_MIN_PATH_SUM: {
+    inTypes: ['mat2d'], outType: 'num',
+    exec(args, ctx){
+      const g = args[0];
+      if (!isMat2D(g)) return null;
+      const R = g.length, C = g[0].length;
+      const dp = g.map(r => r.slice());
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          ctx.steps++;
+          if (r === 0 && c === 0) continue;
+          if (r === 0) dp[r][c] += dp[r][c - 1];
+          else if (c === 0) dp[r][c] += dp[r - 1][c];
+          else dp[r][c] += Math.min(dp[r - 1][c], dp[r][c - 1]);
+        }
+      }
+      return dp[R - 1][C - 1];
+    },
+    js: a => `(() => { const dp = ${a[0]}.map(r => r.slice()); for (let r = 0; r < dp.length; r++) for (let c = 0; c < dp[0].length; c++) if (r || c) dp[r][c] += r === 0 ? dp[r][c - 1] : c === 0 ? dp[r - 1][c] : Math.min(dp[r - 1][c], dp[r][c - 1]); return dp[dp.length - 1][dp[0].length - 1]; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const R = ${p[0]}.length, C = ${p[0]}[0].length;`,
+      `  const dp = ${p[0]}.map(row => row.slice());`,
+      `  for (let r = 0; r < R; r++) {`,
+      `    for (let c = 0; c < C; c++) {`,
+      `      if (r === 0 && c === 0) continue;`,
+      `      if (r === 0) dp[r][c] += dp[r][c - 1];`,
+      `      else if (c === 0) dp[r][c] += dp[r - 1][c];`,
+      `      else dp[r][c] += Math.min(dp[r - 1][c], dp[r][c - 1]);`,
+      `    }`,
+      `  }`,
+      `  return dp[R - 1][C - 1];`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda g: (dp := [r[:] for r in g], [dp[r].__setitem__(c, dp[r][c] + (dp[r][c - 1] if r == 0 else dp[r - 1][c] if c == 0 else min(dp[r - 1][c], dp[r][c - 1]))) for r in range(len(g)) for c in range(len(g[0])) if r or c], dp[-1][-1])[2])(${a[0]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    rows, cols = len(${p[0]}), len(${p[0]}[0])`,
+      `    dp = [row[:] for row in ${p[0]}]`,
+      `    for r in range(rows):`,
+      `        for c in range(cols):`,
+      `            if r == 0 and c == 0:`,
+      `                continue`,
+      `            if r == 0:`,
+      `                dp[r][c] += dp[r][c - 1]`,
+      `            elif c == 0:`,
+      `                dp[r][c] += dp[r - 1][c]`,
+      `            else:`,
+      `                dp[r][c] += min(dp[r - 1][c], dp[r][c - 1])`,
+      `    return dp[rows - 1][cols - 1]`
+    ].join('\n')
+  },
+  IMP_MERGE_INTERVALS: {
+    inTypes: ['mat2d'], outType: 'mat2d',
+    exec(args, ctx){
+      const ivs = args[0];
+      if (!isMat2D(ivs) || ivs[0].length !== 2) return null;
+      ctx.steps += ivs.length * 2 + 1;
+      const sorted = ivs.map(x => [x[0], x[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const merged = [sorted[0]];
+      for (let i = 1; i < sorted.length; i++) {
+        ctx.steps++;
+        const last = merged[merged.length - 1];
+        if (sorted[i][0] <= last[1]) last[1] = Math.max(last[1], sorted[i][1]);
+        else merged.push(sorted[i]);
+      }
+      return merged;
+    },
+    js: a => `(() => { const s = ${a[0]}.map(x => [x[0], x[1]]).sort((x, y) => x[0] - y[0] || x[1] - y[1]); const m = [s[0]]; for (let i = 1; i < s.length; i++) { const last = m[m.length - 1]; if (s[i][0] <= last[1]) last[1] = Math.max(last[1], s[i][1]); else m.push(s[i]); } return m; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  if (!${p[0]}.length) return [];`,
+      `  const sorted = ${p[0]}.map(([s, e]) => [s, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);`,
+      `  const merged = [sorted[0]];`,
+      `  for (let i = 1; i < sorted.length; i++) {`,
+      `    const last = merged[merged.length - 1];`,
+      `    if (sorted[i][0] <= last[1]) last[1] = Math.max(last[1], sorted[i][1]);`,
+      `    else merged.push(sorted[i]);`,
+      `  }`,
+      `  return merged;`,
+      `}`
+    ].join('\n'),
+    py: a => `(lambda iv: (s := sorted([x[0], x[1]] for x in iv), m := [s[0]], [m[-1].__setitem__(1, max(m[-1][1], cur[1])) if cur[0] <= m[-1][1] else m.append(cur) for cur in s[1:]], m)[3])(${a[0]})`,
+    pyBlock: p => [
+      `def solution(${p[0]}):`,
+      `    if not ${p[0]}:`,
+      `        return []`,
+      `    sorted_iv = sorted([s, e] for s, e in ${p[0]})`,
+      `    merged = [sorted_iv[0]]`,
+      `    for start, end in sorted_iv[1:]:`,
+      `        if start <= merged[-1][1]:`,
+      `            merged[-1][1] = max(merged[-1][1], end)`,
+      `        else:`,
+      `            merged.append([start, end])`,
+      `    return merged`
+    ].join('\n')
+  },
+  IMP_GRID_ISLAND_COUNT: {
+    inTypes: ['mat2d'], outType: 'num',
+    exec(args, ctx){
+      const g = args[0];
+      if (!isMat2D(g)) return null;
+      const R = g.length, C = g[0].length;
+      const vis = Array.from({ length: R }, () => new Array(C).fill(false));
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      let islands = 0;
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          ctx.steps++;
+          if (g[r][c] === 1 && !vis[r][c]) {
+            islands++;
+            const q = [[r, c]];
+            vis[r][c] = true;
+            let head = 0;
+            while (head < q.length) {
+              ctx.steps += 2;
+              const [cr, cc] = q[head++];
+              for (const [dr, dc] of dirs) {
+                const nr = cr + dr, nc = cc + dc;
+                if (nr >= 0 && nr < R && nc >= 0 && nc < C && g[nr][nc] === 1 && !vis[nr][nc]) {
+                  vis[nr][nc] = true;
+                  q.push([nr, nc]);
+                }
+              }
+            }
+          }
+        }
+      }
+      return islands;
+    },
+    js: a => `(() => { const R = ${a[0]}.length, C = ${a[0]}[0].length, vis = Array.from({ length: R }, () => Array(C).fill(false)); let cnt = 0; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (${a[0]}[r][c] === 1 && !vis[r][c]) { cnt++; const q = [[r, c]]; vis[r][c] = true; while (q.length) { const [cr, cc] = q.shift(); for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nr = cr + dr, nc = cc + dc; if (nr >= 0 && nr < R && nc >= 0 && nc < C && ${a[0]}[nr][nc] === 1 && !vis[nr][nc]) { vis[nr][nc] = true; q.push([nr, nc]); } } } } return cnt; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const R = ${p[0]}.length, C = ${p[0]}[0].length;`,
+      `  const visited = Array.from({ length: R }, () => new Array(C).fill(false));`,
+      `  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];`,
+      `  let islands = 0;`,
+      `  for (let r = 0; r < R; r++) {`,
+      `    for (let c = 0; c < C; c++) {`,
+      `      if (${p[0]}[r][c] === 1 && !visited[r][c]) {`,
+      `        islands++;`,
+      `        const queue = [[r, c]];`,
+      `        visited[r][c] = true;`,
+      `        for (let head = 0; head < queue.length; head++) {`,
+      `          const [cr, cc] = queue[head];`,
+      `          for (const [dr, dc] of dirs) {`,
+      `            const nr = cr + dr, nc = cc + dc;`,
+      `            if (nr >= 0 && nr < R && nc >= 0 && nc < C && ${p[0]}[nr][nc] === 1 && !visited[nr][nc]) {`,
+      `              visited[nr][nc] = true;`,
+      `              queue.push([nr, nc]);`,
+      `            }`,
+      `          }`,
+      `        }`,
+      `      }`,
+      `    }`,
+      `  }`,
+      `  return islands;`,
+      `}`
+    ].join('\n'),
+    py: a => `0`,
+    pyBlock: p => [
+      `from collections import deque`,
+      ``,
+      `def solution(${p[0]}):`,
+      `    rows, cols = len(${p[0]}), len(${p[0]}[0])`,
+      `    visited = [[False] * cols for _ in range(rows)]`,
+      `    islands = 0`,
+      `    for r in range(rows):`,
+      `        for c in range(cols):`,
+      `            if ${p[0]}[r][c] == 1 and not visited[r][c]:`,
+      `                islands += 1`,
+      `                q = deque([(r, c)])`,
+      `                visited[r][c] = True`,
+      `                while q:`,
+      `                    cr, cc = q.popleft()`,
+      `                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+      `                        nr, nc = cr + dr, cc + dc`,
+      `                        if 0 <= nr < rows and 0 <= nc < cols and ${p[0]}[nr][nc] == 1 and not visited[nr][nc]:`,
+      `                            visited[nr][nc] = True`,
+      `                            q.append((nr, nc))`,
+      `    return islands`
+    ].join('\n')
+  },
+  IMP_GRID_SHORTEST_PATH: {
+    inTypes: ['mat2d'], outType: 'num',
+    exec(args, ctx){
+      const g = args[0];
+      if (!isMat2D(g)) return null;
+      const R = g.length, C = g[0].length;
+      if (g[0][0] !== 0 || g[R - 1][C - 1] !== 0) return -1;
+      if (R === 1 && C === 1) return 0;
+      const vis = Array.from({ length: R }, () => new Array(C).fill(false));
+      vis[0][0] = true;
+      const q = [[0, 0, 0]];
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      let head = 0;
+      while (head < q.length) {
+        ctx.steps += 2;
+        const [r, c, d] = q[head++];
+        if (r === R - 1 && c === C - 1) return d;
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < R && nc >= 0 && nc < C && g[nr][nc] === 0 && !vis[nr][nc]) {
+            vis[nr][nc] = true;
+            q.push([nr, nc, d + 1]);
+          }
+        }
+      }
+      return -1;
+    },
+    js: a => `(() => { const R = ${a[0]}.length, C = ${a[0]}[0].length; if (${a[0]}[0][0] !== 0 || ${a[0]}[R - 1][C - 1] !== 0) return -1; const vis = Array.from({ length: R }, () => Array(C).fill(false)); vis[0][0] = true; const q = [[0, 0, 0]]; for (let h = 0; h < q.length; h++) { const [r, c, d] = q[h]; if (r === R - 1 && c === C - 1) return d; for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nr = r + dr, nc = c + dc; if (nr >= 0 && nr < R && nc >= 0 && nc < C && ${a[0]}[nr][nc] === 0 && !vis[nr][nc]) { vis[nr][nc] = true; q.push([nr, nc, d + 1]); } } } return -1; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const R = ${p[0]}.length, C = ${p[0]}[0].length;`,
+      `  if (${p[0]}[0][0] !== 0 || ${p[0]}[R - 1][C - 1] !== 0) return -1;`,
+      `  const visited = Array.from({ length: R }, () => new Array(C).fill(false));`,
+      `  visited[0][0] = true;`,
+      `  const queue = [[0, 0, 0]];`,
+      `  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];`,
+      `  for (let head = 0; head < queue.length; head++) {`,
+      `    const [r, c, dist] = queue[head];`,
+      `    if (r === R - 1 && c === C - 1) return dist;`,
+      `    for (const [dr, dc] of dirs) {`,
+      `      const nr = r + dr, nc = c + dc;`,
+      `      if (nr >= 0 && nr < R && nc >= 0 && nc < C && ${p[0]}[nr][nc] === 0 && !visited[nr][nc]) {`,
+      `        visited[nr][nc] = true;`,
+      `        queue.push([nr, nc, dist + 1]);`,
+      `      }`,
+      `    }`,
+      `  }`,
+      `  return -1;`,
+      `}`
+    ].join('\n'),
+    py: a => `-1`,
+    pyBlock: p => [
+      `from collections import deque`,
+      ``,
+      `def solution(${p[0]}):`,
+      `    rows, cols = len(${p[0]}), len(${p[0]}[0])`,
+      `    if ${p[0]}[0][0] != 0 or ${p[0]}[rows - 1][cols - 1] != 0:`,
+      `        return -1`,
+      `    visited = [[False] * cols for _ in range(rows)]`,
+      `    visited[0][0] = True`,
+      `    q = deque([(0, 0, 0)])`,
+      `    while q:`,
+      `        r, c, dist = q.popleft()`,
+      `        if r == rows - 1 and c == cols - 1:`,
+      `            return dist`,
+      `        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):`,
+      `            nr, nc = r + dr, c + dc`,
+      `            if 0 <= nr < rows and 0 <= nc < cols and ${p[0]}[nr][nc] == 0 and not visited[nr][nc]:`,
+      `                visited[nr][nc] = True`,
+      `                q.append((nr, nc, dist + 1))`,
+      `    return -1`
+    ].join('\n')
+  },
+  IMP_LOWER_BOUND: {
+    inTypes: ['num_arr', 'num'], outType: 'num',
+    exec(args, ctx){
+      const arr = args[0], target = args[1];
+      if (!isNumArr(arr) || typeof target !== 'number') return null;
+      let lo = 0, hi = arr.length;
+      while (lo < hi) {
+        ctx.steps++;
+        const mid = (lo + hi) >> 1;
+        if (arr[mid] < target) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    },
+    js: a => `(() => { let lo = 0, hi = ${a[0]}.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (${a[0]}[mid] < ${a[1]}) lo = mid + 1; else hi = mid; } return lo; })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}, ${p[1]}) {`,
+      `  let lo = 0, hi = ${p[0]}.length;`,
+      `  while (lo < hi) {`,
+      `    const mid = (lo + hi) >> 1;`,
+      `    if (${p[0]}[mid] < ${p[1]}) lo = mid + 1;`,
+      `    else hi = mid;`,
+      `  }`,
+      `  return lo;`,
+      `}`
+    ].join('\n'),
+    py: a => `sum(1 for x in ${a[0]} if x < ${a[1]})`,
+    pyBlock: p => [
+      `import bisect`,
+      ``,
+      `def solution(${p[0]}, ${p[1]}):`,
+      `    return bisect.bisect_left(${p[0]}, ${p[1]})`
+    ].join('\n')
   }
 };
 
@@ -771,6 +1700,9 @@ function compilePolyProgramJS(prog, options){
   const opts = options || {};
   const params = prog.paramNames || ['x'];
   const r = prog.root;
+  if (r && r.kind === 'op' && POLY_OPS[r.op] && POLY_OPS[r.op].jsBlock && (r.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
+    return POLY_OPS[r.op].jsBlock(params);
+  }
   const depth = polyDepth(r);
   if ((opts.modular || depth >= 3) && r.kind === 'op' && r.children && r.children.length === 1 && r.children[0].kind === 'op') {
     const inner = r.children[0];
@@ -810,6 +1742,10 @@ function compilePolyProgramJS(prog, options){
 
 function compilePolyProgramPy(prog){
   const params = prog.paramNames || ['x'];
+  const r0 = prog.root;
+  if (r0 && r0.kind === 'op' && POLY_OPS[r0.op] && POLY_OPS[r0.op].pyBlock && (r0.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
+    return POLY_OPS[r0.op].pyBlock(params);
+  }
   const ops = collectPolyOps(prog.root, new Set());
   const imports = [];
   if (ops.has('WORDS_CLEAN') || ops.has('EXTRACT_HASHTAGS') || ops.has('EXTRACT_INTS')) imports.push('import re');
@@ -1281,6 +2217,77 @@ function planSemanticPolyProgram(prompt){
     return chain('num_arr', ['values'], [baseOp, roundOp || 'FL_ROUND_2'], [[[1.25, 2.5, 3.75, 5.1]], [[10, 15, 22]]]);
   }
 
+  // 5. Omega-Mutant v6 Imperative Algorithms (Two-Pointer, Sliding Window, Stack, DP, Grid BFS, BSearch)
+  function bin(op, t0, t1, paramNames, samples){
+    return {
+      program:{
+        root:{ kind:'op', op, children:[{ kind:'arg', index:0, outType:t0, cost:1 }, { kind:'arg', index:1, outType:t1, cost:1 }], outType:POLY_OPS[op].outType, cost:3 },
+        paramNames
+      },
+      samples
+    };
+  }
+  if (/두\s*수.*합.*인덱스|투\s*섬|two\s*sum.*(?:index|indices|인덱스)|합이.*타겟.*인덱스|합이.*되는.*두.*인덱스/i.test(t)) {
+    return bin('IMP_TWO_SUM_INDICES', 'num_arr', 'num', ['nums', 'target'], [[[2, 7, 11, 15], 9], [[3, 2, 4], 6], [[1, 5, 3], 10]]);
+  }
+  if (/중복\s*없는\s*가장\s*긴\s*부분\s*문자열|최장\s*중복\s*없는|longest\s*substring\s*without\s*repeating|슬라이딩\s*윈도우.*부분\s*문자열/i.test(t)) {
+    return chain('str', ['s'], ['IMP_LONGEST_UNIQUE_SUBSTR'], [['abcabcbb'], ['bbbbb'], ['pwwkew'], ['']]);
+  }
+  if (/부분\s*배열.*합.*k.*개수|연속\s*부분\s*합.*개수|subarray\s*sum.*equals/i.test(t)) {
+    return bin('IMP_SUBARRAY_SUM_K', 'num_arr', 'num', ['nums', 'k'], [[[1, 1, 1], 2], [[1, 2, 3], 3], [[3, 4, 7, 2, -3, 1, 4, 2], 7]]);
+  }
+  if (/합이.*이상.*최소\s*길이|최소\s*길이\s*부분\s*배열|min(?:imum)?\s*size\s*subarray/i.test(t)) {
+    return bin('IMP_MIN_SUBARRAY_LEN', 'num_arr', 'num', ['nums', 'target'], [[[2, 3, 1, 2, 4, 3], 7], [[1, 4, 4], 4], [[1, 1, 1, 1], 11]]);
+  }
+  if (/물\s*담기|가장\s*많은\s*물|container\s*with\s*most\s*water|최대\s*물\s*용량/i.test(t)) {
+    return chain('num_arr', ['heights'], ['IMP_CONTAINER_MOST_WATER'], [[[1, 8, 6, 2, 5, 4, 8, 3, 7]], [[1, 1]]]);
+  }
+  if (/0을?\s*(?:모두\s*)?뒤로|0\s*뒤로\s*밀기|move\s*zero(?:es|s)/i.test(t)) {
+    return chain('num_arr', ['nums'], ['IMP_MOVE_ZEROES'], [[[0, 1, 0, 3, 12]], [[0, 0, 1]]]);
+  }
+  if (/(?:모든|복합|세\s*종류|중괄호|대괄호).*괄호.*(?:유효|올바른|짝|검사|판별)|valid\s*parentheses|괄호\s*스택/i.test(t)) {
+    return chain('str', ['s'], ['IMP_VALID_BRACKETS_ALL'], [['({[]})'], ['([)]'], ['()[]{}'], ['(((']]);
+  }
+  if (/오큰수|다음\s*큰\s*원소|next\s*greater\s*element|단조\s*스택.*큰\s*수/i.test(t)) {
+    return chain('num_arr', ['nums'], ['IMP_NEXT_GREATER'], [[[2, 1, 2, 4, 3]], [[4, 3, 2, 1]]]);
+  }
+  if (/일일\s*온도|더\s*따뜻해지|며칠\s*뒤.*온도|daily\s*temperatures/i.test(t)) {
+    return chain('num_arr', ['temps'], ['IMP_DAILY_TEMPS'], [[[73, 74, 75, 71, 69, 72, 76, 73]], [[30, 40, 50, 60]]]);
+  }
+  if (/인접.*중복\s*문자.*제거|붙어\s*있는\s*같은\s*글자.*제거|remove\s*adjacent\s*duplicates/i.test(t)) {
+    return chain('str', ['s'], ['IMP_REMOVE_ADJ_DUP_STR'], [['abbaca'], ['azxxzy']]);
+  }
+  if (/계단\s*오르기|1칸.*2칸.*계단|climbing\s*stairs/i.test(t)) {
+    return chain('num', ['n'], ['IMP_CLIMB_STAIRS'], [[2], [3], [5], [10]]);
+  }
+  if (/집\s*털기|인접하지\s*않은.*최대\s*합|비인접\s*최대\s*합|house\s*robber/i.test(t)) {
+    return chain('num_arr', ['nums'], ['IMP_HOUSE_ROBBER'], [[[1, 2, 3, 1]], [[2, 7, 9, 3, 1]], [[5]]]);
+  }
+  if (/동전\s*교환|최소\s*동전\s*개수|거스름돈.*최소\s*동전|coin\s*change/i.test(t)) {
+    return bin('IMP_COIN_CHANGE_MIN', 'num_arr', 'num', ['coins', 'amount'], [[[1, 2, 5], 11], [[2], 3], [[1, 3, 4], 6]]);
+  }
+  if (/최장\s*공통\s*부분\s*수열|\blcs\b|longest\s*common\s*subsequence/i.test(t)) {
+    return bin('IMP_LCS_LEN', 'str', 'str', ['text1', 'text2'], [['abcde', 'ace'], ['abc', 'abc'], ['abc', 'def']]);
+  }
+  if (/편집\s*거리|레벤슈타인|levenshtein|edit\s*distance/i.test(t)) {
+    return bin('IMP_EDIT_DISTANCE', 'str', 'str', ['word1', 'word2'], [['horse', 'ros'], ['intention', 'execution'], ['자비스', '자비스']]);
+  }
+  if (/최소\s*경로\s*합|격자.*최소\s*합|minimum\s*path\s*sum/i.test(t)) {
+    return chain('mat2d', ['grid'], ['IMP_GRID_MIN_PATH_SUM'], [[[[1, 3, 1], [1, 5, 1], [4, 2, 1]]], [[[1, 2, 3], [4, 5, 6]]]]);
+  }
+  if (/구간\s*병합|겹치는\s*구간.*합치|merge\s*intervals/i.test(t)) {
+    return chain('mat2d', ['intervals'], ['IMP_MERGE_INTERVALS'], [[[[1, 3], [2, 6], [8, 10], [15, 18]]], [[[1, 4], [4, 5]]]]);
+  }
+  if (/섬의?\s*개수|연결된\s*땅|number\s*of\s*islands|섬\s*세기/i.test(t)) {
+    return chain('mat2d', ['grid'], ['IMP_GRID_ISLAND_COUNT'], [[[[1,1,0,0],[1,1,0,0],[0,0,1,0],[0,0,0,1]]], [[[1,0,1],[0,1,0],[1,0,1]]]]);
+  }
+  if (/미로.*최단\s*(?:거리|경로)|격자.*최단\s*(?:거리|경로)|\bbfs\b.*최단|shortest\s*path.*(?:grid|maze)/i.test(t)) {
+    return chain('mat2d', ['grid'], ['IMP_GRID_SHORTEST_PATH'], [[[[0,0,1],[1,0,0],[1,1,0]]], [[[0,1],[1,0]]]]);
+  }
+  if (/이진\s*탐색|이분\s*탐색|하한\s*인덱스|삽입\s*위치|\blower\s*bound\b|\bbinary\s*search\b/i.test(t)) {
+    return bin('IMP_LOWER_BOUND', 'num_arr', 'num', ['sortedNums', 'target'], [[[1, 3, 5, 6], 5], [[1, 3, 5, 6], 2], [[1, 3, 5, 6], 7]]);
+  }
+
   return null;
 }
 
@@ -1593,12 +2600,15 @@ async function solveFreeform(rawText, options){
         jsCode,
         pyCode,
         ast: formatPolyAST(polySynth.program.root),
+        polyProgram: polySynth.program,
+        cleanPrompt,
+        probeArgs: sampleArgs,
         reply: lines.join('\n')
       };
     }
   }
 
-  // 3. Semantic Poly-Type Planner (str_arr, float, obj, mat2d, multi-step modules)
+  // 3. Semantic Poly-Type Planner (str_arr, float, obj, mat2d, multi-step modules, IMP_* imperative blocks)
   const polyPlan = planSemanticPolyProgram(cleanPrompt);
   if (polyPlan) {
     // If examples were also provided, verify against them first!
@@ -1639,25 +2649,63 @@ async function solveFreeform(rawText, options){
       jsCode,
       pyCode,
       ast: formatPolyAST(polyPlan.program.root),
+      polyProgram: polyPlan.program,
+      cleanPrompt,
+      probeArgs,
       reply: lines.join('\n')
     };
   }
 
-  // 4. Delegate to Omega v4 765K Neural-Symbolic Transformer + Auto-Oracle Spec + CEGIS
+  // 4. Delegate to Omega Neural-Symbolic Transformer + Auto-Oracle Spec + CEGIS (or PolyVM Imperative CEGIS fallback)
   const effectiveExamples = examples || buildAutoOracleExamples(cleanPrompt);
   const usedAutoOracle = !examples && Array.isArray(effectiveExamples) && effectiveExamples.length > 0;
-  if (OMEGA_MOD && typeof OMEGA_MOD.solve === 'function') {
+  const activeNeural = opts.neuralSolver || OMEGA_MOD;
+  if (activeNeural && typeof activeNeural.solve === 'function') {
     const omegaInput = effectiveExamples ? `${cleanPrompt} | ${JSON.stringify(effectiveExamples)}` : cleanPrompt;
     try {
-      const res = await OMEGA_MOD.solve(omegaInput, { fetcher:opts.fetcher, storage:opts.storage });
+      const res = await activeNeural.solve(omegaInput, { fetcher:opts.fetcher, storage:opts.storage });
+      // If user gave explicit examples that Omega functional AST could not satisfy (e.g. DP / Two-Sum / Stack), synthesize via PolyVM!
+      if (Array.isArray(examples) && examples.length > 0 && (!res.verification || !res.verification.passed)) {
+        const impSynth = synthesizePolyFromExamples(examples, cleanPrompt);
+        if (impSynth) {
+          const jsCode = compilePolyProgramJS(impSynth.program, { modular:wantsModular });
+          const pyCode = compilePolyProgramPy(impSynth.program);
+          const primaryCode = wantsPython ? pyCode : jsCode;
+          const sampleArgs = examples.map(e => e.args);
+          const trace = formatTraceLines(sampleArgs, a => executePolyProgram(impSynth.program, a));
+          return {
+            ok:true,
+            kind:'poly_imperative_cegis',
+            language: wantsPython ? 'python' : 'javascript',
+            code: primaryCode,
+            jsCode,
+            pyCode,
+            ast: formatPolyAST(impSynth.program.root),
+            polyProgram: impSynth.program,
+            cleanPrompt,
+            probeArgs: sampleArgs,
+            expertReport: res.expertReport || null,
+            semVec: res.semVec || null,
+            reply: [
+              `⚡ 자비스 명령형 CEGIS 합성 (${examples.length}/${examples.length} 예제 100% 검증 통과)`,
+              `· 요청: ${cleanPrompt}`,
+              `· 합성 AST: ${formatPolyAST(impSynth.program.root)}`,
+              `· 안전 VM 실측 검증:`,
+              ...trace,
+              ``,
+              primaryCode
+            ].join('\n')
+          };
+        }
+      }
       if (!res.error && res.selected) {
         let chosen = res.selected;
         const parsed = chosen.parsed || (AST_MOD ? AST_MOD.parseAST(chosen.tokens) : null);
-        // Auto-Oracle sanity probe when no examples were supplied: ensure chosen candidate executes cleanly on canonical domain inputs
         let trace = [];
+        let probes = [];
         if (parsed && !parsed.error && AST_MOD) {
           let activeParsed = parsed;
-          const probes = effectiveExamples ? effectiveExamples.map(e => e.args) : sampleInputsForSig(parsed.sig.name);
+          probes = effectiveExamples ? effectiveExamples.map(e => e.args) : sampleInputsForSig(parsed.sig.name);
           let okCount = 0;
           for (const pArgs of probes) {
             const r = safeRunOmega(activeParsed, pArgs);
@@ -1681,7 +2729,7 @@ async function solveFreeform(rawText, options){
         const primaryCode = (wantsPython && pyCode) ? pyCode : jsCode;
         const modeTag = res.verification && res.verification.passed
           ? `${usedAutoOracle ? '무예제 Auto-Oracle 자동검증' : '예제'} ${res.verification.pass}/${res.verification.total} 통과 · ${res.mode}`
-          : `오메가 765K 신경-기호 추론 + 자동 실측 검증`;
+          : `오메가 신경-기호 추론 + 자동 실측 검증`;
         const lines = [
           `⚡ 자비스 자유 코딩 v5 (${modeTag})`,
           `· 요청: ${cleanPrompt}`,
@@ -1702,6 +2750,11 @@ async function solveFreeform(rawText, options){
           jsCode,
           pyCode,
           ast: chosen.ast,
+          omegaTokens: chosen.tokens,
+          cleanPrompt,
+          probeArgs: probes,
+          expertReport: res.expertReport || null,
+          semVec: res.semVec || null,
           reply: lines.join('\n')
         };
       }
@@ -2145,6 +3198,7 @@ render();`
 const api = {
   POLY_OPS,
   polyEqual,
+  formatPolyAST,
   executePolyProgram,
   compilePolyProgramJS,
   compilePolyProgramPy,

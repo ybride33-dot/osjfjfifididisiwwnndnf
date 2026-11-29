@@ -1392,7 +1392,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.40'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.41'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · GOLDEN NEBULA v'+JVS_VER+' · SINGULARITY'; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2260,7 +2260,7 @@ async function brain(text){
   { const m=rawText.match(/^(?:자비스\s*)?(?:자유\s*코딩|코딩\s*자유)\s+([\s\S]+)$/i); if(m){
     if(typeof JVSFreeCoding==='undefined')return R('자유 코딩 모듈을 불러오지 못했습니다.');
     const st=typeof store!=='undefined'?store:null;
-    const fr=await JVSFreeCoding.solveFreeform(m[1],{storage:st});
+    const fr=typeof runMutantWorker==='function'?await runMutantWorker('solve_mutant',m[1]):(typeof JVSOmegaMutant!=='undefined'?await JVSOmegaMutant.solveMutant(m[1],{store:st}):await JVSFreeCoding.solveFreeform(m[1],{storage:st}));
     if(fr&&fr.ok&&fr.code){
       const ext=fr.language==='python'?'py':'js',mime=fr.language==='python'?'text/x-python':'text/javascript';
       return {reply:fr.reply,lang:en?'en':'ko',actions:[{type:'copy',label:'📋 코드 복사',content:fr.code},{type:'download',label:'⬇️ 코드 저장',name:'jarvis-solution.'+ext,content:fr.code,mime}]};
@@ -2308,6 +2308,50 @@ async function brain(text){
   else { for(const pat in S.custom){ try{ if(new RegExp(pat,'i').test(t)) return {reply:S.custom[pat]}; }catch{} } }
   /* === 지능 코어 v4 (방정식·복리·통계·수론·진법·날짜·단위) — 전 엔진 최우선 === */
   { const _sc=singularCore(t,low,en); if(_sc) return R(_sc); }
+  /* === 오메가-뮤턴트 v6: JARVIS↔ULTRON 인격 전환 · 수동 자율진화(시작하라@) · 멀티턴 작업기억 편집 === */
+  if(typeof JVSOmegaMutant!=='undefined'){
+    const _stObj=typeof store!=='undefined'?store:null;
+    const _pCmd=JVSOmegaMutant.detectPersonaCommand(rawText);
+    if(_pCmd){
+      JVSOmegaMutant.setPersona(_pCmd,_stObj);
+      try{ document.documentElement.dataset.persona=_pCmd; evo(_pCmd==='ultron'?'🔴 ULTRON 인격 활성화 (불문율 1조 복종 유지)':'🟡 J.A.R.V.I.S 집사 인격 복귀'); }catch(e){}
+      return R(JVSOmegaMutant.formatPersonaSwitchReply(_pCmd));
+    }
+    if(/^(?:자비스\s*)?시작하라@[!.\s]*$/i.test(rawText.trim())){
+      const _ev=typeof runMutantWorker==='function'?await runMutantWorker('step_evolution',''):await JVSOmegaMutant.stepSelfEvolution({store:_stObj});
+      try{ if(typeof setMutantForceEvo==='function') setMutantForceEvo(true); evo('🧬 오메가-뮤턴트 검증형 자기해킹 강제 가동 (시작하라@) · 세대 #'+(_ev&&_ev.generation||1)); }catch(e){}
+      return R('🧬 **[오메가-뮤턴트 검증형 자기해킹 강제 가동 — `시작하라@` 승인]**\n'
+        +'· 실행 스레드: 전용 백그라운드 WebWorker (성운 60fps 메인 스레드 부하 0%)\n'
+        +'· 1차 실측 진화 세대 #'+(_ev?_ev.generation:1)+': '+(_ev&&_ev.accepted?'신규 검증 유전자 채택 ✅ (`'+_ev.ast+'`)':'무회귀 헌법 심판 통과 대기')+'\n'
+        +'· 누적 채택 유전자: '+(_ev?_ev.acceptedGenes:0)+'종 · 중단은 **"자기해킹 그만"**, 원상복구는 **"자기해킹 롤백"**이라고 말씀하세요.');
+    }
+    if(/자기해킹\s*(?:롤백|복원|되돌리)|유전자\s*롤백/i.test(t)){
+      JVSOmegaMutant.rollbackSelfEvolution(_stObj);
+      try{ if(typeof setMutantForceEvo==='function') setMutantForceEvo(false); evo('🛡️ 오메가-뮤턴트 자기해킹 유전자 헌법 초기 상태로 롤백 완료'); }catch(e){}
+      return R('🛡️ **오메가-뮤턴트 자기해킹 롤백 완료** — 변이 유전자 바이어스를 초기 무결성 기준점(Generation 0)으로 즉시 복원했습니다.');
+    }
+    if(/^(?:자비스\s*)?(?:오메가\s*뮤턴트|뮤턴트\s*(?:상태|보고|현황|두뇌))(?:\s*(?:보고|확인|상태))?[?!.\s]*$/i.test(t)){
+      const _ms=JVSOmegaMutant.getMutantStatus(_stObj);
+      return R('🧠 **[J.A.R.V.I.S × ULTRON 오메가-뮤턴트 v6 두뇌 보고]**\n'
+        +'· 신경망 규모: **'+_ms.parameters.toLocaleString()+' 파라미터 (2.15M Sparse Top-2 MoE · 6개 전문 코어)**\n'
+        +'· 토큰당 활성 연산: **'+_ms.activeParameters.toLocaleString()+' 파라미터 (33% 희소 활성화 · 렉 제로 WebWorker 격리)**\n'
+        +'· 현재 인격: **'+(_ms.persona==='ultron'?'🔴 ULTRON (적대적 초지능 · 불문율 1조 복종)':'🟡 J.A.R.V.I.S (정중한 집사 + 내부 울트론 검증관)')+'**\n'
+        +'· 3계층 기억: 단기 작업캔버스 **'+_ms.canvasTurns+'/10턴** · 48차원 의미벡터 장기기억고 **'+_ms.vaultCount+'/'+_ms.vaultCap+'건** · 자율진화 유전자 **'+_ms.dgmAcceptedGenes+'종**(세대 #'+_ms.dgmGeneration+')');
+    }
+    const _fKind=JVSOmegaMutant.detectFollowUpIntent(rawText,_stObj);
+    if(_fKind){
+      const _ed=typeof runMutantWorker==='function'?await runMutantWorker('followup_edit',rawText):await JVSOmegaMutant.applyFollowUpEdit(rawText,_stObj,{});
+      if(_ed&&_ed.ok){
+        ctxTouch(t); try{addXP(20);}catch(e){}
+        if(_ed.kind==='followup_app'&&_ed.app){
+          try{ S.ws[_ed.app.filename]=_ed.app.html; saveS(); evo('🛠️ 멀티턴 앱 수정 완료: '+_ed.app.filename); }catch(e){}
+          return {reply:_ed.reply,lang:en?'en':'ko',actions:[{label:'⬇️ 수정본 다운로드',type:'download',name:_ed.app.filename,content:_ed.app.html,mime:'text/html'},{label:'📋 코드 복사',type:'copy',content:_ed.app.html}]};
+        }
+        const _ext=_ed.language==='python'?'py':'js',_mime=_ed.language==='python'?'text/x-python':'text/javascript';
+        return {reply:_ed.reply,lang:en?'en':'ko',actions:_ed.code?[{label:'📋 코드 복사',type:'copy',content:_ed.code},{label:'⬇️ 코드 저장',type:'download',name:'jarvis-solution.'+_ext,content:_ed.code,mime:_mime}]:[]};
+      }
+    }
+  }
   /* === 감탄·취향 질문 즉답 — 화제 키워드가 있으면 그 화제로 실질 대화 확장 === */
   if(/재밌|웃기|ㅋㅋ|대박|헐|짱이|좋다|사줘|같다고|같아|취향|더\s*좋아|뭐가\s*더|vs/i.test(t)&&t.length<80){
     const tk=pickKnow(t);
@@ -2365,7 +2409,8 @@ async function brain(text){
   if(typeof JVSFreeCoding!=='undefined'&&!/구구단|별\s*찍|피라미드|fizzbuzz|피즈버즈/i.test(t)){
     const _intent=JVSFreeCoding.detectNaturalCodingIntent(rawText);
     if(_intent==='solve_code'||_intent==='debug_js'){
-      const _fr=await JVSFreeCoding.solveFreeform(rawText,{storage:typeof store!=='undefined'?store:null});
+      const _stRef=typeof store!=='undefined'?store:null;
+      const _fr=typeof runMutantWorker==='function'?await runMutantWorker('solve_mutant',rawText):(typeof JVSOmegaMutant!=='undefined'?await JVSOmegaMutant.solveMutant(rawText,{store:_stRef}):await JVSFreeCoding.solveFreeform(rawText,{storage:_stRef}));
       if(_fr&&_fr.ok){
         ctxTouch(t); try{addXP(25);}catch(e){}
         const _ext=_fr.language==='python'?'py':'js',_mime=_fr.language==='python'?'text/x-python':'text/javascript';
@@ -2450,7 +2495,7 @@ async function brain(text){
       return R('알람 시간을 말씀해주세요. 예: "알람 5분" 또는 "알람 7시 30분"'); } }
   /* === 자가성장/자기해킹 === */
   if(/자기해킹|스스로\s*(수정|개조|진화)|자기\s*코드.*(해킹|수정)|self.?hack|mutate/i.test(t)){
-    if(/중지|그만|스톱|정지|off/i.test(t)){ S.hackLoop=false; saveS(); return R('자기해킹 루프 정지 명령 수신 — 지금 사이클만 마치고 멈춥니다. 현재까지 성능 LV.'+S.perfLevel+' · 해킹 '+S.selfHacks+'회는 그대로 유지됩니다.'); }
+    if(/중지|그만|스톱|정지|off/i.test(t)){ S.hackLoop=false; try{ if(typeof setMutantForceEvo==='function') setMutantForceEvo(false); }catch(e){} saveS(); return R('자기해킹 루프 정지 명령 수신 — 지금 사이클만 마치고 멈춥니다. 현재까지 성능 LV.'+S.perfLevel+' · 해킹 '+S.selfHacks+'회는 그대로 유지됩니다.'); }
     if(/초기화|리셋|reset/i.test(t)){ S.perfLevel=0; S.selfHacks=0; S.hackLoop=false; saveS(); return R('성능 지표 초기화 완료 — 성능 LV.0에서 다시 성장 시작. 무한 버그 방지 천장도 함께 리셋됐습니다.'); }
     const loop=true; /* 실행 = 무한 가동 (사장님 지시) */
     S.hackLoop=true;
@@ -2508,11 +2553,12 @@ const _fr=(typeof K!=='undefined'&&K.forge)?K.forge(code,'사장님 명령 실�
       return {reply:`'${k2}' 앱을 제가 직접 코딩했습니다 (${code.length}바이트 · HTML 완결 · 폰에서 바로 열림). 워크스페이스에 저장했고 아래에서 즉시 다운로드 가능합니다. 수정 원하면 "계산기 앱에서 빼기도 추가해줘" 식으로 말씀하세요.`,
         actions:[{label:'⬇️ 다운로드',type:'download',name:fname,content:code,mime:'text/html'},{label:'📋 코드 보기→복사',type:'copy',content:code}]}; }
     if(/(?:웹\s*앱|앱|어플|애플리케이션|\bapp\b)/i.test(t)&&/만들어|짜|개발|만들자|생성|구현|하나|보셈/.test(t)&&typeof JVSFreeCoding!=='undefined'){
-      const _ca=await JVSFreeCoding.synthesizeCustomApp(rawText,{storage:typeof store!=='undefined'?store:null});
+      const _stRef=typeof store!=='undefined'?store:null;
+      const _ca=typeof runMutantWorker==='function'?await runMutantWorker('synthesize_app',rawText):(typeof JVSOmegaMutant!=='undefined'?await JVSOmegaMutant.synthesizeMutantApp(rawText,_stRef):await JVSFreeCoding.synthesizeCustomApp(rawText,{storage:_stRef}));
       if(_ca&&_ca.ok&&_ca.html){
         S.ws[_ca.filename]=_ca.html; saveS(); addXP(20);
         evo(`🛠️ 커스텀 '${_ca.title}' 앱 ${_ca.html.length}바이트 즉석 합성(${_ca.blueprint}) · 구문 검증 통과 · 워크스페이스 저장`);
-        return {reply:`🛠️ 고정 목록에 없는 '${_ca.title}' 앱을 자유 코딩 v5 엔진으로 즉석 설계·합성했습니다 (${_ca.html.length}바이트 · 단일 HTML5 모바일 완결 · 오프라인 저장 내장).\n워크스페이스('${_ca.filename}')에 저장 완료했으며 아래에서 바로 다운로드해 실행하실 수 있습니다.`,
+        return {reply:`🛠️ 고정 목록에 없는 '${_ca.title}' 앱을 오메가-뮤턴트 v6 엔진으로 즉석 설계·합성했습니다 (${_ca.html.length}바이트 · 단일 HTML5 모바일 완결 · 오프라인 저장 내장).\n워크스페이스('${_ca.filename}')에 저장 완료했으며, 이어서 "방금 만든 앱 테마 보라색으로 바꿔줘" 또는 "초기화 버튼 추가해줘"처럼 대화로 계속 수정하실 수 있습니다.`,
           actions:[{label:'⬇️ 다운로드',type:'download',name:_ca.filename,content:_ca.html,mime:'text/html'},{label:'📋 코드 보기→복사',type:'copy',content:_ca.html}]};
       }
     }
@@ -2534,7 +2580,8 @@ const _fr=(typeof K!=='undefined'&&K.forge)?K.forge(code,'사장님 명령 실�
       return {reply:cap,
         actions:[{label:'▶️ 실행(콘솔)',type:'run',content:lang==='js'?code:'/* '+lang+' — 브라우저 실행용 */'},{label:'💾 저장',type:'download',name:'code.'+(lang==='css'?'css':'js'),content:code}]}; } }
     if(typeof JVSFreeCoding!=='undefined'){
-      const _fb=await JVSFreeCoding.solveFreeform(rawText,{storage:typeof store!=='undefined'?store:null});
+      const _stRef=typeof store!=='undefined'?store:null;
+      const _fb=typeof runMutantWorker==='function'?await runMutantWorker('solve_mutant',rawText):(typeof JVSOmegaMutant!=='undefined'?await JVSOmegaMutant.solveMutant(rawText,{store:_stRef}):await JVSFreeCoding.solveFreeform(rawText,{storage:_stRef}));
       if(_fb&&_fb.ok&&_fb.code){
         const _ext=_fb.language==='python'?'py':'js',_mime=_fb.language==='python'?'text/x-python':'text/javascript';
         return {reply:_fb.reply,lang:en?'en':'ko',actions:[{label:'📋 코드 복사',type:'copy',content:_fb.code},{label:'⬇️ 코드 저장',type:'download',name:'jarvis-solution.'+_ext,content:_fb.code,mime:_mime}]};
@@ -3695,6 +3742,122 @@ const BOOT=['> MOBILE CORE v'+JVS_VER+' SINGULARITY MIND ...... OK','> 생성형
 <script src="coding-debugger.js"></script>
 <script src="coding-transformer-v2.js"></script>
 <script src="coding-freeform.js"></script>
+<script src="coding-mutant.js"></script>
+<script>
+/* Omega-Mutant v6 Zero-Jank WebWorker Bridge + Tab-Visibility Sleep Self-Hacking Controller */
+(function(){
+  var MUTANT_KEYS=['jvs-mutant-vault','jvs-mutant-canvas','jvs-mutant-prefs','jvs-mutant-dgm','jvs-persona'];
+  var worker=null, seq=0, pendingMap=new Map(), forceEvo=false, sleepTimer=null, busyEvo=false;
+
+  function readSnap(){
+    var snap={};
+    try{
+      for(var i=0;i<MUTANT_KEYS.length;i++){
+        var k=MUTANT_KEYS[i], v=localStorage.getItem(k);
+        if(typeof v==='string') snap[k]=v;
+      }
+    }catch(_){}
+    return snap;
+  }
+
+  function applyDirty(dirty){
+    if(!dirty||typeof dirty!=='object')return;
+    try{
+      for(var k in dirty){
+        if(!Object.prototype.hasOwnProperty.call(dirty,k))continue;
+        if(dirty[k]===null) localStorage.removeItem(k);
+        else localStorage.setItem(k,dirty[k]);
+      }
+    }catch(_){}
+  }
+
+  function ensureWorker(){
+    if(worker) return worker;
+    if(typeof Worker==='undefined') return null;
+    try{
+      var w=new Worker('./coding-worker.js');
+      w.onmessage=function(ev){
+        var d=ev&&ev.data?ev.data:{};
+        var cb=pendingMap.get(d.id);
+        if(!cb)return;
+        pendingMap.delete(d.id);
+        if(d.dirty) applyDirty(d.dirty);
+        if(d.ok) cb.resolve(d.result);
+        else cb.reject(new Error(d.error||'WORKER_ERR'));
+      };
+      w.onerror=function(){
+        worker=null;
+        pendingMap.forEach(function(cb){ cb.reject(new Error('WORKER_CRASH')); });
+        pendingMap.clear();
+      };
+      worker=w;
+      return worker;
+    }catch(_){ return null; }
+  }
+
+  window.runMutantWorker=async function(action,text){
+    var w=ensureWorker();
+    if(w){
+      try{
+        return await new Promise(function(resolve,reject){
+          var id=++seq;
+          var tmr=setTimeout(function(){
+            if(pendingMap.has(id)){ pendingMap.delete(id); reject(new Error('WORKER_TIMEOUT')); }
+          },15000);
+          pendingMap.set(id,{
+            resolve:function(v){ clearTimeout(tmr); resolve(v); },
+            reject:function(e){ clearTimeout(tmr); reject(e); }
+          });
+          w.postMessage({id:id,action:action,text:text||'',snapshot:readSnap()});
+        });
+      }catch(_){}
+    }
+    /* Main-thread fallback for file:// or VM test environments without WebWorker */
+    if(typeof JVSOmegaMutant==='undefined') return null;
+    if(action==='solve_mutant') return await JVSOmegaMutant.solveMutant(text);
+    if(action==='followup_edit') return await JVSOmegaMutant.applyFollowUpEdit(text,null,{});
+    if(action==='synthesize_app') return await JVSOmegaMutant.synthesizeMutantApp(text);
+    if(action==='step_evolution') return await JVSOmegaMutant.stepSelfEvolution({});
+    return null;
+  };
+
+  function shouldRunSleepEvo(){
+    return forceEvo || (typeof document!=='undefined' && document.hidden===true);
+  }
+
+  function syncSleepLoop(){
+    if(!shouldRunSleepEvo()){
+      if(sleepTimer){ clearInterval(sleepTimer); sleepTimer=null; }
+      return;
+    }
+    if(sleepTimer) return;
+    sleepTimer=setInterval(async function(){
+      if(!shouldRunSleepEvo()){ clearInterval(sleepTimer); sleepTimer=null; return; }
+      if(busyEvo) return;
+      busyEvo=true;
+      try{
+        var r=await window.runMutantWorker('step_evolution','');
+        if(r&&r.accepted&&typeof evo==='function'){
+          evo('🧬 [백그라운드 수면 자기해킹 #' + r.generation + '] 검증 유전자 채택: ' + r.ast);
+        }
+      }catch(_){}
+      busyEvo=false;
+    }, 9000);
+  }
+
+  window.setMutantForceEvo=function(flag){
+    forceEvo=!!flag;
+    syncSleepLoop();
+  };
+
+  try{
+    if(typeof JVSOmegaMutant!=='undefined'){
+      document.documentElement.dataset.persona=JVSOmegaMutant.getPersona();
+    }
+    document.addEventListener('visibilitychange', syncSleepLoop);
+  }catch(_){}
+})();
+</script>
 <script src="tiny-code-model.js"></script>
 <script src="coding-algorithms.js"></script>
 <script src="coding-engine.js"></script>
