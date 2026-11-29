@@ -35,21 +35,22 @@ function localFetcher(urlStr){
 
 (async () => {
   // 1. Security & Offline Cache Invariants
-  for (const fname of ['coding-mutant.js', 'coding-worker.js', 'coding-freeform.js']) {
+  for (const fname of ['coding-mutant.js', 'coding-architect.js', 'coding-worker.js', 'coding-freeform.js']) {
     const src = fs.readFileSync(path.join(root, fname), 'utf8');
     assert.equal(/\beval\s*\(|new\s+Function\s*\(/.test(src), false, `Zero eval/new Function in ${fname}`);
     assert.equal(/https?:\/\//.test(src), false, `Zero external URLs in ${fname}`);
   }
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /jarvis-v4-single-100/);
+  assert.match(sw, /jarvis-v4-single-101/);
+  assert.match(sw, /\.\/coding-architect\.js/);
   assert.match(sw, /\.\/coding-mutant\.js/);
   assert.match(sw, /\.\/coding-worker\.js/);
-  assert.equal(sw.includes('coding-mutant-weights.json'), false, 'Never precache 3MB weights in install manifest');
+  assert.equal(sw.includes('coding-mutant-weights.json'), false, 'Never precache weights in install manifest');
 
-  // 2. 2,147,814-Param Sparse Top-2 MoE PyTorch-to-JS Numerical Parity + 48D Semantic Separation
+  // 2. 4,028,980-Param 12-Expert Sparse Top-2 MoE PyTorch-to-JS Numerical Parity + 64D Semantic Separation
   const weightsRaw = JSON.parse(fs.readFileSync(path.join(root, 'coding-mutant-weights.json'), 'utf8'));
-  assert.equal(weightsRaw.schema, 6);
-  assert.ok(weightsRaw.metadata.parameters >= 2100000, 'Over 2.1M trained parameters');
+  assert.equal(weightsRaw.schema, 7);
+  assert.ok(weightsRaw.metadata.parameters >= 4000000, 'Over 4.0M trained parameters');
   const model = await MUTANT.loadMutant(localFetcher);
 
   for (const probe of weightsRaw.metadata.parity_probes) {
@@ -176,7 +177,7 @@ function localFetcher(urlStr){
   };
   let forceFlag = false;
   const ctx = vm.createContext({
-    JVS_VER: '20.41',
+    JVS_VER: '20.42',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
@@ -208,11 +209,11 @@ function localFetcher(urlStr){
 
   // Switch to ULTRON persona -> code in ULTRON persona -> switch back to JARVIS persona
   const pUltron = await ctx.brain('울트론 모드');
-  assert.match(pUltron.reply, /ULTRON OMEGA-MUTANT/);
+  assert.match(pUltron.reply, /ULTRON OMEGA-SINGULARITY/);
   assert.equal(MUTANT.getPersona(brainStore), 'ultron');
 
   const codeInUltron = await ctx.brain('중복 없는 가장 긴 부분 문자열 길이 구하는 함수 짜줘');
-  assert.match(codeInUltron.reply, /ULTRON OMEGA-MUTANT v6/);
+  assert.match(codeInUltron.reply, /ULTRON OMEGA-SINGULARITY v7/);
   assert.match(codeInUltron.actions[0].content, /lastSeen/);
 
   // Follow-up in brain() right after coding!
@@ -233,11 +234,11 @@ function localFetcher(urlStr){
   assert.equal(MUTANT.loadDGM(brainStore).generation, 0);
 
   const pJarvis = await ctx.brain('자비스 모드');
-  assert.match(pJarvis.reply, /J\.A\.R\.V\.I\.S OMEGA-MUTANT/);
+  assert.match(pJarvis.reply, /J\.A\.R\.V\.I\.S OMEGA-SINGULARITY/);
   assert.equal(MUTANT.getPersona(brainStore), 'jarvis');
 
   const statusReply = await ctx.brain('오메가 뮤턴트 보고');
-  assert.match(statusReply.reply, /2,147,814 파라미터/);
+  assert.match(statusReply.reply, /4,028,980 파라미터/);
 
   console.log('PASS Omega-Mutant v6: 2.15M Sparse Top-2 MoE parity, 20 imperative algorithms, 3-tier memory + multi-turn edits, Ultron Adversarial Critic, JARVIS<->ULTRON persona, and 시작하라@ evolution');
 })().catch(err => {

@@ -2042,6 +2042,13 @@ function planSemanticPolyProgram(prompt){
     return { program:{ root:node, paramNames }, samples };
   }
 
+  // 0. Omega-Singularity v7 Olympiad / Grandmaster Algorithms (Dijkstra, TopoSort, Kruskal MST, Rain Water, Histogram, Median-2-Sorted, KMP, Trie, Knapsack, N-Queens, Spiral...)
+  const arch0 = root && root.JVSSingularityArchitect;
+  if (arch0 && typeof arch0.planGrandmasterProgram === 'function') {
+    const gm0 = arch0.planGrandmasterProgram(t);
+    if (gm0) return gm0;
+  }
+
   // 1. 2D Matrix / Grid Tasks
   if (/행렬|2차원\s*배열|격자|\bmatrix\b|\btranspose\b|대각합|\btrace\b/i.test(t)) {
     const matSamples = [
@@ -2288,6 +2295,13 @@ function planSemanticPolyProgram(prompt){
     return bin('IMP_LOWER_BOUND', 'num_arr', 'num', ['sortedNums', 'target'], [[[1, 3, 5, 6], 5], [[1, 3, 5, 6], 2], [[1, 3, 5, 6], 7]]);
   }
 
+  // 6. Omega-Singularity v7 Olympiad / Grandmaster Algorithms (Dijkstra, TopoSort, Kruskal MST, Rain Water, Histogram, KMP, Trie, Knapsack, N-Queens...)
+  const arch = root && root.JVSSingularityArchitect;
+  if (arch && typeof arch.planGrandmasterProgram === 'function') {
+    const gm = arch.planGrandmasterProgram(t);
+    if (gm) return gm;
+  }
+
   return null;
 }
 
@@ -2336,7 +2350,7 @@ function extractPromptAndExamples(raw){
 function normalizeCodingPrompt(prompt){
   let s = String(prompt || '').trim();
   s = s.replace(/^(?:자비스야?\s*[,，]?\s*)/i, '');
-  s = s.replace(/(?:^|\s)(?:자바스크립트로|자바스크립트|파이썬으로|파이썬|js로|javascript로|python으로|코드로|함수로)(?=\s|$)/gi, ' ');
+  s = s.replace(/(?:^|\s)(?:자바스크립트로|자바스크립트|파이썬으로|파이썬|타입스크립트로|타입스크립트|c\+\+로|c\+\+|cpp로|js로|ts로|javascript로|typescript로|python으로|코드로|함수로)(?=\s|$)/gi, ' ');
   s = s.replace(/\s*(?:보조\s*함수로\s*나눠서|단계별\s*함수로|모듈형으로)\s*/g, ' ');
   // Convert "...합치는 함수 짜줘" / "...판별하는 코드 만들어줘" -> "...합쳐줘" / "...판별해줘"
   s = s.replace(/합\s*치\s*는\s*(?:함수|코드|프로그램|로직|알고리즘)?\s*(?:을|를)?\s*(?:좀\s*)?(?:짜\s*줘|짜줘|만들어\s*줘|만들어줘|작성해\s*줘|작성해줘|구현해\s*줘|구현해줘|알려\s*줘|알려줘|보여\s*줘|보여줘)[.?!~]*$/i, '합쳐줘');
@@ -2516,9 +2530,9 @@ function detectNaturalCodingIntent(rawText){
   if (hasJSCode && /고쳐|수리|버그|오류|왜\s*(?:틀렸|안\s*돼|이래)|디버그|리팩토링|다듬|최적화|검증/.test(t)) {
     return 'debug_js';
   }
-  // Explicit JSON example pipe or natural coding synthesis intent
+  // Explicit JSON example pipe or natural coding / OOP class / SQL / Full-stack architecture intent
   if (/\|\s*\[\s*\{\s*"(?:args|input)"/.test(t)) return 'solve_code';
-  const asksToCode = /(?:코드|함수|프로그램|알고리즘|스크립트|로직|수식)\s*(?:을|를|로|으로)?\s*(?:좀\s*)?(?:짜|만들어|작성|구현|생성|보여|알려)|(?:자바스크립트|파이썬|python|javascript|js)\s*(?:로|으로)?\s*[\s\S]*(?:짜|만들어|구현|작성|구해|변환|정렬|추출|판별|계산)|(?:구해\s*줘|반환해\s*줘|돌려\s*줘|추려\s*줘|걸러\s*줘|집계해\s*줘|전치해\s*줘)\s*(?:\||예\s*:)/.test(t);
+  const asksToCode = /(?:코드|함수|클래스|쿼리|프로그램|알고리즘|스크립트|로직|수식|파서|스케줄러|스토어|트리)\s*(?:을|를|로|으로)?\s*(?:좀\s*)?(?:짜|만들어|작성|구현|생성|보여|알려)|(?:\bsql\b|자바스크립트|파이썬|타입스크립트|c\+\+|cpp|python|javascript|typescript|js|ts)\s*(?:로|으로)?\s*[\s\S]*(?:짜|만들어|구현|작성|구해|변환|정렬|추출|판별|계산|조회)|(?:풀스택|전체\s*구조|멀티\s*파일|프로젝트\s*(?:구조|전체|만들어|짜)|칸반\s*보드|마크다운\s*에디터|차트\s*대시보드)|(?:구해\s*줘|반환해\s*줘|돌려\s*줘|추려\s*줘|걸러\s*줘|집계해\s*줘|전치해\s*줘)\s*(?:\||예\s*:)/i.test(t);
   if (asksToCode) return 'solve_code';
   return null;
 }
@@ -2543,16 +2557,26 @@ async function solveFreeform(rawText, options){
       const lastBrace = payload.lastIndexOf('}');
       if (lastBrace > 0) payload = payload.slice(0, lastBrace + 1).trim();
     }
+    // Normalize braceless single-line `for (...) stmt;` so the structured JS parser handles casual snippets too
+    payload = payload.replace(/\bfor\s*\(([^()]*)\)\s*(?!\{)([^;\n]+;)/g, 'for ($1) { $2 }');
     const msg = DBG_MOD.debugMessage(payload);
     const codeStart = msg.indexOf('\n\nfunction ');
     const code = codeStart >= 0 ? msg.slice(codeStart + 2).trim() : null;
-    return {
-      ok: !msg.startsWith('❌'),
-      kind: 'debug_js',
-      language: 'javascript',
-      code,
-      reply: msg
-    };
+    if (!msg.startsWith('❌') && code) {
+      return {
+        ok: true,
+        kind: 'debug_js',
+        language: 'javascript',
+        code,
+        jsCode: code,
+        reply: msg
+      };
+    }
+    if (!raw.includes('|')) {
+      return { ok: false, kind: 'debug_js', language: 'javascript', code: null, reply: msg };
+    }
+    // When arbitrary JS syntax falls outside AST-lifter coverage but test examples (`| [...]`) are supplied,
+    // seamlessly fall through to Neural-Guided CEGIS to synthesize a 100%-verified replacement!
   }
 
   const extracted = extractPromptAndExamples(raw);
@@ -2778,7 +2802,7 @@ async function solveFreeform(rawText, options){
         jsCode: top.js,
         pyCode,
         ast: top.ast,
-        reply: `🧩 자비스 기호 합성 (${examples.length}/${examples.length} 예제 통과)\n· AST: ${top.ast}\n\n${primaryCode}\n\n※ 무실행 안전 AST VM에서 검증되었습니다.`
+        reply: `🧩 자비스 기호 합성 (${effectiveExamples.length}/${effectiveExamples.length} 예제 통과)\n· AST: ${top.ast}\n\n${primaryCode}\n\n※ 무실행 안전 AST VM에서 검증되었습니다.`
       };
     }
   }
