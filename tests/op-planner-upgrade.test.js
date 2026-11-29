@@ -16,10 +16,10 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await p.goto(`http://127.0.0.1:${server.address().port}/`,{waitUntil:'load'});await p.locator('#boot.off').waitFor({timeout:30000});
   assert.equal(await p.evaluate(()=>JVS_VER),'20.35');assert.equal(await p.evaluate(()=>typeof JVSOPTools.validDate),'undefined');
   await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:15000});
-  for(const f of ['index.html','sw.js','op-hud.js','op-tools.js','neuro-symbolic-ast.js','coding-synthesizer.js','coding-library-learner.js','coding-js-parser.js','coding-debugger.js','coding-transformer-v2.js','coding-freeform.js','coding-architect.js','coding-narrative.js','coding-mutant.js','coding-worker.js'])fs.copyFileSync(path.join(root,f),path.join(dir,f));
+  for(const f of ['index.html','sw.js','op-hud.js','op-tools.js','neuro-symbolic-ast.js','coding-synthesizer.js','coding-library-learner.js','coding-js-parser.js','coding-debugger.js','coding-transformer-v2.js','coding-freeform.js','coding-architect.js','coding-narrative.js','coding-skeleton.js','coding-mutant.js','coding-worker.js'])fs.copyFileSync(path.join(root,f),path.join(dir,f));
   await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
   try{await p.waitForFunction(()=>typeof JVSOPTools.validDate==='function',{timeout:20000});}catch{await p.reload();await p.waitForFunction(()=>typeof JVSOPTools.validDate==='function',{timeout:20000});}
-  await p.locator('#boot.off').waitFor({timeout:30000});assert.equal(await p.evaluate(()=>JVS_VER),'20.43');await p.evaluate(()=>brainSend('op'));await p.locator('#opTools').waitFor();
+  await p.locator('#boot.off').waitFor({timeout:30000});assert.equal(await p.evaluate(()=>JVS_VER),'20.44');await p.evaluate(()=>brainSend('op'));await p.locator('#opTools').waitFor();
   assert.equal(await p.locator('#optNote').inputValue(),'기존 여행 메모 보존');assert.equal(await p.locator('#optCity').inputValue(),'Asia/Seoul');
   assert.equal(await p.locator('#optList input[type=checkbox]').count(),2);assert.equal(await p.locator('#optList input[type=checkbox]').first().isChecked(),true);
   assert.match(await p.locator('#optPlanSummary').textContent(),/완료 1 \/ 2/);

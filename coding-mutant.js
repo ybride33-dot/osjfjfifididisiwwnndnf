@@ -25,6 +25,9 @@ const FREE_MOD = (typeof module !== 'undefined' && module.exports)
 const NAR_MOD = (typeof module !== 'undefined' && module.exports)
   ? (function(){ try { return require('./coding-narrative.js'); } catch (_) { return null; } })()
   : root.JVSOmegaNarrative;
+const SKEL_MOD = (typeof module !== 'undefined' && module.exports)
+  ? (function(){ try { return require('./coding-skeleton.js'); } catch (_) { return null; } })()
+  : root.JVSOmegaSkeleton;
 const V4_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-transformer-v2.js')
   : root.JVSCodingTransformerV2;
@@ -1810,12 +1813,15 @@ function getMutantStatus(store){
   const persona = getPersona(store);
   const prefs = getPrefs(store);
   const narParams = (NAR_MOD && NAR_MOD.NARRATIVE_PARAMETERS) ? NAR_MOD.NARRATIVE_PARAMETERS : 773706;
+  const skelParams = (SKEL_MOD && SKEL_MOD.SKELETON_PARAMETERS) ? SKEL_MOD.SKELETON_PARAMETERS : 1234670;
   return {
-    version: '8.0.0',
+    version: '9.0.0',
     parameters: TOTAL_PARAMETERS,
     activeParameters: ACTIVE_PARAMETERS,
     narrativeParameters: narParams,
+    skeletonParameters: skelParams,
     combinedParameters: TOTAL_PARAMETERS + narParams,
+    genesisTotalParameters: TOTAL_PARAMETERS + narParams + skelParams,
     experts: DEFAULT_EXPERT_NAMES,
     persona,
     vaultCount: vault.length,

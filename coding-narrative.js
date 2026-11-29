@@ -562,24 +562,26 @@ const METAPHOR_RULES = [
   { key: 'GM_LARGEST_RECT_HISTOGRAM', re: /(?:판자|막대|빌딩|기둥|히스토그램)[\s\S]*?(?:직사각형)[\s\S]*?(?:최대\s*(?:넓이|면적)|가장\s*큰\s*직사각형)/i, canonical: '히스토그램에서 가장 큰 직사각형 넓이 구하는 함수 짜줘' },
   { key: 'GM_SLIDING_WINDOW_MAX', re: /(?:슬라이딩\s*윈도우|연속\s*`?k`?(?:일|개)\s*단위로\s*창)[\s\S]*?각\s*구간의?\s*(?:최댓값|최고\s*수치)/i, canonical: '슬라이딩 윈도우 최댓값 배열 구하는 함수 짜줘' },
   { key: 'GM_MEDIAN_TWO_SORTED', re: /(?:오름차순|정렬)[\s\S]*?두\s*(?:[\w가-힣]+\s*)?(?:배열|리스트|목록)[\s\S]*?(?:정중앙|중앙값|중위수)/i, canonical: '정렬된 두 배열의 중앙값 구하는 함수 짜줘' },
-  { key: 'GM_KNAPSACK_01', re: /\[\s*(?:무게|중량)\s*,\s*(?:가치|가격|점수|효용)\s*\][\s\S]*?(?:최대\s*무게|용량|적재\s*한도)|0\s*[\/-]?\s*1\s*배낭/i, canonical: '0-1 배낭 문제 최대 가치 구하는 코드 짜줘' },
+  { key: 'GM_KNAPSACK_01', re: /(?:\[\s*(?:무게|중량)\s*,\s*(?:가치|가격|점수|효용)\s*\]|(?:무게|중량)[\s\S]{0,20}?(?:가치|점수))[\s\S]*?(?:최대\s*무게|용량|적재\s*한도|배낭)|0\s*[\/-]?\s*1\s*배낭/i, canonical: '0-1 배낭 문제 최대 가치 구하는 코드 짜줘' },
   { key: 'GM_N_QUEENS_COUNT', re: /(?:체스|정사각형\s*보드|격자)[\s\S]*?(?:퀸|여왕\s*말|대각선[\s\S]{0,20}?(?:공격|간섭))[\s\S]*?(?:방법|경우의?\s*수)/i, canonical: 'N-Queens 배치 경우의 수 구하는 함수 짜줘' },
   { key: 'IMP_HOUSE_ROBBER', re: /(?:인접한|이웃한)\s*(?:[\w가-힣]+\s*){0,2}(?:집|창고|금고)[\s\S]*?(?:동시에|함께|연속으로)\s*(?:털|열|선택)[\s\S]*?(?:최대\s*금액|최댓값)/i, canonical: '인접한 집을 털지 않고 훔칠 수 있는 최대 금액 구하는 함수 짜줘' },
   { key: 'IMP_COIN_CHANGE_MIN', re: /(?:동전|화폐)[\s\S]*?(?:거슬러|목표\s*(?:금액|액수))[\s\S]*?최소\s*동전\s*(?:개수|수)/i, canonical: '동전 교환 최소 동전 개수 구하는 함수 짜줘' },
-  { key: 'IMP_GRID_ISLAND_COUNT', re: /(?:`?1`?은[\s\S]{0,24}?(?:육지|땅|구역)|1로\s*표시된\s*칸)[\s\S]*?(?:상하좌우|인접)[\s\S]*?(?:섬|영역)[\s\S]*?(?:몇\s*개|개수)/i, canonical: '격자 섬의 개수 구하는 함수 짜줘' },
-  { key: 'IMP_GRID_SHORTEST_PATH', re: /(?:2차원\s*미로|미로\s*격자|미로\s*판)[\s\S]*?(?:좌상단|왼쪽\s*위)[\s\S]*?(?:우하단|오른쪽\s*아래)[\s\S]*?(?:최단\s*(?:경로|이동\s*거리)|최소\s*칸)/i, canonical: '미로 최단 경로 길이 구하는 함수 짜줘' },
+  { key: 'IMP_GRID_ISLAND_COUNT', re: /(?:`?1`?은[\s\S]{0,24}?(?:육지|땅|구역)|1로\s*표시된\s*칸)[\s\S]*?(?:상하좌우|인접)[\s\S]*?(?:섬|영역|육지\s*덩어리)[\s\S]*?(?:몇\s*개|개수)/i, canonical: '격자 섬의 개수 구하는 함수 짜줘' },
+  { key: 'IMP_GRID_SHORTEST_PATH', re: /(?:2차원\s*(?:격자\s*)?미로|미로\s*격자|미로\s*판)[\s\S]*?(?:좌상단|왼쪽\s*위)[\s\S]*?(?:우하단|오른쪽\s*아래)[\s\S]*?(?:최단\s*(?:경로|이동\s*거리)|최소\s*(?:방문\s*)?칸)/i, canonical: '미로 최단 경로 길이 구하는 함수 짜줘' },
+  { key: 'IMP_TWO_SUM_INDICES', re: /합이\s*`?target`?이\s*되는\s*두\s*(?:원소|수)의?\s*(?:번호|인덱스)/i, canonical: '두 수의 합 타겟 인덱스 쌍 구하는 함수 짜줘' },
+  { key: 'IMP_VALID_BRACKETS_ALL', re: /(?:올바른\s*괄호|\bvps\b|괄호.*짝이?\s*맞)/i, canonical: '소괄호 중괄호 대괄호 짝이 맞는지 올바른 괄호 판별 함수 짜줘' },
   { key: 'IMP_MERGE_INTERVALS', re: /(?:예약\s*시간|시간대|\[\s*(?:시작|start)\s*,\s*(?:종료|end)\s*\])[\s\S]*?(?:겹치는|중첩되는)\s*구간[\s\S]*?(?:병합|통합|합쳐)/i, canonical: '겹치는 구간 병합 함수 짜줘' },
   { key: 'IMP_DAILY_TEMPS', re: /(?:일일|매일|날짜별)\s*(?:기온|온도)[\s\S]*?(?:더\s*(?:따뜻한|높은)|상승하는\s*날)[\s\S]*?며칠/i, canonical: '일일 온도 더 따뜻한 날까지 기다리는 일수 배열 구하는 함수 짜줘' },
   { key: 'MATH_LCM', re: /(?:주기|분마다)[\s\S]*?(?:동시에\s*출발|함께\s*울렸)[\s\S]*?(?:다시\s*동시에|최소\s*공배|최소공배수)/i, canonical: '두 양의 정수의 최소공배수 구하는 함수 짜줘' },
   { key: 'MATH_GCD', re: /(?:남김없이|남는\s*조각\s*없이)[\s\S]*?(?:정사각형\s*타일|똑같은\s*수량[\s\S]{0,16}?최대한\s*많은|최대공약수)/i, canonical: '두 양의 정수의 최대공약수 구하는 함수 짜줘' },
-  { key: 'KADANE_MAX_SUBARRAY', re: /(?:음수와?\s*양수|손익\s*배열|등락)[\s\S]*?(?:연속\s*(?:부분\s*)?구간|연속된\s*기간)[\s\S]*?(?:합의\s*최댓값|최대\s*(?:연속\s*)?부분합|최대\s*순이익)/i, canonical: '정수 배열에서 최대 부분합 구하는 함수 짜줘' }
+  { key: 'KADANE_MAX_SUBARRAY', re: /(?:(?:음수와?\s*양수|손익\s*배열|등락|임의의\s*수열)[\s\S]*?(?:연속\s*(?:부분\s*)?구간|연속된\s*(?:기간|몇\s*개의\s*수))[\s\S]*?(?:합의\s*최댓값|가장\s*큰\s*합|최대\s*(?:연속\s*)?부분합|최대\s*순이익))/i, canonical: '정수 배열에서 최대 부분합 구하는 함수 짜줘' }
 ];
 
 function isLongNarrativeProblem(rawText){
   const t = String(rawText || '').trim();
-  if (!t || t.length < 70) return false;
+  if (!t || t.length < 45) return false;
   // Never intercept explicit JARVIS system commands, persona toggles, pasted JS debug snippets, or custom HTML5 app requests
-  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹|오메가\s*(?:뮤턴트|싱귤래리티))/.test(t)) {
+  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹|오메가\s*(?:뮤턴트|싱귤래리티|리더|제네시스))/.test(t)) {
     return false;
   }
   if (/function\s+[A-Za-z_$][\w$]*\s*\(/.test(t) && /고쳐|버그|오류|디버그/.test(t)) return false;
@@ -588,7 +590,8 @@ function isLongNarrativeProblem(rawText){
   }
   if (/\bsql\b|쿼리.*(?:짜|작성|만들어)/i.test(t) && t.length < 160) return false;
 
-  const hasProblemHeader = /\[?\s*문제\s*설명\s*\]?|\[?\s*제한\s*사항\s*\]?|입출력\s*예|예제\s*입력\s*1/.test(t);
+  const hasMdTable = /(?:^|\n)\s*\|[^\n]+\|\s*\n\s*\|[\s\-:|]+\|/.test(t);
+  const hasProblemHeader = hasMdTable || /\[?\s*문제\s*설명\s*\]?|\[?\s*제한\s*사항\s*\]?|입출력\s*예|(?:^|\n)\s*예제\s*입력\s*\d*/.test(t);
   if (hasProblemHeader) return true;
 
   const clauses = splitNarrativeClauses(t);
