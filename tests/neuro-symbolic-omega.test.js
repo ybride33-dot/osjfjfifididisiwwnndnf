@@ -9,14 +9,15 @@ const PARSER = require('../coding-js-parser');
 const DBG = require('../coding-debugger');
 const V2 = require('../coding-transformer-v2');
 
-// 1. Verify zero dynamic JS execution primitives inside all 6 Omega v4 runtime modules
+// 1. Verify zero dynamic JS execution primitives inside all 7 Omega v4/v5 runtime modules
 for (const file of [
   'neuro-symbolic-ast.js',
   'coding-synthesizer.js',
   'coding-library-learner.js',
   'coding-js-parser.js',
   'coding-debugger.js',
-  'coding-transformer-v2.js'
+  'coding-transformer-v2.js',
+  'coding-freeform.js'
 ]) {
   const src = fs.readFileSync(file, 'utf8');
   assert.equal(/\beval\s*\(|new\s+Function\s*\(/.test(src), false, `No eval/Function in ${file}`);
@@ -247,7 +248,8 @@ for (const modName of [
   './coding-library-learner.js',
   './coding-js-parser.js',
   './coding-debugger.js',
-  './coding-transformer-v2.js'
+  './coding-transformer-v2.js',
+  './coding-freeform.js'
 ]) {
   assert.ok(sw.includes(modName), `SW precaches ${modName}`);
 }

@@ -682,13 +682,14 @@ function generate(model, prompt){
   return res.candidates.length ? res.candidates[0] : null;
 }
 
-/* Rerank multiple specification-verified CEGIS ASTs using Joint Neural-Symbolic Likelihood + Value + MDL */
+/* Rerank multiple specification-verified CEGIS/Debugger ASTs using Joint Neural-Symbolic Likelihood + Value + MDL */
 function rerankVerifiedCandidates(model, encCtx, matches){
   if (!Array.isArray(matches) || matches.length <= 1) return matches;
-  const pool = matches.slice(0, 8).map((cand, origIdx) => {
-    const sc = scoreAST(model, encCtx, cand.parsed || cand.tokens, cand.cost);
+  const pool = matches.slice(0, 14).map((cand, origIdx) => {
+    const parsed = cand.parsed || AST_MOD.parseAST(cand.tokens);
+    const sc = parsed && !parsed.error ? scoreAST(model, encCtx, parsed, cand.cost) : null;
     return {
-      cand,
+      cand: parsed && !cand.parsed ? Object.assign({}, cand, { parsed }) : cand,
       origIdx,
       jointScore: sc ? sc.jointScore : (-50 - (cand.cost || cand.tokens.length)),
       neuralLogProb: sc ? sc.logProb : null,
@@ -786,6 +787,14 @@ async function solve(raw, options){
   }
 
   if (verifiedBeams.length > 0) {
+    if (verifiedBeams.length >= 2 && !/정렬|오름차순|내림차순|sort/i.test(prompt)) {
+      verifiedBeams.sort((a, b) => {
+        const aUnreqSort = a.cand.tokens.includes('ARR_SORT_ASC') || a.cand.tokens.includes('ARR_SORT_DESC');
+        const bUnreqSort = b.cand.tokens.includes('ARR_SORT_ASC') || b.cand.tokens.includes('ARR_SORT_DESC');
+        if (aUnreqSort !== bUnreqSort) return aUnreqSort ? 1 : -1;
+        return a.rank - b.rank;
+      });
+    }
     const winner = verifiedBeams[0];
     let disambiguation = null;
     if (verifiedBeams.length >= 2 && verifiedBeams[0].cand.parsed.sig.name === verifiedBeams[1].cand.parsed.sig.name) {
@@ -806,31 +815,52 @@ async function solve(raw, options){
     };
   }
 
-  // 4. Autonomous AST Fault-Localizing Debugger on Top Neural Candidates (fast local tree edit <= 2)
+  // 4. Autonomous AST Fault-Localizing Debugger on Top Neural Candidates (pooled with Joint Neural-Symbolic Reranker)
+  const debugPool = [];
+  let debugEvals = 0;
   if (DBG_MOD && typeof DBG_MOD.repairAST === 'function') {
-    for (let i = 0; i < Math.min(2, beam.candidates.length); i++) {
+    for (let i = 0; i < Math.min(3, beam.candidates.length); i++) {
       const cand = beam.candidates[i];
       const rep = DBG_MOD.repairAST(cand.tokens, examples, { maxCandidates:450, allowResynthesis:false });
+      if (rep && Number.isFinite(rep.evaluatedEdits)) debugEvals += rep.evaluatedEdits;
       if (rep && rep.repaired && !rep.error) {
         const v = SYNTH_MOD.verifyAST(rep.tokens, examples);
         if (!v.error && v.passed) {
-          if (opts.storage && examples.length >= 2) {
-            SYNTH_MOD.saveSkill(opts.storage, prompt, rep.tokens, examples.length);
-          }
-          return {
-            mode: 'debugger_repaired',
-            prompt,
-            selected: { tokens:rep.tokens, ast:rep.afterAST, js:rep.js },
-            beamTop1: beam.candidates[0],
+          const parsedRep = AST_MOD.parseAST(rep.tokens);
+          const sc = parsedRep && !parsedRep.error ? scoreAST(model, beam.encCtx, parsedRep, rep.tokens.length) : null;
+          debugPool.push({
+            origin: 'debugger_repaired',
+            tokens: rep.tokens,
+            ast: rep.afterAST,
+            js: rep.js,
+            parsed: parsedRep && !parsedRep.error ? parsedRep : null,
+            cost: rep.tokens.length,
             patchDetail: rep.patchDetail,
-            top1Verification,
-            verification: v,
-            synthEvaluated: rep.evaluatedEdits,
-            candidatesCount: beam.candidates.length
-          };
+            evaluatedEdits: rep.evaluatedEdits,
+            preScore: sc ? sc.jointScore : -50
+          });
         }
       }
     }
+  }
+
+  if (debugPool.length > 0 && debugPool[0].preScore >= -2.15) {
+    const fastRep = debugPool[0];
+    const v = SYNTH_MOD.verifyAST(fastRep.tokens, examples);
+    if (opts.storage && examples.length >= 2) {
+      SYNTH_MOD.saveSkill(opts.storage, prompt, fastRep.tokens, examples.length);
+    }
+    return {
+      mode: 'debugger_repaired',
+      prompt,
+      selected: { tokens:fastRep.tokens, ast:fastRep.ast, js:fastRep.js },
+      beamTop1: beam.candidates[0],
+      patchDetail: fastRep.patchDetail,
+      top1Verification,
+      verification: v,
+      synthEvaluated: fastRep.evaluatedEdits,
+      candidatesCount: beam.candidates.length
+    };
   }
 
   // 5. Meet-in-the-Middle + STUN Conditional + Loop/Fold + Concept Library CEGIS + Joint Neural-Symbolic Reranker
@@ -839,14 +869,24 @@ async function solve(raw, options){
     : ((LIB_MOD && typeof LIB_MOD.readConcepts === 'function') ? LIB_MOD.readConcepts(opts.storage) : []);
   const synth = SYNTH_MOD.synthesizeFromExamples(examples, {
     maxSize: 5,
-    maxEvals: 6500,
-    maxMatches: 8,
+    maxEvals: 7500,
+    maxMatches: 12,
     tokenPrior: beam.tokenPrior,
     concepts: learnedConcepts
   });
 
-  if (!synth.error && synth.matches.length > 0) {
-    const reranked = rerankVerifiedCandidates(model, beam.encCtx, synth.matches);
+  const combinedMatches = [];
+  const seenAstKeys = new Set();
+  for (const item of debugPool.concat(!synth.error && Array.isArray(synth.matches) ? synth.matches : [])) {
+    const k = item.tokens.join(' ');
+    if (!seenAstKeys.has(k)) {
+      seenAstKeys.add(k);
+      combinedMatches.push(item);
+    }
+  }
+
+  if (combinedMatches.length > 0) {
+    const reranked = rerankVerifiedCandidates(model, beam.encCtx, combinedMatches);
     const repaired = reranked[0];
     let disambiguation = synth.disambiguation;
     if (reranked.length >= 2 && reranked[0].parsed && reranked[1].parsed) {
@@ -863,6 +903,19 @@ async function solve(raw, options){
         }
       }
     }
+    if (repaired.origin === 'debugger_repaired') {
+      return {
+        mode: 'debugger_repaired',
+        prompt,
+        selected: { tokens:repaired.tokens, ast:repaired.ast, js:repaired.js, jointScore:repaired.jointScore },
+        beamTop1: beam.candidates[0],
+        patchDetail: repaired.patchDetail,
+        top1Verification,
+        verification: v,
+        synthEvaluated: (repaired.evaluatedEdits || 0) + (synth.evaluated || 0),
+        candidatesCount: beam.candidates.length
+      };
+    }
     return {
       mode: 'cegis_synthesized',
       prompt,
@@ -870,8 +923,8 @@ async function solve(raw, options){
       beamTop1: beam.candidates[0],
       top1Verification,
       verification: v,
-      synthEvaluated: synth.evaluated,
-      synthMatches: synth.matches.length,
+      synthEvaluated: (synth.evaluated || 0) + debugEvals,
+      synthMatches: combinedMatches.length,
       disambiguation,
       candidatesCount: beam.candidates.length
     };

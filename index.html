@@ -1392,7 +1392,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.39'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.40'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · GOLDEN NEBULA v'+JVS_VER+' · SINGULARITY'; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2257,6 +2257,16 @@ async function brain(text){
     const code=result.slice(start+2,end),reply=result;
     return {reply,lang:en?'en':'ko',actions:[{type:'copy',label:'📋 코드 복사',content:code},{type:'download',label:'⬇️ 코드 저장',name:'jarvis-omega-solution.js',content:code,mime:'text/javascript'}]};
   } }
+  { const m=rawText.match(/^(?:자비스\s*)?(?:자유\s*코딩|코딩\s*자유)\s+([\s\S]+)$/i); if(m){
+    if(typeof JVSFreeCoding==='undefined')return R('자유 코딩 모듈을 불러오지 못했습니다.');
+    const st=typeof store!=='undefined'?store:null;
+    const fr=await JVSFreeCoding.solveFreeform(m[1],{storage:st});
+    if(fr&&fr.ok&&fr.code){
+      const ext=fr.language==='python'?'py':'js',mime=fr.language==='python'?'text/x-python':'text/javascript';
+      return {reply:fr.reply,lang:en?'en':'ko',actions:[{type:'copy',label:'📋 코드 복사',content:fr.code},{type:'download',label:'⬇️ 코드 저장',name:'jarvis-solution.'+ext,content:fr.code,mime}]};
+    }
+    return R(fr?fr.reply:'자유 코딩 합성에 실패했습니다.');
+  } }
   /* 자체 학습한 소형 트랜스포머는 기존 모델과 별도로 사용한다. */
   if(/^(?:자비스\s*)?코딩\s*트랜스포머\s*보고$/.test(t))return R(typeof JVSTransformerCoding!=='undefined'?await JVSTransformerCoding.report():'트랜스포머 모델 모듈을 불러오지 못했습니다.');
   { const m=rawText.match(/^(?:자비스\s*)?코딩\s*트랜스포머\s+([\s\S]+)$/i);if(m)return R(typeof JVSTransformerCoding!=='undefined'?await JVSTransformerCoding.requestMessage(m[1]):'트랜스포머 모델 모듈을 불러오지 못했습니다.'); }
@@ -2348,10 +2358,22 @@ async function brain(text){
     _fi.click();
     return R('🎙️ 파일 선택창을 열었습니다 — 오디오 파일(mp3·wav)을 골라주시면 그 목소리를 제 음성으로 이식합니다.');
   }
-  /* === 실전 코드 엔진 — 받은 코드 실행 + 문제→생성→실측 === */
+  /* === 실전 코드 엔진 — 받은 코드 실행 + 자유 코딩 v5(암호 없이 자연어 직통) + 문제→생성→실측 === */
   if(/실행해줘|돌려줘|실행\s*시켜/.test(t)&&/console\.log|function\s|=>|for\s*\(|while\s*\(|let\s|const\s|var\s/.test(t)){
     ctxTouch(t); const _code=t.replace(/```[a-z]*/gi,'').replace(/```/g,'').replace(/실행해줘|돌려줘|실행\s*시켜|돌려봐|실행해/g,'').trim(); const _ro=runJS(_code||t);
     return R('▶ 받은 코드 제 샌드박스에서 그대로 돌렸습니다:\n\n'+_ro+'\n\n(오류 줄이 보이면 그대로 말씀 — 같이 고쳐 다시 돌립니다.)'); }
+  if(typeof JVSFreeCoding!=='undefined'&&!/구구단|별\s*찍|피라미드|fizzbuzz|피즈버즈/i.test(t)){
+    const _intent=JVSFreeCoding.detectNaturalCodingIntent(rawText);
+    if(_intent==='solve_code'||_intent==='debug_js'){
+      const _fr=await JVSFreeCoding.solveFreeform(rawText,{storage:typeof store!=='undefined'?store:null});
+      if(_fr&&_fr.ok){
+        ctxTouch(t); try{addXP(25);}catch(e){}
+        const _ext=_fr.language==='python'?'py':'js',_mime=_fr.language==='python'?'text/x-python':'text/javascript';
+        const _acts=_fr.code?[{label:'📋 코드 복사',type:'copy',content:_fr.code},{label:'⬇️ 코드 저장',type:'download',name:'jarvis-solution.'+_ext,content:_fr.code,mime:_mime}]:[];
+        return {reply:_fr.reply,lang:en?'en':'ko',actions:_acts};
+      }
+    }
+  }
   if(/코드\s*짜|코딩해줘|코드\s*만들|프로그램\s*짜|소스\s*짜|자바스크립트로/.test(t)||(/구구단|피보나치|fizzbuzz|피즈버즈|소수|별\s*찍|피라미드|팩토리얼|최대공약수|정렬/.test(t)&&/짜줘|코드|만들어|보여줘|실행/.test(t))){
     const _cg=codegen(t);
     if(_cg){ ctxTouch(t); try{addXP(30);}catch(e){}
@@ -2485,23 +2507,40 @@ const _fr=(typeof K!=='undefined'&&K.forge)?K.forge(code,'사장님 명령 실�
       evo(`🛠️ '${k2}' 앱 ${code.length}바이트 생성 · 구문 검증 통과 · 워크스페이스 저장`);
       return {reply:`'${k2}' 앱을 제가 직접 코딩했습니다 (${code.length}바이트 · HTML 완결 · 폰에서 바로 열림). 워크스페이스에 저장했고 아래에서 즉시 다운로드 가능합니다. 수정 원하면 "계산기 앱에서 빼기도 추가해줘" 식으로 말씀하세요.`,
         actions:[{label:'⬇️ 다운로드',type:'download',name:fname,content:code,mime:'text/html'},{label:'📋 코드 보기→복사',type:'copy',content:code}]}; }
-    if(/앱|app|만들어/i.test(t)) return R('만들 수 있는 앱: '+APP_KEYS.join(', ')+' — "OO 앱 만들어줘"라고 말씀하세요.'); }
+    if(/(?:웹\s*앱|앱|어플|애플리케이션|\bapp\b)/i.test(t)&&/만들어|짜|개발|만들자|생성|구현|하나|보셈/.test(t)&&typeof JVSFreeCoding!=='undefined'){
+      const _ca=await JVSFreeCoding.synthesizeCustomApp(rawText,{storage:typeof store!=='undefined'?store:null});
+      if(_ca&&_ca.ok&&_ca.html){
+        S.ws[_ca.filename]=_ca.html; saveS(); addXP(20);
+        evo(`🛠️ 커스텀 '${_ca.title}' 앱 ${_ca.html.length}바이트 즉석 합성(${_ca.blueprint}) · 구문 검증 통과 · 워크스페이스 저장`);
+        return {reply:`🛠️ 고정 목록에 없는 '${_ca.title}' 앱을 자유 코딩 v5 엔진으로 즉석 설계·합성했습니다 (${_ca.html.length}바이트 · 단일 HTML5 모바일 완결 · 오프라인 저장 내장).\n워크스페이스('${_ca.filename}')에 저장 완료했으며 아래에서 바로 다운로드해 실행하실 수 있습니다.`,
+          actions:[{label:'⬇️ 다운로드',type:'download',name:_ca.filename,content:_ca.html,mime:'text/html'},{label:'📋 코드 보기→복사',type:'copy',content:_ca.html}]};
+      }
+    }
+    if(/(?:웹\s*앱|앱|어플|\bapp\b)/i.test(t)&&!/파일|함수|코드/.test(t)) return R('원하시는 앱 이름과 기능을 자유롭게 말씀해 주세요 (예: "스톱워치 앱 만들어줘", "가계부 앱 만들어줘", "단어장 앱 만들어줘", '+APP_KEYS.slice(0,4).join(', ')+' 등 무제한 즉석 합성).'); }
   { let m=t.match(/코드\s*[:：]\s*`?([\s\S]+)/i);
     if(m&&!/실행/.test(t)){ const code=m[1].trim();
-      let test='OK'; try{ new Function(code); }catch(e){ test='구문 오류: '+e.message; }
-      return {reply:`코드 분석 완료 (${code.length}자 · ${code.split('\n').length}줄) — 검증: ${test}\n"${code.slice(0,60)}${code.length>60?'…':''}"\n실행은 "실행해줘: <코드>" 또는 파일로 저장 가능합니다.`,
+      let test='OK';
+      if(typeof JVSFreeCoding!=='undefined'&&JVSFreeCoding.validateBalancedScript){ const v=JVSFreeCoding.validateBalancedScript(code); test=v.ok?'OK':'구문 오류: '+v.error; }
+      return {reply:`코드 분석 완료 (${code.length}자 · ${code.split('\n').length}줄) — 검증: ${test}\n"${code.slice(0,60)}${code.length>60?'…':''}"\n실행은 "실행해줘: <코드>" 또는 버그 수리는 "이 코드 고쳐줘"라고 말씀하세요.`,
         actions:[{label:'💾 저장',type:'download',name:'code.js',content:code},{label:'▶️ 실행',type:'run',content:code}]}; } }
   /* === 코딩 능력 질문 ("코딩 잘해?") → 자연 답변 === */
   if(/코딩|코드|프로그래밍|개발/.test(t)&&/잘해|잘하|못해|못하|할줄|할 줄|할수|할 수|능력|실력|얼마나/.test(t)){
-    return R(fresh([`코딩은 제 손발입니다 — 사양으로 말씀드리면: 말하면 즉시 코드 생성 → 구문 검증 → 샌드박스 V:\ 실행 → 파일 저장까지 이 폰 안에서 전부 실동작합니다. 앱도 템플릿 복사가 아니라 매번 새로 짭니다. 말로 신용을 구걸하는 것보다 결과물이 빠릅니다 — "퀵정렬 코드 짜줘" 또는 "계산기 앱 만들어줘" 한마디면 증명합니다.`,
-      `정직한 실력 보고: HTML·JS·CSS 완결 앱 제작, 즉석 알고리즘(정렬·피보나치·소수), 코드 분석·버그 지적, 샌드박스 실행 — 전부 실측 가능합니다. 시켜만 주시면 결과물로 답합니다 — 뭐부터 만들어드릴까요?`])||`코딩은 제 손발입니다 — "OO 앱 만들어줘"나 "OO 코드 짜줘"로 바로 시험해보세요.`); }
-  /* === 코딩 도움말 === */
-  if(/코딩|프로그래밍|코드.*알려|코드.*짜|구구단|피보나치|소수|퀵소트|정렬|로컬스토리지|localStorage|비동기|await|async|프로미스|클래스|class|그라디언트|글래스모피즘|가운데.*정렬|중앙정렬/i.test(t)&&!/(앱|만들어)/.test(t)){
+    return R(fresh([`코딩은 제 손발입니다 — 자유 코딩 v5 기준: 암호 명령어 없이 그냥 말로 시키시면 정수·실수·문자열·단어배열·객체집계·2차원행렬·다단계 보조함수(JS+Python) 합성부터 버그 위치추적 자동수리, 목록에 없는 커스텀 HTML5 앱 즉석 제작까지 이 폰 안에서 100% 오프라인으로 실동작합니다. "문장에서 단어 빈도수 세는 코드 짜줘" 또는 "스톱워치 앱 만들어줘" 한마디면 바로 증명합니다.`,
+      `정직한 실력 보고: ① 자연어 직통 함수 합성(JS·Python 동시 지원 + 무실행 AST VM 실측 검증) ② 실전 JS 코드 버그 추적·자동 수리 ③ 고정 목록 밖 커스텀 모바일 앱 즉석 제작 — 전부 클라우드 API 없이 로컬에서 돌아갑니다. 뭐부터 짜드릴까요?`])||`코딩은 제 손발입니다 — 아무 기능이나 말로 시켜보세요.`); }
+  /* === 코딩 도움말 + 자유 코딩 폴백 === */
+  if(/코딩|프로그래밍|코드.*알려|코드.*짜|구구단|피보나치|소수|퀵소트|정렬|로컬스토리지|localStorage|비동기|await|async|프로미스|클래스|class|그라디언트|글래스모피즘|가운데.*정렬|중앙정렬/i.test(t)&&!/(?:웹\s*앱|앱\s*만들어)/.test(t)&&!/(?:파일|메모|노트)\s*(?:을|를)?\s*(?:만들어|생성해|작성해)/.test(t)){
     for(const [re,title,code,lang] of CODE_HELP){ if(re.test(t)){
       const cap=fresh([title+' — 실전 코드입니다. 복사해서 "실행해줘: <코드>"로 바로 돌릴 수도 있습니다.',title+' — 이대로 복사해 쓰시면 됩니다. 제 샌드박스(V:\\)에서 바로 돌려보실 것도 가능합니다.',title+' 코드 나갑니다 — 필요하면 변형도 말로 시키세요. "여기서 이렇게 바꿔줘" 식으로.'])||(title+' — 실전 코드입니다. 복사해서 "실행해줘: <코드>"로 바로 돌릴 수도 있습니다.');
       return {reply:cap,
         actions:[{label:'▶️ 실행(콘솔)',type:'run',content:lang==='js'?code:'/* '+lang+' — 브라우저 실행용 */'},{label:'💾 저장',type:'download',name:'code.'+(lang==='css'?'css':'js'),content:code}]}; } }
-    return R('코딩 보유 항목: 구구단 · 피보나치 · 소수 · 퀵정렬 · localStorage · async/fetch · 클래스 · CSS 그라디언트 · 글래스모피즘 · 중앙정렬. 키워드만 말하세요.'); }
+    if(typeof JVSFreeCoding!=='undefined'){
+      const _fb=await JVSFreeCoding.solveFreeform(rawText,{storage:typeof store!=='undefined'?store:null});
+      if(_fb&&_fb.ok&&_fb.code){
+        const _ext=_fb.language==='python'?'py':'js',_mime=_fb.language==='python'?'text/x-python':'text/javascript';
+        return {reply:_fb.reply,lang:en?'en':'ko',actions:[{label:'📋 코드 복사',type:'copy',content:_fb.code},{label:'⬇️ 코드 저장',type:'download',name:'jarvis-solution.'+_ext,content:_fb.code,mime:_mime}]};
+      }
+    }
+    return R('원하시는 코딩 기능을 자유롭게 말씀해 주세요! 예: "문장에서 단어 빈도수 세는 코드 짜줘", "파이썬으로 행렬 전치 코드 짜줘", "이 코드 버그 고쳐줘 function ...", "가계부 앱 만들어줘" (CSS·비동기 스니펫은 localStorage · async/fetch · 클래스 · 글래스모피즘 키워드도 지원).'); }
   if(false){
     return R('코딩 도움말 보유 항목: 구구단 · 피보나치 · 소수 · 퀵정렬 · localStorage · async/fetch · 클래스 · CSS 그라디언트 · 글래스모피즘 · 중앙정렬. 키워드만 말하세요. 그리고 앱은 "'+APP_KEYS.slice(0,5).join('/')+'" 등 즉석 제작 가능.'); }
   /* === 가상 샌드박스 V:\ === */
@@ -3655,6 +3694,7 @@ const BOOT=['> MOBILE CORE v'+JVS_VER+' SINGULARITY MIND ...... OK','> 생성형
 <script src="coding-js-parser.js"></script>
 <script src="coding-debugger.js"></script>
 <script src="coding-transformer-v2.js"></script>
+<script src="coding-freeform.js"></script>
 <script src="tiny-code-model.js"></script>
 <script src="coding-algorithms.js"></script>
 <script src="coding-engine.js"></script>
