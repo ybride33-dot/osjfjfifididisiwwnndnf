@@ -1462,7 +1462,7 @@ async function planApexProgram(prompt, examples, options){
       score += neuralOut.famConf * 4.5;
       if (neuralOut.subId === spec.sub) score += neuralOut.subConf * 3.5;
     }
-    if (score >= 6.8 || (Array.isArray(examples) && examples.length > 0 && score >= 3.5)) {
+    if (guardHit || (Array.isArray(examples) && examples.length > 0 && score >= 5.5)) {
       candidates.push({ spec, score });
     }
   }
