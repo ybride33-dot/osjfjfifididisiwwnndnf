@@ -72,7 +72,7 @@ function realNodePyRunner(code, ws){
 }
 
 (async () => {
-  console.log('=== J.A.R.V.I.S Zero-Install Android OpenClaw (v20.45) Verification Suite ===');
+  console.log('=== J.A.R.V.I.S Zero-Install Android OpenClaw (v20.46) Verification Suite ===');
 
   // 1. Secret Exclusion in makeFullBackup() & applyBackup()
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -215,11 +215,65 @@ function realNodePyRunner(code, ws){
   await CLAW.handleChat('partner@example.com한테 제목 미팅확인 내용 내일 2시 뵙겠습니다 메일 보내줘', { store, fetcher: mockMailFetcher });
   const sendOk = await CLAW.handleChat('클로 승인', { store, fetcher: mockMailFetcher });
   assert.strictEqual(sendOk.ok, true);
-  assert.ok(sendOk.reply.includes('Gmail 직접 발송 완료'));
+  assert.ok(sendOk.reply.includes('메일 직접 발송 완료') && sendOk.reply.includes('Gmail 우체부'));
   assert.strictEqual(mailCalls[mailCalls.length - 1].payload.to, 'partner@example.com');
   console.log('  [PASS] 4. Gmail GAS `text/plain` CORS Bridge (Inbox Read, Approval/Cancel & Direct Send)');
 
-  // 5. End-to-End index.html brain() & Service Worker Verification
+  // 5. Google Age-Restriction-Free Direct Email (`Brevo` API — Zero Google Apps Script Needed)
+  const teenStore = makeStore();
+  CLAW.saveSecrets({ brevoKey: 'xkeysib-test-999', brevoSender: 'teen@naver.com' }, teenStore);
+  const brevoCalls = [];
+  const mockBrevoFetcher = async (url, init) => {
+    brevoCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    return { ok: true, status: 201, json: async () => ({ messageId: '<msg-001@brevo>' }) };
+  };
+  const teenAsk = await CLAW.handleChat('teacher@school.kr한테 제목 과제 제출 내용 첨부 확인 부탁드립니다 메일 보내줘', { store: teenStore, fetcher: mockBrevoFetcher });
+  assert.ok(teenAsk.reply.includes('Brevo 직접 발송'));
+  assert.strictEqual(brevoCalls.length, 0, 'Must wait for user approval before calling Brevo');
+  const teenApproved = await CLAW.handleChat('클로 승인', { store: teenStore, fetcher: mockBrevoFetcher });
+  assert.strictEqual(teenApproved.ok, true);
+  assert.ok(teenApproved.reply.includes('Brevo 나이제한 우회 API'));
+  assert.strictEqual(brevoCalls[0].url, 'https://api.brevo.com/v3/smtp/email');
+  assert.strictEqual(brevoCalls[0].headers['api-key'], 'xkeysib-test-999');
+  assert.strictEqual(brevoCalls[0].body.to[0].email, 'teacher@school.kr');
+  console.log('  [PASS] 5. Age-Restriction-Free Direct Email (`Brevo` API + Approval Gate) Verified');
+
+  // 6. Separated Cold-Download Timeout vs Post-Boot Execution Watchdog (Fixes 25s Android Bug!)
+  const origWorker = globalThis.Worker;
+  try {
+    const statusLog = [];
+    globalThis.Worker = class MockSlowDownloadWorker {
+      postMessage(msg){
+        // Cold download takes 120ms (> exec timeoutMs of 60ms!), MUST NOT be killed before exec_started!
+        setTimeout(() => {
+          this.onmessage({ data: { id: msg.id, type: 'status', text: '📥 WASM 다운로드 중…' } });
+        }, 30);
+        setTimeout(() => {
+          this.onmessage({ data: { id: msg.id, type: 'exec_started', engine: 'Fast Python 3' } });
+        }, 120);
+        setTimeout(() => {
+          this.onmessage({ data: { id: msg.id, ok: true, engine: 'Fast Python 3', stdout: 'DOWNLOAD_SURVIVED', stderr: '', wsDiff: { 'ok.txt': '1' }, elapsedMs: 15 } });
+        }, 140);
+      }
+      terminate(){}
+    };
+    const wsSlow = {};
+    const survived = await CLAW.runPython('print("hi")', {
+      ws: wsSlow,
+      timeoutMs: 60,       // Execution budget is 60ms, while cold download takes 120ms!
+      bootTimeoutMs: 2000,
+      onStatus: s => statusLog.push(s)
+    });
+    assert.strictEqual(survived.ok, true, 'Slow initial download MUST NOT trigger execution timeout before exec_started');
+    assert.strictEqual(survived.stdout, 'DOWNLOAD_SURVIVED');
+    assert.strictEqual(wsSlow['ok.txt'], '1');
+    assert.ok(statusLog.some(s => s.includes('다운로드 중')));
+  } finally {
+    globalThis.Worker = origWorker;
+  }
+  console.log('  [PASS] 6. Cold-Download Budget Separated from `exec_started` Watchdog (Zero False 25s Kills)');
+
+  // 7. End-to-End index.html brain() & Service Worker Verification
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   assert.ok(swSrc.includes("'./jarvis-claw.js'") && swSrc.includes("'./jarvis-py-worker.js'"));
   assert.strictEqual(swSrc.includes('pyodide'), false, 'Pyodide WASM must NEVER bloat initial SW install precache');
@@ -227,7 +281,7 @@ function realNodePyRunner(code, ws){
   const start = html.indexOf('async function brain(text){');
   const end = html.indexOf('\nfunction selfTest(){', start);
   const ctx = vm.createContext({
-    JVS_VER: '20.45',
+    JVS_VER: '20.46',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,

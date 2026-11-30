@@ -77,7 +77,11 @@ function getStorage(customStore){
 
 function loadSecrets(customStore){
   const st = getStorage(customStore);
-  const base = { ghToken: '', ghDefaultRepo: '', ghUser: '', mailGasUrl: '', mailGasKey: '', mailAccount: '' };
+  const base = {
+    ghToken: '', ghDefaultRepo: '', ghUser: '',
+    brevoKey: '', brevoSender: '',
+    mailGasUrl: '', mailGasKey: '', mailAccount: ''
+  };
   if (!st) return base;
   try {
     const raw = st.getItem(SECRET_KEY);
@@ -157,6 +161,19 @@ function ensureBrowserPyWorker(){
     const d = ev && ev.data ? ev.data : {};
     const entry = pyPendingMap.get(d.id);
     if (!entry) return;
+    if (d.type === 'status') {
+      if (typeof entry.onStatus === 'function') entry.onStatus(d.text);
+      return;
+    }
+    if (d.type === 'exec_started') {
+      clearTimeout(entry.timer);
+      const execLimitMs = entry.execTimeoutMs || 15000;
+      entry.timer = setTimeout(() => {
+        resetPyWorker(`파이썬 코드 실행 제한시간(${Math.round(execLimitMs / 1000)}초)을 초과해 무한루프 보호장치가 작동했습니다.`);
+      }, execLimitMs);
+      if (typeof entry.onStatus === 'function') entry.onStatus(`▶ ${d.engine || 'Python 3'} 실행 중…`);
+      return;
+    }
     clearTimeout(entry.timer);
     pyPendingMap.delete(d.id);
     if (d.ok) pyLoadedOnce = true;
@@ -186,12 +203,14 @@ async function runPython(code, options){
     return { ok: false, error: '현재 환경에서 WebWorker를 시작할 수 없습니다.' };
   }
   const id = ++pySeq;
-  const timeoutMs = opts.timeoutMs || (pyLoadedOnce ? 12000 : PY_TIMEOUT_MS);
+  // Separate network download budget (180s) from actual loop execution budget (15s after exec_started)
+  const bootTimeoutMs = opts.bootTimeoutMs || 180000;
+  const execTimeoutMs = opts.timeoutMs || 15000;
   return new Promise(resolve => {
     const timer = setTimeout(() => {
-      resetPyWorker(`파이썬 실행 제한시간(${Math.round(timeoutMs / 1000)}초)을 초과해 무한루프 보호장치가 작동했습니다.`);
-    }, timeoutMs);
-    pyPendingMap.set(id, { resolve, timer });
+      resetPyWorker(`파이썬 엔진 다운로드 시간(${Math.round(bootTimeoutMs / 1000)}초)을 초과했습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.`);
+    }, bootTimeoutMs);
+    pyPendingMap.set(id, { resolve, timer, execTimeoutMs, onStatus: opts.onStatus });
     w.postMessage({ id, action: 'run_python', code: src, ws: opts.ws || {} });
   }).then(res => {
     if (res && res.ok && res.wsDiff && opts.ws && typeof opts.ws === 'object') {
@@ -218,7 +237,7 @@ async function runPythonFormatted(code, options){
   const newFiles = res.wsDiff ? Object.keys(res.wsDiff) : [];
   if (newFiles.length) parts.push(`📁 V:\\ 저장됨: ${newFiles.join(', ')}`);
   if (!parts.length) parts.push('(출력 없음 · 정상 종료)');
-  parts.push(`⏱ ${res.elapsedMs || 0}ms (CPython WASM)`);
+  parts.push(`⏱ ${res.elapsedMs || 0}ms (${res.engine || 'Python 3'})`);
   return parts.join('\n');
 }
 
@@ -356,6 +375,60 @@ async function createGitHubIssue(repoSlug, title, bodyText, options){
  * 4. Organ 3: Android Zero-Install Gmail Client (GAS `text/plain` Bridge + `mailto:`)
  * ============================================================================ */
 
+async function sendBrevoEmail(to, subject, body, options){
+  const opts = options || {};
+  const f = opts.fetcher || (typeof fetch === 'function' ? fetch.bind(root) : null);
+  if (!f) return { ok: false, error: '네트워크 fetch 함수를 사용할 수 없습니다.' };
+  const sec = loadSecrets(opts.store);
+  const apiKey = opts.brevoKey || sec.brevoKey;
+  const senderEmail = opts.brevoSender || sec.brevoSender;
+  if (!apiKey || !senderEmail) {
+    return { ok: false, unconfigured: true, error: 'Brevo API 키와 발신 이메일이 아직 등록되지 않았습니다.' };
+  }
+  try {
+    const res = await f('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'accept': 'application/json',
+        'api-key': apiKey,
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: 'J.A.R.V.I.S', email: senderEmail },
+        to: [{ email: String(to || '').trim() }],
+        subject: String(subject || ''),
+        textContent: String(body || '')
+      })
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      return { ok: false, error: (data && data.message) ? `Brevo 오류: ${data.message}` : `Brevo 발송 오류 (${res.status})` };
+    }
+    return { ok: true, provider: 'Brevo', messageId: data && data.messageId ? data.messageId : '' };
+  } catch (err) {
+    return { ok: false, error: 'Brevo 네트워크 오류: ' + (err && err.message ? err.message : String(err)) };
+  }
+}
+
+async function verifyBrevoKey(apiKey, options){
+  const opts = options || {};
+  const f = opts.fetcher || (typeof fetch === 'function' ? fetch.bind(root) : null);
+  if (!f) return { ok: false, error: '네트워크 fetch 함수를 사용할 수 없습니다.' };
+  try {
+    const res = await f('https://api.brevo.com/v3/account', {
+      method: 'GET',
+      headers: { 'accept': 'application/json', 'api-key': String(apiKey || '').trim() }
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) return { ok: false, error: (data && data.message) || `Brevo 인증 실패 (${res.status})` };
+    return { ok: true, email: (data && data.email) || '' };
+  } catch (err) {
+    return { ok: false, error: 'Brevo 확인 실패: ' + (err && err.message ? err.message : String(err)) };
+  }
+}
+
 async function callGmailBridge(payload, options){
   const opts = options || {};
   const f = opts.fetcher || (typeof fetch === 'function' ? fetch.bind(root) : null);
@@ -477,22 +550,26 @@ async function executePendingAction(options){
   }
 
   if (pending.kind === 'send_mail') {
-    const r = await callGmailBridge({
-      action: 'send_mail',
-      to: pending.to,
-      subject: pending.subject,
-      body: pending.body
-    }, opts);
+    const sec = loadSecrets(opts.store);
+    const useBrevo = pending.provider === 'brevo' || (!pending.provider && sec.brevoKey && sec.brevoSender && !sec.mailGasUrl);
+    const r = useBrevo
+      ? await sendBrevoEmail(pending.to, pending.subject, pending.body, opts)
+      : await callGmailBridge({
+          action: 'send_mail',
+          to: pending.to,
+          subject: pending.subject,
+          body: pending.body
+        }, opts);
     if (!r.ok) {
       return {
         ok: false,
-        reply: '❌ Gmail 발송 실패: ' + (r.error || '설정 확인 필요'),
-        actions: [{ label: '📨 Gmail 앱으로 열기', type: 'link', url: buildMailtoUrl(pending.to, pending.subject, pending.body) }]
+        reply: '❌ 메일 직접 발송 실패: ' + (r.error || '설정 확인 필요'),
+        actions: [{ label: '📨 폰 메일 앱으로 열기', type: 'link', url: buildMailtoUrl(pending.to, pending.subject, pending.body) }]
       };
     }
     return {
       ok: true,
-      reply: `✅ **Gmail 직접 발송 완료!**\n· 수신자: \`${pending.to}\`\n· 제목: ${pending.subject}`
+      reply: `✅ **메일 직접 발송 완료!** (${useBrevo ? 'Brevo 나이제한 우회 API' : 'Gmail 우체부'})\n· 수신자: \`${pending.to}\`\n· 제목: ${pending.subject}`
     };
   }
 
@@ -791,8 +868,12 @@ async function handleChat(rawText, context){
     if (!r.ok) {
       return {
         ok: false,
-        reply: `📧 ${r.error}\n· \`클로 설정\`에서 20줄짜리 내 구글 스크립트 우체부를 1회만 연결하시면 앱 설치 없이 안 읽은 메일 요약과 백그라운드 직접 발송이 작동합니다.`,
-        actions: [{ label: '⚙️ Gmail 우체부 연결 설정', type: 'claw_ui' }]
+        reply: [
+          `📧 ${r.error}`,
+          `· 성인 일반 구글 계정은 \`클로 설정\`에서 25줄 구글 스크립트를 연결하면 안 읽은 메일 요약이 작동합니다.`,
+          `· **구글 나이제한(미성년/패밀리링크) 계정**은 구글 보안 정책상 외부 웹앱의 받은편지함 읽기가 원천 차단되므로 받은 메일은 폰 Gmail 앱에서 직접 확인해 주세요 (발송은 나이제한 없는 Brevo 무료 API로 가능!).`
+        ].join('\n'),
+        actions: [{ label: '⚙️ 메일 연동 설정 열기', type: 'claw_ui' }]
       };
     }
     const items = Array.isArray(r.items) ? r.items : [];
@@ -808,30 +889,37 @@ async function handleChat(rawText, context){
     };
   }
 
-  // 6. Gmail Direct Send (Approval-Gated when bridge configured; honest `mailto:` fallback otherwise)
+  // 6. Direct Email Send (Supports Brevo age-restriction-free API + GAS bridge + 1-tap Android Mail App)
   const mailReq = parseEmailRequest(t);
   if (mailReq) {
     const mailtoUrl = buildMailtoUrl(mailReq.to, mailReq.subject, mailReq.body);
-    if (!sec.mailGasUrl) {
+    const hasBrevo = Boolean(sec.brevoKey && sec.brevoSender);
+    const hasGas = Boolean(sec.mailGasUrl);
+
+    if (!hasBrevo && !hasGas) {
       return {
         ok: true,
         reply: [
-          `📨 **메일 초안 작성 완료** (자동 발송 브릿지 미연결 상태)`,
+          `📨 **메일 초안 작성 완료**`,
           `· 수신자: \`${mailReq.to}\``,
           `· 제목: ${mailReq.subject}`,
           `· 본문: ${mailReq.body}`,
           ``,
-          `현재 자동 발송 우체부가 미등록 상태라 **아래 버튼으로 안드로이드 Gmail 앱에 제목·본문을 자동 채워 바로 열거나**, \`클로 설정\`에서 1회 연결 후 백그라운드 직접 발송을 쓰실 수 있습니다.`
+          `1️⃣ **설정 없이 지금 바로 보내기**: 아래 **[📨 내 폰 메일 앱으로 바로 열기]**를 누르면 나이제한 계정이어도 제목·본문이 자동 입력된 채 열립니다.`,
+          `2️⃣ **백그라운드 자동 발송**: 구글 나이제한이 있어도 \`클로 설정\`에서 **Brevo 무료 API 키 1줄**만 넣으시면 구글 스크립트 없이 직접 발송됩니다.`
         ].join('\n'),
         actions: [
-          { label: '📨 Gmail 앱으로 바로 열기', type: 'link', url: mailtoUrl },
-          { label: '⚙️ 직접 발송 우체부 연결', type: 'claw_ui' }
+          { label: '📨 내 폰 메일 앱으로 바로 열기', type: 'link', url: mailtoUrl },
+          { label: '⚙️ 나이제한 없는 자동 발송 설정', type: 'claw_ui' }
         ]
       };
     }
 
+    const provider = hasBrevo ? 'brevo' : 'gas';
+    const providerLabel = hasBrevo ? `Brevo 직접 발송 (${sec.brevoSender})` : 'Gmail 우체부';
     savePending({
       kind: 'send_mail',
+      provider,
       to: mailReq.to,
       subject: mailReq.subject,
       body: mailReq.body
@@ -840,17 +928,17 @@ async function handleChat(rawText, context){
     return {
       ok: true,
       reply: [
-        `🛡️ **[승인 요청] Gmail 백그라운드 직접 발송**`,
+        `🛡️ **[승인 요청] 백그라운드 메일 직접 발송** (${providerLabel})`,
         `· 수신자: \`${mailReq.to}\``,
         `· 제목: **${mailReq.subject}**`,
         `· 본문: ${mailReq.body}`,
         ``,
-        `**[✅ 승인 후 즉시 발송]**을 누르시면 내 Gmail 계정에서 실제로 발송됩니다.`
+        `**[✅ 승인 후 즉시 발송]**을 누르시면 실제로 발송됩니다.`
       ].join('\n'),
       actions: [
         { label: '✅ 승인 후 즉시 발송', type: 'claw_say', cmd: '클로 승인' },
         { label: '❌ 취소', type: 'claw_say', cmd: '클로 취소' },
-        { label: '📨 Gmail 앱으로 열기', type: 'link', url: mailtoUrl }
+        { label: '📨 폰 메일 앱으로 열기', type: 'link', url: mailtoUrl }
       ]
     };
   }
@@ -870,51 +958,66 @@ function mountPanel(container, hooks){
 
   container.innerHTML = `
     <div class="evolog" style="margin-bottom:10px;line-height:1.55">
-      <b>🦾 안드로이드 무설치 OpenClaw</b> — Termux나 외부 앱 설치 없이 <b>① 진짜 Python 3(CPython WASM)</b>, <b>② 내 GitHub 직결 커밋/레포 제어</b>, <b>③ 내 Gmail 조회·직접 발송</b>을 수행합니다.<br>
+      <b>🦾 안드로이드 무설치 OpenClaw v2</b> — Termux 설치 없이 <b>① 0.5초 초고속 Python 3 + 풀 CPython</b>, <b>② 내 GitHub 직결</b>, <b>③ 구글 나이제한 우회 메일 발송</b>을 수행합니다.<br>
       <small style="opacity:.8">🔒 모든 열쇠는 이 폰 내부에만 보관되며 <b>백업 파일 내보내기에서 자동 제외</b>됩니다.</small>
     </div>
 
-    <div class="sec">🐍 1. 실시간 Python 3 (CPython WASM · V:\\ 워크스페이스 연동)</div>
+    <div class="sec">🐍 1. 초고속 Python 3 (240KB 즉시실행 + 풀 CPython 자동전환 · V:\\ 연동)</div>
     <textarea id="clawPyCode" rows="4" style="width:100%;box-sizing:border-box;background:#120c03;color:#ffe6b3;border:1px solid rgba(255,182,74,.35);border-radius:8px;padding:9px;font-family:monospace;font-size:12.5px">import sys, math
 primes = [n for n in range(2, 50) if all(n % d for d in range(2, int(math.isqrt(n)) + 1))]
 print("Python:", sys.version.split()[0])
 print("50 이하 소수:", primes)</textarea>
     <div style="display:flex;gap:8px;margin-top:6px">
-      <button id="clawPyRunBtn" style="flex:1;padding:10px;border-radius:8px;border:1px solid #ffb64a;background:linear-gradient(140deg,#ffb64a,#ff8a2a);color:#231400;font-weight:800;cursor:pointer">▶ Python 3 실제 실행</button>
+      <button id="clawPyRunBtn" style="flex:1;padding:10px;border-radius:8px;border:1px solid #ffb64a;background:linear-gradient(140deg,#ffb64a,#ff8a2a);color:#231400;font-weight:800;cursor:pointer">▶ Python 3 즉시 실행 (0.5초)</button>
     </div>
-    <pre id="clawPyOut" style="margin-top:6px;padding:9px;border-radius:8px;background:#0a0702;border:1px solid rgba(255,182,74,.22);color:#a7f3d0;font-size:12px;white-space:pre-wrap;word-break:break-all">버튼을 누르면 CPython 3.12 엔진이 실행됩니다 (최초 1회 WASM 캐시 후 오프라인 작동).</pre>
+    <pre id="clawPyOut" style="margin-top:6px;padding:9px;border-radius:8px;background:#0a0702;border:1px solid rgba(255,182,74,.22);color:#a7f3d0;font-size:12px;white-space:pre-wrap;word-break:break-all">기본 코드는 240KB 경량 엔진으로 0.5초 만에 즉시 실행되며, numpy/sqlite3 등 고급 모듈이나 첫 줄 # cpython 입력 시 풀 CPython 3.12로 자동 전환됩니다(다운로드 제한 해제 완료).</pre>
 
-    <div class="sec">🐙 2. 내 GitHub 직결 (서버 없는 공식 CORS API)</div>
+    <div class="sec">🐙 2. 내 GitHub 직결 (구글 계정 무관 · 공식 API)</div>
     <div style="display:flex;flex-direction:column;gap:6px">
       <input id="clawGhToken" type="password" placeholder="GitHub Personal Access Token (ghp_... / github_pat_...)" value="${sec.ghToken.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
       <input id="clawGhRepo" type="text" placeholder="기본 푸시 저장소 (선택, 예: myid/jarvis-notes)" value="${sec.ghDefaultRepo.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
       <div style="display:flex;gap:8px">
         <button id="clawGhSaveBtn" style="flex:1;padding:9px;border-radius:7px;border:1px solid #ffb64a;background:#33210a;color:#ffd58a;font-weight:700;cursor:pointer">🐙 연결 확인 & 저장</button>
-        <button id="clawGhClearBtn" style="padding:9px 12px;border-radius:7px;border:1px solid rgba(255,120,100,.4);background:#26100d;color:#ffb4a8;cursor:pointer">삭제</button>
+        <button id="clawGhClearBtn" style="padding:9px 12px;border-radius:7px;border:1px solid rgba(255,120,100,.4);background:#26100d;color:#ffb4a8;cursor:pointer">전체 열쇠 삭제</button>
       </div>
       <div id="clawGhStatus" style="font-size:11.5px;color:#ffd58a">${sec.ghToken ? '✅ 토큰 저장됨' + (sec.ghUser ? ' (@' + sec.ghUser + ')' : '') : 'GitHub Settings → Personal access tokens (repo 권한) 입력'}</div>
     </div>
 
-    <div class="sec">📧 3. 내 Gmail 무설치 우체부 (읽기 · 백그라운드 직접 발송)</div>
+    <div class="sec">📧 3-A. 구글 나이제한 우회 직접 발송 (Brevo 무료 API · 하루 300통)</div>
     <div class="evolog" style="font-size:11.5px;line-height:1.5;margin-bottom:6px">
-      1) 아래 <b>[📋 구글 우체부 코드 복사]</b> 터치 → <a href="https://script.google.com" target="_blank" style="color:#ffb64a">script.google.com</a> 새 프로젝트에 붙여넣고 2번째 줄 비밀번호만 내 암호로 수정<br>
-      2) 우측 상단 <b>배포 → 새 배포 → 유형: 웹 앱</b> (실행 주체: <b>나</b>, 액세스: <b>모든 사용자</b>) 배포 후 나온 URL과 내 암호를 아래에 저장하면 끝!
+      구글 나이제한으로 <code>script.google.com</code>이 막혀도 OK! <b>네이버·아웃룩·일반 이메일</b>로 <a href="https://app.brevo.com" target="_blank" style="color:#ffb64a">app.brevo.com</a> 무료 가입 → 우측 상단 <b>SMTP &amp; API → API Keys</b>에서 발급한 키(<code>xkeysib-...</code>)와 본인 발신 이메일만 적으면 즉시 백그라운드 발송됩니다.<br>
+      <small style="opacity:.85">💡 가입조차 귀찮으시면 비워두세요 — 채팅에 메일 보내달라고 하면 <b>폰 기본 메일/Gmail 앱에 제목·본문을 다 채워서</b> 바로 열어줍니다.</small>
     </div>
-    <button id="clawCopyGasBtn" style="width:100%;padding:9px;margin-bottom:6px;border-radius:7px;border:1px solid #ffb64a;background:#2a1d06;color:#ffd58a;font-weight:700;cursor:pointer">📋 구글 우체부 스크립트(25줄) 원터치 복사</button>
-    <div style="display:flex;flex-direction:column;gap:6px">
-      <input id="clawGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${sec.mailGasUrl.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
-      <input id="clawGasKey" type="password" placeholder="스크립트 2번째 줄에 적은 나만의 비밀번호" value="${sec.mailGasKey.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
-      <button id="clawMailSaveBtn" style="width:100%;padding:9px;border-radius:7px;border:1px solid #ffb64a;background:#33210a;color:#ffd58a;font-weight:700;cursor:pointer">📧 Gmail 연결 테스트 & 저장</button>
-      <div id="clawMailStatus" style="font-size:11.5px;color:#ffd58a">${sec.mailGasUrl ? '✅ 우체부 URL 등록됨' + (sec.mailAccount ? ' (' + sec.mailAccount + ')' : '') : '미연결 시에도 안드로이드 Gmail 앱 자동입력 열기는 즉시 작동합니다.'}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
+      <input id="clawBrevoSender" type="email" placeholder="내 발신 이메일 주소 (예: myid@naver.com 또는 내 지메일)" value="${sec.brevoSender.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+      <input id="clawBrevoKey" type="password" placeholder="Brevo API Key (xkeysib-...)" value="${sec.brevoKey.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+      <button id="clawBrevoSaveBtn" style="width:100%;padding:9px;border-radius:7px;border:1px solid #ffb64a;background:#33210a;color:#ffd58a;font-weight:700;cursor:pointer">📨 나이제한 우회 발송 키 확인 & 저장</button>
+      <div id="clawBrevoStatus" style="font-size:11.5px;color:#ffd58a">${sec.brevoKey ? '✅ Brevo 직접 발송 활성 (' + sec.brevoSender + ')' : '미입력 시 내 폰 메일 앱 자동완성 모드로 작동'}</div>
     </div>
+
+    <details style="margin-top:6px;border:1px solid rgba(255,182,74,.2);border-radius:8px;padding:8px">
+      <summary style="cursor:pointer;font-size:12px;color:#ffd58a;font-weight:700">📧 3-B. (성인 구글 계정 전용) Google Apps Script 우체부 — 받은편지함 읽기 포함</summary>
+      <div style="margin-top:8px">
+        <button id="clawCopyGasBtn" style="width:100%;padding:8px;margin-bottom:6px;border-radius:7px;border:1px solid #ffb64a;background:#2a1d06;color:#ffd58a;font-weight:700;cursor:pointer">📋 구글 우체부 스크립트(25줄) 복사</button>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <input id="clawGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${sec.mailGasUrl.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+          <input id="clawGasKey" type="password" placeholder="스크립트 2번째 줄 나만의 비밀번호" value="${sec.mailGasKey.replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:9px;border-radius:7px;border:1px solid rgba(255,182,74,.35);background:#120c03;color:#ffe6b3">
+          <button id="clawMailSaveBtn" style="width:100%;padding:9px;border-radius:7px;border:1px solid #ffb64a;background:#33210a;color:#ffd58a;font-weight:700;cursor:pointer">📧 Gmail 우체부 연결 테스트 & 저장</button>
+          <div id="clawMailStatus" style="font-size:11.5px;color:#ffd58a">${sec.mailGasUrl ? '✅ 우체부 URL 등록됨' + (sec.mailAccount ? ' (' + sec.mailAccount + ')' : '') : '성인 계정만 script.google.com 접속 가능'}</div>
+        </div>
+      </div>
+    </details>
   `;
 
   const $ = sel => container.querySelector(sel);
 
   $('#clawPyRunBtn').onclick = async () => {
     const outEl = $('#clawPyOut');
-    outEl.textContent = '🐍 CPython 3.12 (WebAssembly) 준비 및 실행 중…';
-    outEl.textContent = await runPythonFormatted($('#clawPyCode').value, { ws: hk.ws });
+    outEl.textContent = '⚡ Python 3 엔진 시작 중…';
+    outEl.textContent = await runPythonFormatted($('#clawPyCode').value, {
+      ws: hk.ws,
+      onStatus: msg => { outEl.textContent = msg; }
+    });
   };
 
   $('#clawGhSaveBtn').onclick = async () => {
@@ -938,10 +1041,29 @@ print("50 이하 소수:", primes)</textarea>
     clearSecrets(hk.store);
     $('#clawGhToken').value = '';
     $('#clawGhRepo').value = '';
+    $('#clawBrevoSender').value = '';
+    $('#clawBrevoKey').value = '';
     $('#clawGasUrl').value = '';
     $('#clawGasKey').value = '';
     $('#clawGhStatus').textContent = '모든 로컬 클로 열쇠가 삭제되었습니다.';
+    $('#clawBrevoStatus').textContent = '삭제됨';
     toastFn('🗑️ 클로 열쇠 삭제 완료');
+  };
+
+  $('#clawBrevoSaveBtn').onclick = async () => {
+    const sender = $('#clawBrevoSender').value.trim();
+    const key = $('#clawBrevoKey').value.trim();
+    const stEl = $('#clawBrevoStatus');
+    if (!sender || !key) { stEl.textContent = '⚠️ 발신 이메일 주소와 Brevo API Key를 모두 입력해 주세요.'; return; }
+    stEl.textContent = '📨 Brevo API 키 확인 중…';
+    const check = await verifyBrevoKey(key, { store: hk.store });
+    if (!check.ok) {
+      stEl.textContent = '❌ ' + check.error;
+      return;
+    }
+    saveSecrets({ brevoSender: sender, brevoKey: key }, hk.store);
+    stEl.textContent = `✅ 연결 완료! 발신 주소: ${sender}`;
+    toastFn('📨 나이제한 우회 직접 발송 연결 완료!');
   };
 
   $('#clawCopyGasBtn').onclick = async () => {
@@ -991,6 +1113,8 @@ const api = {
   pushGitHubFile,
   createGitHubRepo,
   createGitHubIssue,
+  sendBrevoEmail,
+  verifyBrevoKey,
   callGmailBridge,
   buildMailtoUrl,
   parseEmailRequest,
