@@ -18,6 +18,7 @@ importScripts(
   './coding-narrative.js',
   './coding-skeleton.js',
   './coding-apex.js',
+  './jarvis-scratch-coder.js',
   './coding-mutant.js'
 );
 
