@@ -293,8 +293,8 @@ function solveCalculusText(raw){
   const t = String(raw || '').trim();
   if (!/(?:미분|도함수|미분계수|적분|정적분|부정적분)/.test(t)) return null;
 
-  // 4a. Definite Integral: "0부터 3까지 x^2 + 2x 정적분해줘" or "0에서 3까지 ..."
-  const defM = t.match(/(-?\d+(?:\.\d+)?)\s*(?:부터|에서)\s*(-?\d+(?:\.\d+)?)\s*까지\s*([0-9xX^+\-*/().\s]+?)\s*(?:을|를)?\s*(?:정?적분|적분)/);
+  // 4a. Definite Integral: "0부터 3까지 x^2 + 2x 정적분해줘" or "0에서 3.14159까지 sin(x) 정적분"
+  const defM = t.match(/(-?\d+(?:\.\d+)?)\s*(?:부터|에서)\s*(-?\d+(?:\.\d+)?)\s*까지\s*([0-9a-zA-Z^+\-*/().\s]+?)\s*(?:을|를)?\s*(?:정?적분|적분)/);
   if (defM) {
     const a = Number(defM[1]), b = Number(defM[2]);
     const expr = defM[3].trim();
@@ -325,10 +325,11 @@ function solveCalculusText(raw){
     .replace(/^(?:자비스\s*)?/, '')
     .replace(/x\s*=\s*-?\d+(?:\.\d+)?\s*(?:에서의?|일\s*때의?)?/gi, '')
     .replace(/함수\s*f\(x\)\s*=\s*/i, '')
-    .replace(/y\s*=\s*/i, '');
+    .replace(/y\s*=\s*/i, '')
+    .trim();
 
   if (/(?:미분|도함수|미분계수)/.test(cleaned)) {
-    const exprM = cleaned.match(/([0-9xX^+\-*/().\s]+|(?:sin|cos|tan|exp|ln)\s*\([^)]+\)(?:\s*[+\-]\s*[0-9xX^+\-*/().\s]+)*)\s*(?:을|를|의)?\s*(?:미분|도함수|미분계수)/i);
+    const exprM = cleaned.match(/^([0-9a-zA-Z^+\-*/().\s]+?)\s*(?:을|를|의)?\s*(?:미분|도함수|미분계수)/i);
     if (!exprM) return null;
     const expr = exprM[1].trim();
     const coeffs = extractPolynomialCoeffs(expr, 7);
