@@ -66,7 +66,7 @@ function runStdinNode(stdinJsCode, rawStdin){
 }
 
 (async () => {
-  console.log('=== Omega-Genesis v9 (v20.46) All-5-Axes Verification & Holdout Suite ===');
+  console.log('=== Omega-Genesis v9 (v20.47) All-5-Axes Verification & Holdout Suite ===');
 
   // 1. Axis 5: 1,234,670-Param PyTorch-to-JS Exact Parity (< 1e-6) & 6,037,356 3-Brain Capacity
   assert.strictEqual(skelPayload.schema, 9);
@@ -180,12 +180,12 @@ YES`;
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('<script src="coding-skeleton.js"></script>'), 'index.html must load coding-skeleton.js');
-  assert.ok(html.includes("const JVS_VER='20.46'"), 'JVS_VER must be 20.46');
+  assert.ok(html.includes("const JVS_VER='20.47'"), 'JVS_VER must be 20.47');
 
   const start = html.indexOf('async function brain(text){');
   const end = html.indexOf('\nfunction selfTest(){', start);
   const ctx = vm.createContext({
-    JVS_VER: '20.46',
+    JVS_VER: '20.47',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
@@ -228,7 +228,7 @@ YES`;
 
   const brainBj = await ctx.brain(bjPrompt);
   assert.ok(brainBj.reply.includes('stdin→stdout'), 'brain() must return Baekjoon stdin->stdout block');
-  console.log('  [PASS] 6. Zero-eval Security, Worker, SW & index.html brain() v20.46 End-to-End Verified');
+  console.log('  [PASS] 6. Zero-eval Security, Worker, SW & index.html brain() v20.47 End-to-End Verified');
 
   console.log('ALL OMEGA-GENESIS V9 TESTS PASSED!');
 })();

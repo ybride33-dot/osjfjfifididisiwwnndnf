@@ -17,6 +17,7 @@ importScripts(
   './coding-architect.js',
   './coding-narrative.js',
   './coding-skeleton.js',
+  './coding-apex.js',
   './coding-mutant.js'
 );
 

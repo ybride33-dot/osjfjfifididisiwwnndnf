@@ -1362,7 +1362,7 @@ function planGrandmasterProgram(prompt){
     samples
   });
 
-  if (/다익스트라|dijkstra|가중치.*최단\s*(?:거리|경로)/i.test(t)) {
+  if (/다익스트라|dijkstra|가중치.*최단\s*(?:거리|경로)/i.test(t) && !/플로이드|floyd|벨만|bellman|음수\s*(?:가중치|간선|비용|사이클)|모든\s*(?:정점|도시)\s*쌍/i.test(t)) {
     return make('GM_DIJKSTRA_DIST', ['n', 'edges', 'src'], [[4, [[0,1,4],[0,2,1],[2,1,2],[1,3,1],[2,3,5]], 0]]);
   }
   if (/위상\s*정렬|topological\s*sort|선후\s*관계.*순서/i.test(t)) {
