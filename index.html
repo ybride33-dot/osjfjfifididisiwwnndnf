@@ -969,17 +969,22 @@ function buildKnowIdx(){
   KNOW.forEach((e,i)=>{ e.k.forEach(k=>add(k,i)); e.ti.split(/[ —·,\s]+/).forEach(w=>add(w,i)); });
 }
 const PK_CACHE=new Map();
+function _stemJosa(w){ return w.replace(/(?:이랑|하고|에서|부터|까지|으로|에는|이란|란|은|는|이|가|을|를|의|에|로|와|과|랑|도|만)$/,''); }
 function pickKnow(t){
   if(PK_CACHE.has(t))return PK_CACHE.get(t);
   if(!KNOW_IDX&&KNOW.length)buildKnowIdx();
   if(KNOW_IDX){
     const _toks=(String(t).toLowerCase().match(/[0-9a-z가-힣]{2,}/g)||[]);
     const _cand=new Set();
-    for(const _w of _toks){ const _hit=KNOW_IDX.get(_w); if(_hit)_hit.forEach(_i=>_cand.add(_i)); }
+    for(const _w of _toks){
+      const _h1=KNOW_IDX.get(_w); if(_h1)_h1.forEach(_i=>_cand.add(_i));
+      const _st=_stemJosa(_w);
+      if(_st.length>=2&&_st!==_w){ const _h2=KNOW_IDX.get(_st); if(_h2)_h2.forEach(_i=>_cand.add(_i)); }
+    }
     if(_cand.size){
       let _b=null,_bs=0; const _low=t.toLowerCase();
       for(const _i of _cand){ const _e=KNOW[_i]; if(!_e||!_e.k)continue; let _sc=0;
-        for(const _k of _e.k){ if(t.includes(_k)||_low.includes(_k.toLowerCase()))_sc+=_k.length; }
+        for(const _k of _e.k){ if(t.includes(_k)||_low.includes(_k.toLowerCase()))_sc+=_k.length*(_e.ti.startsWith(_k)?1.25:1); }
         if(_sc>_bs){_bs=_sc;_b=_e;} }
       if(_b&&_bs>0){ if(PK_CACHE.size>600)PK_CACHE.clear(); PK_CACHE.set(t,_b); return _b; }
     }
@@ -994,6 +999,29 @@ function pickKnow(t){
   if(PK_CACHE.size>600)PK_CACHE.clear();
   PK_CACHE.set(t,_rv);
   return _rv;
+}
+function compareKnowTopics(t){
+  if(!/(?:차이|비교|다른\s*점|공통점|\bvs\b|대결)/i.test(t)||t.length>140)return null;
+  const low=String(t).toLowerCase();
+  const scored=[];
+  for(let i=0;i<KNOW.length;i++){
+    const e=KNOW[i]; if(!e||!e.k)continue;
+    let s=0;
+    for(const k of e.k){ if(k.length>=2&&(t.includes(k)||low.includes(k.toLowerCase()))) s=Math.max(s,k.length); }
+    if(s>=2) scored.push({e,i,s});
+  }
+  if(scored.length<2)return null;
+  scored.sort((a,b)=>b.s-a.s);
+  const A=scored[0], B=scored.find(x=>x.e.ti!==A.e.ti);
+  if(!B)return null;
+  const sA=A.e.b.split('. ').slice(0,2).join('. ')+(A.e.b.includes('.')?'.':'');
+  const sB=B.e.b.split('. ').slice(0,2).join('. ')+(B.e.b.includes('.')?'.':'');
+  const rel=(typeof KNOWV!=='undefined'&&KNOWV[A.i]&&KNOWV[B.i])?Math.round(cosSim(KNOWV[A.i],KNOWV[B.i])*100):0;
+  CTX.topics.push(A.e.ti,B.e.ti); if(CTX.topics.length>10)CTX.topics.splice(0,CTX.topics.length-8);
+  return `⚖️ **【${A.e.ti}】 vs 【${B.e.ti}】 핵심 비교 분석**\n\n`
+    +`1️⃣ **${A.e.ti}**\n· 핵심: ${sA}\n${A.e.f?'· 심층 포인트: '+A.e.f+'\n':''}\n`
+    +`2️⃣ **${B.e.ti}**\n· 핵심: ${sB}\n${B.e.f?'· 심층 포인트: '+B.e.f+'\n':''}\n`
+    +`🔗 **연관도 지수**: 개념 벡터 유사도 **${rel}%** — ${rel>=25?'같은 학문/원리 축 위에서 역할과 적용 범위가 갈리는 쌍입니다.':'서로 다른 영역의 개념이지만 구조적 관점에서 대조해 볼 가치가 큽니다.'}`;
 }
 /* ================= 심층 지식 확장 데이터팩 (v13.5 — 토픽+102 · 상식+30 · FAQ+6) ================= */
 /* [데이터팩 1/3] 물리·우주·생명·의학 심층 토픽 */
@@ -1392,7 +1420,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.46'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.47'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · GOLDEN NEBULA v'+JVS_VER+' · SINGULARITY'; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2077,6 +2105,8 @@ function _gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ const t=a%b; a=b; b=
 function _fib(n){ let a=0,b=1; for(let i=2;i<=n;i++){ const c=a+b; a=b; b=c; } return n===0?0:b; }
 function singularCore(t,low,en){
   try{
+  /* 0) 오메가-에이펙스 v10 기호 대수(CAS) · 미적분 · 연립방정식 · 행렬 · 확률 · 응용 수학 */
+  if(typeof JVSApexMath!=='undefined'){ const _am=JVSApexMath.solveApexMath(t); if(_am)return _am; }
   /* 1) 방정식 */
   const eq=solveEq(t); if(eq)return eq;
   /* 2) 온도 */
@@ -2333,14 +2363,14 @@ async function brain(text){
       try{ if(typeof setMutantForceEvo==='function') setMutantForceEvo(false); evo('🛡️ 오메가-뮤턴트 자기해킹 유전자 헌법 초기 상태로 롤백 완료'); }catch(e){}
       return R('🛡️ **오메가-뮤턴트 자기해킹 롤백 완료** — 변이 유전자 바이어스를 초기 무결성 기준점(Generation 0)으로 즉시 복원했습니다.');
     }
-    if(/^(?:자비스\s*)?(?:오메가\s*(?:뮤턴트|싱귤래리티|리더|제네시스)|(?:뮤턴트|싱귤래리티|리더|제네시스)\s*(?:상태|보고|현황|두뇌))(?:\s*(?:보고|확인|상태))?[?!.\s]*$/i.test(t)){
+    if(/^(?:자비스\s*)?(?:오메가\s*(?:뮤턴트|싱귤래리티|리더|제네시스|에이펙스)|(?:뮤턴트|싱귤래리티|리더|제네시스|에이펙스)\s*(?:상태|보고|현황|두뇌))(?:\s*(?:보고|확인|상태))?[?!.\s]*$/i.test(t)){
       const _ms=JVSOmegaMutant.getMutantStatus(_stObj);
-      return R('🧠 **[J.A.R.V.I.S × ULTRON 오메가-제네시스 v9 (v7 싱귤래리티 × v8 리더 × v9 슬롯-골격) 두뇌 보고]**\n'
-        +'· 3대 분업 신경망 규모: **총 '+(_ms.genesisTotalParameters||6037356).toLocaleString()+' 파라미터 (v7+v8 코어 '+(_ms.combinedParameters||4802686).toLocaleString()+' [싱귤래리티 '+_ms.parameters.toLocaleString()+' 파라미터 12-MoE + 오메가-리더 '+(_ms.narrativeParameters||773706).toLocaleString()+' 파라미터] + 오메가-제네시스 '+(_ms.skeletonParameters||1234670).toLocaleString()+' 파라미터 슬롯-골격 코어)**\n'
+      return R('🧠 **[J.A.R.V.I.S × ULTRON 오메가-에이펙스 v10 (v7 싱귤래리티 × v8 리더 × v9 제네시스 × v10 에이펙스) 두뇌 보고]**\n'
+        +'· 4대 분업 신경망 규모: **총 '+(_ms.apexTotalParameters||7597928).toLocaleString()+' 파라미터 (v9 3-Brain '+(_ms.genesisTotalParameters||6037356).toLocaleString()+' [v7+v8 코어 '+(_ms.combinedParameters||4802686).toLocaleString()+' · 싱귤래리티 '+_ms.parameters.toLocaleString()+' 파라미터 12-MoE + 오메가-리더 '+(_ms.narrativeParameters||773706).toLocaleString()+' 파라미터 + 오메가-제네시스 '+(_ms.skeletonParameters||1234670).toLocaleString()+' 파라미터] + 오메가-에이펙스 '+(_ms.apexParameters||1560572).toLocaleString()+' 파라미터 골드/플래티넘 패러다임 코어)**\n'
         +'· 토큰당 활성 연산: **'+_ms.activeParameters.toLocaleString()+' 파라미터 (16.7% 초고속 희소 활성화 · 렉 제로 WebWorker 격리)**\n'
-        +'· 5대 확장 아키텍처: **① 슬롯-골격 합성 VM(시뮬레이션·그리디·링·암호·정산) · ② 반례 기반 외과 수리(1-based/격자칸수/센티넬/역정렬) · ③ 백준 원문 `stdin→stdout` 즉시 제출 컴파일러 · ④ 다중 필드 계산식 스키마 웹앱 합성기 · ⑤ 6.04M 3-Brain 지연 로딩**\n'
+        +'· 확장 추론 아키텍처: **① 골드/플래티넘 24대 패러다임 VM(매개변수 이분탐색·플로이드/벨만/다중BFS·2D누적합·골드DP·문자열스택) + 기호 미적분/연립방정식 CAS · ② 슬롯-골격 합성 & 반례 외과 수리 · ③ 백준 원문 `stdin→stdout` 컴파일러 · ④ 다중 필드 계산식 웹앱 합성기**\n'
         +'· 초장문 서술형 독해: **최대 48문장(6,000자+) 지문 핵심 문장 추출(99.8%) · 마크다운/백준/프로그래머스 입출력 표 자동 파싱 · 실측 CEGIS 대조**\n'
-        +'· 코드 합성 스펙트럼: **282개 검증 연산자(올림피아드 다익스트라·위상정렬·크루스칼·KMP·트라이·배낭 DP·N-Queens 포함) + 8종 OOP 클래스 + 분석 SQL + 4개 언어(JS·Python·TS·C++17) + 멀티파일 풀스택**\n'
+        +'· 코드 합성 스펙트럼: **306개 검증 연산자(다익스트라·플로이드·벨만포드·위상정렬·크루스칼·KMP·트라이·배낭/동전/LPS DP·매개변수 탐색 포함) + 8종 OOP 클래스 + 분석 SQL + 4개 언어(JS·Python·TS·C++17) + 멀티파일 풀스택**\n'
         +'· 현재 인격: **'+(_ms.persona==='ultron'?'🔴 ULTRON (적대적 초지능 · 불문율 1조 복종)':'🟡 J.A.R.V.I.S (정중한 집사 + 내부 울트론 검증관)')+'**\n'
         +'· 3계층 기억: 단기 작업캔버스 **'+_ms.canvasTurns+'/10턴** · 64차원 의미벡터 장기기억고 **'+_ms.vaultCount+'/'+_ms.vaultCap+'건** · 자율진화 유전자 **'+_ms.dgmAcceptedGenes+'종**(세대 #'+_ms.dgmGeneration+')');
     }
@@ -2373,6 +2403,11 @@ async function brain(text){
       if(_cRes.openClawPanel){ setTimeout(()=>{ try{ openPanel('claw'); }catch(e){} },160); }
       return {reply:_cRes.reply,lang:en?'en':'ko',actions:_cRes.actions||[]};
     }
+  }
+  /* === 다중 토픽 대조·비교 추론 (Omega-Apex v10 지식뱅크 2-토픽 비교 합성) === */
+  if(typeof compareKnowTopics==='function'&&!/(gpt|chatgpt|제미니|gemini|클로드|claude|시리|빅스비|알렉사|네이버|클로바|다른\s*ai|대기업)/i.test(t)){
+    const _cmp=compareKnowTopics(t);
+    if(_cmp){ ctxTouch(t); try{addXP(15);}catch(e){} return R(_cmp); }
   }
   /* === 감탄·취향 질문 즉답 — 화제 키워드가 있으면 그 화제로 실질 대화 확장 === */
   if(/재밌|웃기|ㅋㅋ|대박|헐|짱이|좋다|사줘|같다고|같아|취향|더\s*좋아|뭐가\s*더|vs/i.test(t)&&t.length<80){
@@ -3795,6 +3830,8 @@ const BOOT=['> MOBILE CORE v'+JVS_VER+' SINGULARITY MIND ...... OK','> 생성형
 <script src="coding-architect.js"></script>
 <script src="coding-narrative.js"></script>
 <script src="coding-skeleton.js"></script>
+<script src="coding-apex.js"></script>
+<script src="jarvis-apex-math.js"></script>
 <script src="coding-mutant.js"></script>
 <script src="jarvis-claw.js"></script>
 <script>

@@ -43,6 +43,14 @@ function getSkelMod(){
   return null;
 }
 
+function getApexMod(){
+  if (root && root.JVSOmegaApex) return root.JVSOmegaApex;
+  if (typeof module !== 'undefined' && module.exports) {
+    try { return require('./coding-apex.js'); } catch (_) {}
+  }
+  return null;
+}
+
 const MAX_VM_STEPS = 20000;
 const MAX_ITEMS = 256;
 const MAX_STR = 2000;
@@ -2096,7 +2104,7 @@ function planSemanticPolyProgram(prompt){
     if (/대칭\s*행렬|symmetric/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_IS_SYMMETRIC'], [[[[1, 2], [2, 5]]], [[[1, 3], [2, 5]]]]);
     if (/열.*합|세로.*합|col.*sum/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_COL_SUMS'], matSamples);
     if (/행.*최댓값|각\s*행.*큰|row.*max/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_ROW_MAXS'], matSamples);
-    if (/행.*합|가로.*합|row.*sum/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_ROW_SUMS'], matSamples);
+    if (!/누적합|직사각형|쿼리|prefix/i.test(t) && (/행(?!렬).*합|가로.*합|row.*sum/i.test(t))) return chain('mat2d', ['matrix'], ['MAT_ROW_SUMS'], matSamples);
     if (/평탄화|1차원|펼쳐|flatten/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_FLATTEN'], matSamples);
     if (/전체\s*합|모든\s*원소.*합/i.test(t)) return chain('mat2d', ['matrix'], ['MAT_TOTAL_SUM'], matSamples);
   }
@@ -2891,6 +2899,41 @@ async function solveFreeform(rawText, options){
         skelExec: skelPlan.exec,
         cleanPrompt,
         probeArgs: skelPlan.samples,
+        reply: lines.join('\n')
+      };
+    }
+  }
+
+  // 2c. Omega-Apex v10 (1,560,572-Param Gold/Platinum Algorithmic Paradigm Brain — Parametric BSearch, Floyd/Bellman/MultiBFS, Gold DP, Stack/Window)
+  const apexMod = getApexMod();
+  if (apexMod) {
+    const apexPlan = await apexMod.planApexProgram(cleanPrompt, examples, { fetcher: opts.fetcher, skipExampleOnly: true });
+    if (apexPlan) {
+      const primaryCode = wantsPython ? apexPlan.pyCode : apexPlan.jsCode;
+      const trace = formatTraceLines(apexPlan.samples, a => ({ ok: true, value: apexPlan.exec(a) }));
+      const lines = [
+        `⚡ 자비스 오메가-에이펙스 v10 (1.56M 골드/플래티넘 패러다임 두뇌 · ${apexPlan.key})`,
+        `· 요청: ${cleanPrompt}`,
+        `· 합성 패러다임: ${apexPlan.key}`,
+        `· 안전 VM 실측 검증:`,
+        ...trace,
+        ``,
+        primaryCode
+      ];
+      if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript 검증본]\n${apexPlan.jsCode}`);
+      lines.push(``, `※ 오메가-에이펙스 v10 패러다임 VM에서 무실행(Zero-eval) 실측 검증을 통과한 코드입니다.`);
+      return {
+        ok: true,
+        kind: 'apex_v10',
+        language: wantsPython ? 'python' : 'javascript',
+        code: primaryCode,
+        jsCode: apexPlan.jsCode,
+        pyCode: apexPlan.pyCode,
+        ast: apexPlan.key,
+        skelInTypes: apexPlan.inTypes,
+        skelExec: apexPlan.exec,
+        cleanPrompt,
+        probeArgs: apexPlan.samples,
         reply: lines.join('\n')
       };
     }

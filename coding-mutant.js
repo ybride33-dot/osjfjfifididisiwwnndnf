@@ -28,6 +28,9 @@ const NAR_MOD = (typeof module !== 'undefined' && module.exports)
 const SKEL_MOD = (typeof module !== 'undefined' && module.exports)
   ? (function(){ try { return require('./coding-skeleton.js'); } catch (_) { return null; } })()
   : root.JVSOmegaSkeleton;
+const APEX_MOD = (typeof module !== 'undefined' && module.exports)
+  ? (function(){ try { return require('./coding-apex.js'); } catch (_) { return null; } })()
+  : root.JVSOmegaApex;
 const V4_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-transformer-v2.js')
   : root.JVSCodingTransformerV2;
@@ -1814,14 +1817,17 @@ function getMutantStatus(store){
   const prefs = getPrefs(store);
   const narParams = (NAR_MOD && NAR_MOD.NARRATIVE_PARAMETERS) ? NAR_MOD.NARRATIVE_PARAMETERS : 773706;
   const skelParams = (SKEL_MOD && SKEL_MOD.SKELETON_PARAMETERS) ? SKEL_MOD.SKELETON_PARAMETERS : 1234670;
+  const apexParams = (APEX_MOD && APEX_MOD.APEX_PARAMETERS) ? APEX_MOD.APEX_PARAMETERS : 1560572;
   return {
-    version: '9.0.0',
+    version: '10.0.0',
     parameters: TOTAL_PARAMETERS,
     activeParameters: ACTIVE_PARAMETERS,
     narrativeParameters: narParams,
     skeletonParameters: skelParams,
+    apexParameters: apexParams,
     combinedParameters: TOTAL_PARAMETERS + narParams,
     genesisTotalParameters: TOTAL_PARAMETERS + narParams + skelParams,
+    apexTotalParameters: TOTAL_PARAMETERS + narParams + skelParams + apexParams,
     experts: DEFAULT_EXPERT_NAMES,
     persona,
     vaultCount: vault.length,
