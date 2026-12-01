@@ -2421,7 +2421,8 @@ function planSemanticPolyProgram(prompt){
   if (/정규화|min.?max\s*norm|0.*1\s*사이로\s*스케일/i.test(tl)) {
     return chain('num_arr', ['values'], ['FL_MINMAX_NORM'], [[[10, 20, 30, 50]], [[-5, 0, 5]]]);
   }
-  if ((/실수|소수|소수점/.test(t) && /평균|중앙값|합계/.test(t)) || (/중앙값|평균/.test(t) && roundOp)) {
+  const isFloatSosu = /실수|소수점|부동\s*소수/.test(t) || (/소수/.test(t) && !/소수(?:만|인|들|이면서|이고|이며|이거나|가\s*아닌|\(prime\)|판별|개수)|1\s*부터|약수|정수\s*배열|자연수/.test(t));
+  if ((isFloatSosu && /평균|중앙값|합계/.test(t)) || (/중앙값|평균/.test(t) && roundOp)) {
     const baseOp = /중앙값|median/i.test(t) ? 'FL_MEDIAN' : (/합계|총합/.test(t) ? 'FL_SUM' : 'FL_MEAN');
     return chain('num_arr', ['values'], [baseOp, roundOp || 'FL_ROUND_2'], [[[1.25, 2.5, 3.75, 5.1]], [[10, 15, 22]]]);
   }
@@ -2949,13 +2950,17 @@ async function solveFreeform(rawText, options){
   function formatScratchReplyResult(scPlan, stageLabel){
     const primaryCode = wantsPython ? scPlan.pyCode : scPlan.jsCode;
     const trace = formatTraceLines(scPlan.probeArgs, a => ({ ok: true, value: scPlan.exec(a) }));
-    const engineTitle = (scPlan.engine === 'omega_scratch_decoder_v13' || scPlan.engine === 'omega_scratch_decoder_v12')
-      ? `오메가-스크래치 v13 · 1.66M 포인터·문법제약 토큰 디코더 (${scPlan.tokenCount}토큰 무템플릿 생성)`
-      : (scPlan.engine === 'dp_recurrence_v12' || scPlan.engine === 'stateful_fold_loop_v12')
-        ? `오메가-스크래치 v13 · 상태루프·점화식 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
-        : scPlan.engine === 'string_ast_synth_v13'
-          ? `오메가-스크래치 v13 · 문자열·구분자 AST 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
-          : `오메가-스크래치 v13 · 상향식 관측동치·STUN AST 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`;
+    const engineTitle = (scPlan.engine === 'omega_scratch_decoder_v14' || scPlan.engine === 'omega_scratch_decoder_v13' || scPlan.engine === 'omega_scratch_decoder_v12')
+      ? `오메가-스크래치 v14 · 1.66M 다중논리·포인터 토큰 디코더 (${scPlan.tokenCount}토큰 무템플릿 생성)`
+      : scPlan.engine === 'boolean_clause_ast_v14'
+        ? `오메가-스크래치 v14 · N중 불리언 논리트리(AND/OR/NOT) 토큰 합성기 (${scPlan.tokenCount}토큰 무템플릿 조립)`
+        : scPlan.engine === 'compound_bool_io_v14'
+          ? `오메가-스크래치 v14 · 비트마스크 집합덮개 다중조건 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
+          : (scPlan.engine === 'dp_recurrence_v12' || scPlan.engine === 'stateful_fold_loop_v12')
+            ? `오메가-스크래치 v14 · 상태루프·점화식 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
+            : scPlan.engine === 'string_ast_synth_v13'
+              ? `오메가-스크래치 v14 · 문자열·구분자 AST 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
+              : `오메가-스크래치 v14 · 상향식 관측동치·STUN AST 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`;
     const lines = [
       `🧱 자비스 무(無)기반 코드 생성 (${engineTitle})`,
       `· 요청: ${cleanPrompt}`,
@@ -2986,11 +2991,13 @@ async function solveFreeform(rawText, options){
     };
   }
 
-  // 0s. Explicit From-Scratch Token/AST Generation Request ("무에서", "토큰 단위", "템플릿 없이")
-  if (scratchMod && /무에서|토큰\s*단위|토큰\s*생성|템플릿\s*없이|처음부터\s*한\s*줄씩/.test(raw)) {
-    const scExplicit = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
+  // 0s. Explicit From-Scratch Request OR Multi-Clause Boolean Condition (A and B / A and B and C / (A or B) and C)
+  const scratchInputPrompt = (extracted && extracted.prompt ? extracted.prompt : cleanPrompt);
+  const hasMultiClauseSpec = Boolean(scratchMod && scratchMod.parseMultiClauseSpec && (scratchMod.parseMultiClauseSpec(scratchInputPrompt) || scratchMod.parseMultiClauseSpec(cleanPrompt)));
+  if (scratchMod && (hasMultiClauseSpec || /무에서|토큰\s*단위|토큰\s*생성|템플릿\s*없이|처음부터\s*한\s*줄씩/.test(raw))) {
+    const scExplicit = await scratchMod.solveScratch(scratchInputPrompt, examples, { fetcher: opts.fetcher });
     if (scExplicit && scExplicit.ok) {
-      return formatScratchReplyResult(scExplicit, 'scratch_v11_explicit');
+      return formatScratchReplyResult(scExplicit, hasMultiClauseSpec ? 'scratch_v14_multiclause' : 'scratch_v11_explicit');
     }
   }
 
@@ -3153,9 +3160,9 @@ async function solveFreeform(rawText, options){
     }
   }
 
-  // 2d. Omega-Scratch v11 (1,554,507-Param Autoregressive Token-by-Token Cross-Attention Decoder) — Unseen Compositional Multi-Condition Generation
-  if (scratchMod && scratchMod.isScratchCompositionalPrompt(cleanPrompt)) {
-    const scPlan = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
+  // 2d. Omega-Scratch v14 (1,663,846-Param Multi-Clause Pointer Cross-Attention Decoder) — Unseen Compositional Multi-Condition Generation
+  if (scratchMod && (scratchMod.isScratchCompositionalPrompt(scratchInputPrompt) || scratchMod.isScratchCompositionalPrompt(cleanPrompt))) {
+    const scPlan = await scratchMod.solveScratch(scratchInputPrompt, examples, { fetcher: opts.fetcher });
     if (scPlan && scPlan.ok) {
       return formatScratchReplyResult(scPlan, 'scratch_v11');
     }
@@ -3240,6 +3247,18 @@ async function solveFreeform(rawText, options){
         const scConcise = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
         if (scConcise && scConcise.ok && (scConcise.engine === 'dp_recurrence_v12' || scConcise.tokenCount <= 5)) {
           return formatScratchReplyResult(scConcise, 'scratch_v11_io');
+        }
+      }
+      // Occam's Razor on I/O Array Subsequence: prefer value-consistent compound boolean filter (A and B / A and B and C) over positional ARR_DROP/ARR_TAKE overfit!
+      const selAstStr = String((res.ast || (res.omegaTokens && res.omegaTokens.join(' ')) || (res.selected && (res.selected.pretty || res.selected.ast || res.selected.js || (Array.isArray(res.selected.tokens) ? res.selected.tokens.join(' ') : '')))) || '');
+      const omegaPositionalOverfit = Array.isArray(examples) && examples.length >= 2
+        && !/앞.*제외|뒤.*제외|슬라이스|자르|건너뛰|인덱스|번째/.test(cleanPrompt)
+        && (/\bARR_(?:DROP|TAKE|SLICE)\b/.test(selAstStr) || /\.slice\s*\(/.test(selAstStr));
+      if (omegaPositionalOverfit && scratchMod && scratchMod.synthesizeCompoundFilterByIO) {
+        const boolIO = scratchMod.synthesizeCompoundFilterByIO(examples);
+        if (boolIO && boolIO.ok) {
+          const scIO = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
+          if (scIO && scIO.ok) return formatScratchReplyResult(scIO, 'scratch_v14_io');
         }
       }
       // If user gave explicit examples that Omega functional AST could not satisfy (or overfit while ignoring 2nd arg `b`), run Repair -> ParamPipeline -> PolyVM -> Scratch v13!
@@ -3432,18 +3451,24 @@ async function solveFreeform(rawText, options){
     const s = SYNTH_MOD.synthesizeFromExamples(effectiveExamples, { maxSize:5, maxEvals:5000 });
     if (!s.error && s.matches.length > 0) {
       const top = s.matches[0];
-      const pyCode = compileOmegaToPython(top.parsed || top.tokens);
-      const primaryCode = (wantsPython && pyCode) ? pyCode : top.js;
-      return {
-        ok:true,
-        kind:'symbolic_fallback',
-        language: (wantsPython && pyCode) ? 'python' : 'javascript',
-        code: primaryCode,
-        jsCode: top.js,
-        pyCode,
-        ast: top.ast,
-        reply: `🧩 자비스 기호 합성 (${effectiveExamples.length}/${effectiveExamples.length} 예제 통과)\n· AST: ${top.ast}\n\n${primaryCode}\n\n※ 무실행 안전 AST VM에서 검증되었습니다.`
-      };
+      const topDropsPositional = Array.isArray(examples) && examples.length >= 2
+        && !/앞.*제외|뒤.*제외|슬라이스|자르|건너뛰|인덱스|번째/.test(cleanPrompt)
+        && Array.isArray(top.tokens) && top.tokens.some(tk => /^ARR_(?:DROP|TAKE|SLICE)$/.test(tk))
+        && Boolean(scratchMod && scratchMod.synthesizeCompoundFilterByIO && scratchMod.synthesizeCompoundFilterByIO(examples));
+      if (!topDropsPositional) {
+        const pyCode = compileOmegaToPython(top.parsed || top.tokens);
+        const primaryCode = (wantsPython && pyCode) ? pyCode : top.js;
+        return {
+          ok:true,
+          kind:'symbolic_fallback',
+          language: (wantsPython && pyCode) ? 'python' : 'javascript',
+          code: primaryCode,
+          jsCode: top.js,
+          pyCode,
+          ast: top.ast,
+          reply: `🧩 자비스 기호 합성 (${effectiveExamples.length}/${effectiveExamples.length} 예제 통과)\n· AST: ${top.ast}\n\n${primaryCode}\n\n※ 무실행 안전 AST VM에서 검증되었습니다.`
+        };
+      }
     }
   }
   if (Array.isArray(examples) && examples.length > 0 && scratchMod) {

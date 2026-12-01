@@ -48,7 +48,7 @@ function bootIndexBrainContext() {
   };
 
   const sandbox = vm.createContext({
-    JVS_VER: '20.50',
+    JVS_VER: '20.51',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
@@ -93,7 +93,7 @@ function bootIndexBrainContext() {
 }
 
 (async () => {
-  console.log('=== Omega-Scratch v13 (v20.50) Numeric+String Token Decoder, Hetero-Permuter & Occam Loop Suite ===');
+  console.log('=== Omega-Scratch v14 (v20.51) Multi-Clause (A & B & C) Decoder, Boolean AST & Bitmask I/O Suite ===');
 
   // 1. Security & Zero-Template Invariants
   const scratchSrc = fs.readFileSync(path.join(ROOT, 'jarvis-scratch-coder.js'), 'utf8');
@@ -103,22 +103,22 @@ function bootIndexBrainContext() {
   assert.strictEqual(/while\s+n\s*>\s*1:/.test(scratchSrc), false, 'No pre-baked Collatz template strings in JS');
   console.log('  [PASS] 1. Zero eval / Zero new Function / Zero Pre-Baked Loop Templates Verified');
 
-  // 2. 1,661,027-Param OmegaScratchDecoderV13 PyTorch-to-JS Parity (< 1e-5) & 9,258,955 5-Brain Accounting
+  // 2. 1,663,846-Param OmegaScratchDecoderV14 PyTorch-to-JS Parity (< 1e-5) & 9,261,774 5-Brain Accounting
   const model = await SCRATCH.loadScratchModel({ weightsJson: scratchPayload });
-  assert.strictEqual(model.schema, 13);
-  assert.strictEqual(model.meta.parameters, 1661027);
-  assert.strictEqual(SCRATCH.SCRATCH_PARAMETERS, 1661027);
+  assert.strictEqual(model.schema, 14);
+  assert.strictEqual(model.meta.parameters, 1663846);
+  assert.strictEqual(SCRATCH.SCRATCH_PARAMETERS, 1663846);
   const probe = model.meta.parity_probe;
   const beams = SCRATCH.beamGenerateTokens(model, probe.prompt, 1);
   assert.ok(Math.abs(beams[0].firstStepTopLogit - probe.first_tok_logit) < 1e-4, 'First-step logit parity must be < 1e-4');
   assert.deepStrictEqual(beams[0].slots, probe.extracted_slots, 'Pointer slot extraction must match PyTorch');
-  assert.deepStrictEqual(beams[0].rawTokens, probe.generated_tokens, 'Full raw pointer-token sequence must match PyTorch 100%');
+  assert.deepStrictEqual(beams[0].rawTokens, probe.generated_tokens, 'Full 3-clause raw pointer-token sequence must match PyTorch 100%');
 
   const st = MUTANT.getMutantStatus();
   assert.strictEqual(st.apexTotalParameters, 7597928, 'Backward-compatible 4-brain count preserved');
-  assert.strictEqual(st.scratchParameters, 1661027);
-  assert.strictEqual(st.scratchTotalParameters, 9258955);
-  console.log('  [PASS] 2. 1,661,027-Param Numeric+String Pointer Decoder Parity & 9,258,955 5-Brain Scale');
+  assert.strictEqual(st.scratchParameters, 1663846);
+  assert.strictEqual(st.scratchTotalParameters, 9261774);
+  console.log('  [PASS] 2. 1,663,846-Param Multi-Clause Pointer Decoder Parity & 9,261,774 5-Brain Scale');
 
   // 3. Pointer-Copy Arbitrary Constants + String/Email Masking + Helper Decomposition + Korean Postposition Subtraction
   const compositionalCases = [
@@ -172,7 +172,7 @@ function bootIndexBrainContext() {
   for (const tc of compositionalCases) {
     const res = await SCRATCH.solveScratch(tc.prompt, null, { weightsJson: scratchPayload });
     assert.ok(res && res.ok, `Must generate from scratch for: ${tc.prompt}`);
-    assert.strictEqual(res.engine, 'omega_scratch_decoder_v13');
+    assert.strictEqual(res.engine, 'omega_scratch_decoder_v14');
     const vmOut = res.exec(tc.args);
     const jsOut = JSON.parse(JSON.stringify(runCompiledJS(res.jsCode, tc.args)));
     assert.deepStrictEqual(vmOut, tc.expected, `Python AST VM mismatch on ${tc.prompt}`);
@@ -237,30 +237,101 @@ function bootIndexBrainContext() {
   assert.strictEqual(runCompiledJS(stunRes.jsCode, [9]), 26);
   console.log('  [PASS] 4. Occam Recurrence, Base-K Fold, String I/O AST, Hetero Arg-Swap & Quoted CSV Verified');
 
-  // 5. End-to-End index.html brain(), SW 110, JVS_VER 20.50 & Honest OOD Boundary
+  // 5. Multi-Clause Boolean Conditions (A & B, A & B & C, A & B & C & D & E, (A or B) & not C, String 3-Clause, Scalar Bool & Pure-I/O Set-Cover)
+  const multiClauseCases = [
+    {
+      // Neural 3-clause A and B and C with pointer slots [10, 3]
+      prompt: '정수 배열 a에서 10보다 크고 짝수이면서 3의 배수인 원소만 골라 리스트로 반환하는 함수 짜줘',
+      args: [[6, 12, 15, 18, 20, 24]],
+      expected: [12, 18, 24],
+      expectEngine: 'omega_scratch_decoder_v14'
+    },
+    {
+      // Former v13 failure A3 ("10보다 큰 대칭수 최댓값") + 3rd odd clause!
+      prompt: '정수 배열 a의 원소 중에서 10보다 크고 대칭수이면서 홀수인 수만 골라 최댓값을 구하는 함수 짜줘',
+      args: [[9, 121, 45, 343, 484, 88]],
+      expected: 343,
+      expectEngine: 'omega_scratch_decoder_v14'
+    },
+    {
+      // 5-Clause Unbounded Boolean Conjunction (A and B and C and D and E)
+      prompt: '정수 배열 a에서 10보다 크고 500보다 작으면서 홀수이고 대칭수이며 3의 배수가 아닌 원소만 골라 리스트로 반환하는 함수 짜줘',
+      args: [[7, 11, 22, 33, 101, 111, 131, 505]],
+      expected: [11, 101, 131],
+      expectEngine: 'boolean_clause_ast_v14'
+    },
+    {
+      // Parenthesized (A or B) and not C precedence + prime-vs-float '소수' disambiguation
+      prompt: '1부터 n까지 자연수 중에서 (3의 배수이거나 5의 배수)이면서 15의 배수가 아닌 수들의 합계를 구하는 함수 짜줘',
+      args: [20],
+      expected: 83
+    },
+    {
+      // Prime sum ('소수' + '합계') must NEVER hijack to float FL_SUM!
+      prompt: '정수 배열 a에서 소수이면서 10보다 큰 수만 골라 합계를 구하는 함수 짜줘',
+      args: [[2, 7, 11, 12, 13, 15, 19]],
+      expected: 43
+    },
+    {
+      // String 3-Clause A and B and C
+      prompt: '문자열 s에서 영문자이면서 모음이 아니고 소문자인 글자만 골라 대문자로 바꾼 뒤 하이픈으로 연결해 반환하는 함수 짜줘',
+      args: ['Jarvis AI 2026!'],
+      expected: 'R-V-S'
+    },
+    {
+      // MIN0 + is_square 3-Clause
+      prompt: '정수 배열 a에서 완전제곱수이면서 짝수이고 10보다 큰 원소들의 최솟값을 구하는 함수 짜줘',
+      args: [[4, 9, 16, 25, 36, 64]],
+      expected: 16
+    }
+  ];
+
+  for (const mc of multiClauseCases) {
+    const fRes = await FREE.solveFreeform(mc.prompt, { fetcher: mockFetch });
+    assert.ok(fRes && fRes.ok, `Multi-clause solveFreeform failed on: ${mc.prompt}`);
+    if (mc.expectEngine) assert.strictEqual(fRes.engine, mc.expectEngine);
+    assert.deepStrictEqual(runCompiledJS(fRes.jsCode, mc.args), mc.expected, `Mismatch on multi-clause: ${mc.prompt}`);
+  }
+
+  // Scalar 3-clause boolean check ("정수 n이 10보다 크고 소수이면서 회문수인지 판별")
+  const scalarBoolRes = await FREE.solveFreeform('정수 n이 10보다 크고 소수이면서 회문수인지 판별하는 함수 짜줘', { fetcher: mockFetch });
+  assert.ok(scalarBoolRes && scalarBoolRes.ok);
+  assert.deepStrictEqual([7, 11, 121, 131].map(v => runCompiledJS(scalarBoolRes.jsCode, [v])), [false, true, false, true]);
+
+  // Pure I/O 3-clause Bitmask Set-Cover Discovery (NO Korean rule hint — discovers x > 10 and is_prime(x) and is_palin(x)!)
+  const pureIO3 = await FREE.solveFreeform(
+    '입출력 예시를 만족하는 함수를 작성해줘 | [{"args":[[2,7,11,13,22,101,121,131]],"output":[11,101,131]},{"args":[[3,5,17,33,151,181,202]],"output":[151,181]}]',
+    { fetcher: mockFetch }
+  );
+  assert.ok(pureIO3 && pureIO3.ok);
+  assert.strictEqual(pureIO3.engine, 'compound_bool_io_v14');
+  assert.deepStrictEqual(runCompiledJS(pureIO3.jsCode, [[5, 191, 242, 313, 323]]), [191, 313]);
+  console.log('  [PASS] 5. Multi-Clause (A & B & C / 5-Clause / (A|B)&!C / String 3-Clause / Pure-I/O Set-Cover) Verified');
+
+  // 6. End-to-End index.html brain(), SW 111, JVS_VER 20.51 & Honest OOD Boundary
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-110'"), 'SW CV must be jarvis-v4-single-110');
+  assert.ok(swSrc.includes("const CV='jarvis-v4-single-111'"), 'SW CV must be jarvis-v4-single-111');
   assert.ok(swSrc.includes("'./jarvis-scratch-coder.js'"), 'SW must precache jarvis-scratch-coder.js');
-  assert.ok(htmlSrc.includes("const JVS_VER='20.50'"), 'index.html JVS_VER must be 20.50');
+  assert.ok(htmlSrc.includes("const JVS_VER='20.51'"), 'index.html JVS_VER must be 20.51');
 
   const ctx = bootIndexBrainContext();
   const statusReply = await ctx.brain('자비스 오메가 스크래치 보고');
-  assert.ok(statusReply.reply.includes('9,258,955'), 'Status must report 9,258,955 5-brain parameters');
-  assert.ok(statusReply.reply.includes('1,661,027'), 'Status must report 1,661,027 v13 decoder parameters');
-  assert.ok(statusReply.reply.includes('95.7%'), 'Status must report exact measured post-Int8 unseen Pass@1 95.7%');
+  assert.ok(statusReply.reply.includes('9,261,774'), 'Status must report 9,261,774 5-brain parameters');
+  assert.ok(statusReply.reply.includes('1,663,846'), 'Status must report 1,663,846 v14 decoder parameters');
+  assert.ok(statusReply.reply.includes('85.3%'), 'Status must report exact measured post-Int8 unseen Pass@1 85.3%');
 
-  const e2eScratch = await ctx.brain('파이썬으로 정수 배열 a의 원소 중에서 97의 배수만 골라 3배 한 뒤 2026을 더해서 리스트로 모아 반환하는 함수 짜줘');
-  assert.ok(e2eScratch.reply.includes('오메가-스크래치 v13'), 'Must route pointer-slot prompt to Omega-Scratch v13');
-  assert.ok(e2eScratch.reply.includes('97') && e2eScratch.reply.includes('2026'), 'Must emit arbitrary constants 97 and 2026 via pointer slots');
+  const e2eScratch = await ctx.brain('파이썬으로 정수 배열 a에서 10보다 크고 대칭수이면서 홀수인 수만 골라 최댓값을 구하는 함수 짜줘');
+  assert.ok(e2eScratch.reply.includes('오메가-스크래치 v14'), 'Must route 3-clause prompt to Omega-Scratch v14');
+  assert.ok(e2eScratch.reply.includes('is_palin') && e2eScratch.reply.includes('and'), 'Must emit multi-clause Python with is_palin and `and`');
   assert.ok(e2eScratch.actions.some(a => a.type === 'py_run'), 'Must attach live Pyodide execution button');
 
   const oodHonest = await ctx.brain('레드블랙트리 삭제 알고리즘 코드 짜줘');
   assert.ok(oodHonest.reply.includes('정직한 로컬 능력 경계 안내'), 'Unprogrammed OOD must honestly report capability boundary');
   assert.strictEqual(oodHonest.actions ? oodHonest.actions.length : 0, 0);
-  console.log('  [PASS] 5. End-to-End brain(), SW 110, JVS_VER 20.50 & Honest OOD Boundary Verified');
+  console.log('  [PASS] 6. End-to-End brain(), SW 111, JVS_VER 20.51 & Honest OOD Boundary Verified');
 
-  console.log('ALL OMEGA-SCRATCH V13 TESTS PASSED.');
+  console.log('ALL OMEGA-SCRATCH V14 TESTS PASSED.');
 })().catch(err => {
   console.error(err);
   process.exit(1);

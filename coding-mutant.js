@@ -1821,10 +1821,10 @@ function getMutantStatus(store){
   const narParams = (NAR_MOD && NAR_MOD.NARRATIVE_PARAMETERS) ? NAR_MOD.NARRATIVE_PARAMETERS : 773706;
   const skelParams = (SKEL_MOD && SKEL_MOD.SKELETON_PARAMETERS) ? SKEL_MOD.SKELETON_PARAMETERS : 1234670;
   const apexParams = (APEX_MOD && APEX_MOD.APEX_PARAMETERS) ? APEX_MOD.APEX_PARAMETERS : 1560572;
-  const scratchParams = (SCRATCH_MOD && SCRATCH_MOD.SCRATCH_PARAMETERS) ? SCRATCH_MOD.SCRATCH_PARAMETERS : 1661027;
+  const scratchParams = (SCRATCH_MOD && SCRATCH_MOD.SCRATCH_PARAMETERS) ? SCRATCH_MOD.SCRATCH_PARAMETERS : 1663846;
   const apexTot = TOTAL_PARAMETERS + narParams + skelParams + apexParams;
   return {
-    version: '13.0.0',
+    version: '14.0.0',
     parameters: TOTAL_PARAMETERS,
     activeParameters: ACTIVE_PARAMETERS,
     narrativeParameters: narParams,
