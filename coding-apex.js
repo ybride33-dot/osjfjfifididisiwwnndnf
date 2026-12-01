@@ -1427,12 +1427,56 @@ def solution(nums, k):
   }
 ];
 
+function permuteApexArgs(inTypes, args){
+  if (!Array.isArray(inTypes) || inTypes.length !== 2 || !Array.isArray(args) || args.length !== 2) return args;
+  const isArrT = t => t === 'num_arr' || t === 'str_arr' || t === 'mat2d';
+  const isNumT = t => t === 'num' || t === 'int' || t === 'float';
+  if (isArrT(inTypes[0]) && isNumT(inTypes[1]) && !Array.isArray(args[0]) && Array.isArray(args[1])) return [args[1], args[0]];
+  if (isNumT(inTypes[0]) && isArrT(inTypes[1]) && Array.isArray(args[0]) && !Array.isArray(args[1])) return [args[1], args[0]];
+  if (inTypes[0] === 'str' && isNumT(inTypes[1]) && typeof args[0] === 'number' && typeof args[1] === 'string') return [args[1], args[0]];
+  if (isNumT(inTypes[0]) && inTypes[1] === 'str' && typeof args[0] === 'string' && typeof args[1] === 'number') return [args[1], args[0]];
+  return args;
+}
+
+function injectApexHeteroGuardJS(jsCode, inTypes){
+  if (!Array.isArray(inTypes) || inTypes.length !== 2) return jsCode;
+  const m = jsCode.match(/^function\s+solution\s*\(\s*([A-Za-z_$][\w$]*)\s*,\s*([A-Za-z_$][\w$]*)\s*\)\s*\{/);
+  if (!m) return jsCode;
+  const p0 = m[1], p1 = m[2];
+  const isArrT = t => t === 'num_arr' || t === 'str_arr' || t === 'mat2d';
+  const isNumT = t => t === 'num' || t === 'int' || t === 'float';
+  let guard = '';
+  if (isArrT(inTypes[0]) && isNumT(inTypes[1])) {
+    guard = `\n  if (!Array.isArray(${p0}) && Array.isArray(${p1})) { const _sw = ${p0}; ${p0} = ${p1}; ${p1} = _sw; }`;
+  } else if (isNumT(inTypes[0]) && isArrT(inTypes[1])) {
+    guard = `\n  if (Array.isArray(${p0}) && !Array.isArray(${p1})) { const _sw = ${p0}; ${p0} = ${p1}; ${p1} = _sw; }`;
+  }
+  return guard ? (jsCode.slice(0, m[0].length) + guard + jsCode.slice(m[0].length)) : jsCode;
+}
+
+function injectApexHeteroGuardPy(pyCode, inTypes){
+  if (!Array.isArray(inTypes) || inTypes.length !== 2) return pyCode;
+  const m = pyCode.match(/^def\s+solution\s*\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)\s*:/m);
+  if (!m) return pyCode;
+  const p0 = m[1], p1 = m[2];
+  const isArrT = t => t === 'num_arr' || t === 'str_arr' || t === 'mat2d';
+  const isNumT = t => t === 'num' || t === 'int' || t === 'float';
+  let guard = '';
+  if (isArrT(inTypes[0]) && isNumT(inTypes[1])) {
+    guard = `\n    if not isinstance(${p0}, (list, tuple)) and isinstance(${p1}, (list, tuple)): ${p0}, ${p1} = ${p1}, ${p0}`;
+  } else if (isNumT(inTypes[0]) && isArrT(inTypes[1])) {
+    guard = `\n    if isinstance(${p0}, (list, tuple)) and not isinstance(${p1}, (list, tuple)): ${p0}, ${p1} = ${p1}, ${p0}`;
+  }
+  const idx = m.index + m[0].length;
+  return guard ? (pyCode.slice(0, idx) + guard + pyCode.slice(idx)) : pyCode;
+}
+
 function verifyAgainstExamples(spec, examples){
   if (!Array.isArray(examples) || !examples.length) return true;
   for (const ex of examples) {
     if (!Array.isArray(ex.args) || ex.args.length !== spec.inTypes.length) return false;
     try {
-      const got = spec.exec(ex.args);
+      const got = spec.exec(permuteApexArgs(spec.inTypes, ex.args));
       if (!deepEqual(got, ex.output)) return false;
     } catch (_) {
       return false;
@@ -1478,9 +1522,9 @@ async function planApexProgram(prompt, examples, options){
         sub: spec.sub,
         inTypes: spec.inTypes,
         samples: (Array.isArray(examples) && examples.length) ? examples.map(e => e.args) : spec.samples,
-        exec: spec.exec,
-        jsCode: spec.jsCode,
-        pyCode: spec.pyCode,
+        exec: a => spec.exec(permuteApexArgs(spec.inTypes, a)),
+        jsCode: injectApexHeteroGuardJS(spec.jsCode, spec.inTypes),
+        pyCode: injectApexHeteroGuardPy(spec.pyCode, spec.inTypes),
         neuralConf: neuralOut ? neuralOut.famConf : 1.0
       };
     }
@@ -1495,9 +1539,9 @@ async function planApexProgram(prompt, examples, options){
           sub: spec.sub,
           inTypes: spec.inTypes,
           samples: examples.map(e => e.args),
-          exec: spec.exec,
-          jsCode: spec.jsCode,
-          pyCode: spec.pyCode,
+          exec: a => spec.exec(permuteApexArgs(spec.inTypes, a)),
+          jsCode: injectApexHeteroGuardJS(spec.jsCode, spec.inTypes),
+          pyCode: injectApexHeteroGuardPy(spec.pyCode, spec.inTypes),
           neuralConf: 1.0
         };
       }
