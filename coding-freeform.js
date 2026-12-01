@@ -2792,9 +2792,11 @@ async function solveFreeform(rawText, options){
   function formatScratchReplyResult(scPlan, stageLabel){
     const primaryCode = wantsPython ? scPlan.pyCode : scPlan.jsCode;
     const trace = formatTraceLines(scPlan.probeArgs, a => ({ ok: true, value: scPlan.exec(a) }));
-    const engineTitle = scPlan.engine === 'omega_scratch_decoder_v11'
-      ? `오메가-스크래치 v11 · 1.55M 자기회귀 토큰 디코더 (${scPlan.tokenCount}토큰 무템플릿 직접 생성)`
-      : `오메가-스크래치 v11 · 상향식 관측동치·STUN AST 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`;
+    const engineTitle = scPlan.engine === 'omega_scratch_decoder_v12'
+      ? `오메가-스크래치 v12 · 1.56M 포인터·문법제약 토큰 디코더 (${scPlan.tokenCount}토큰 무템플릿 생성)`
+      : (scPlan.engine === 'dp_recurrence_v12' || scPlan.engine === 'stateful_fold_loop_v12')
+        ? `오메가-스크래치 v12 · 상태루프·점화식 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
+        : `오메가-스크래치 v12 · 상향식 관측동치·STUN AST 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`;
     const lines = [
       `🧱 자비스 무(無)기반 코드 생성 (${engineTitle})`,
       `· 요청: ${cleanPrompt}`,
