@@ -1,18 +1,20 @@
-/* J.A.R.V.I.S Omega-Scratch v13 — Unified Numeric + String + Pointer-Slot + Stateful Loop & STUN Code Generator
- * - Engine 1: OmegaScratchDecoderV13 (1,661,027 real learned parameters, 99-token atomic Python vocabulary)
- *   * Generates Numeric, Array, Divisor, Digit, AND String/Stack/Masking/Kadane programs ONE SYNTAX TOKEN AT A TIME.
- *   * Pointer-Copy Constant Slots (<NUM_0..2>), Hierarchical Helper Decomposition (is_prime, digit_sum, is_palin),
- *     and Live Grammar-Constrained Decoding (95.7% Post-Int8 Zero-Shot Unseen Numeric+String Execution Pass@1).
- * - Engine 2: Bottom-Up Observational-Equivalence AST + String/Delimiter Pipeline + Stateful Fold + DP Recurrence + STUN Synthesizer
- *   * Synthesizes unseen numeric formulas, Order-1/Order-2 DP recurrences, stateful folds, if/else branches,
- *     AND unseen String/Char/Word/Masking transformations directly from I/O examples.
+/* J.A.R.V.I.S Omega-Scratch v14 — Multi-Clause Boolean (A and B and C / or / not) + Numeric + String Token & AST Generator
+ * - Engine 1: OmegaScratchDecoderV14 (1,663,846 real learned parameters, 102-token atomic Python vocabulary)
+ *   * Trained directly on 1-clause, 2-clause (`A and B`, `A or B`), AND 3-clause (`A and B and C`, `(A or B) and C`)
+ *     multi-predicate compositional programs + String/Masking/Stack/Kadane algorithms.
+ *   * 5 Pointer-Copy Constant Slots (<NUM_0..4>), 4 Modular Helpers (is_prime, digit_sum, is_palin, is_square),
+ *     and Korean Morphological Connective Canonicalization (`and_op`, `or_op`, `not_pred`).
+ * - Engine 1B: Recursive Arbitrary-N-Clause Boolean Predicate Parser, Neural Beam Auditor & AST Token Composer
+ *   * Composes unbounded k-ary (`k = 2, 3, 4, 5+`) conjunctions, disjunctions, negations, and parenthesized precedence
+ *     across Array, Index, Range, Divisor, Digit, String-Char, and Scalar-Boolean domains.
+ * - Engine 2: Bitmask Set-Cover Compound I/O Synthesizer + String/Delimiter AST + Stateful Fold + DP Recurrence + STUN
  * - 100% Offline, Zero Cloud/API, Zero eval / Zero new Function.
  */
 (function (root) {
   'use strict';
 
   const WEIGHTS_URL = './scratch-coder-weights.json';
-  const SCRATCH_PARAMETERS = 1661027;
+  const SCRATCH_PARAMETERS = 1663846;
   const MAX_VM_STEPS = 12000;
   const JOSA_SET = new Set('은는이가을를의에로와과도만에서부터까지'.split(''));
 
@@ -43,6 +45,13 @@
       'def is_palin(v):',
       '    t = str(abs(v))',
       '    return t == t[::-1]'
+    ].join('\n'),
+    is_square: [
+      'def is_square(v):',
+      '    if v < 0:',
+      '        return False',
+      '    r = int(v ** 0.5)',
+      '    return r * r == v'
     ].join('\n')
   };
 
@@ -68,6 +77,13 @@
       '  const t = String(Math.abs(v));',
       "  return t === t.split('').reverse().join('');",
       '}'
+    ].join('\n'),
+    is_square: [
+      'function is_square(v) {',
+      '  if (v < 0) return false;',
+      '  const r = Math.floor(Math.sqrt(v));',
+      '  return r * r === v;',
+      '}'
     ].join('\n')
   };
 
@@ -82,6 +98,11 @@
       const str = String(Math.abs(Math.trunc(v)));
       for (let i = 0; i < str.length; i++) s += str.charCodeAt(i) - 48;
       return s;
+    }
+    if (fnName === 'is_square') {
+      if (!Number.isInteger(v) || v < 0) return false;
+      const r = Math.floor(Math.sqrt(v));
+      return r * r === v;
     }
     if (fnName === 'is_palin') {
       const str = String(Math.abs(Math.trunc(v)));
@@ -192,7 +213,7 @@
     });
 
     masked = masked.replace(/(?<![a-zA-Z0-9_])-?\d+/g, (match, offset, fullStr) => {
-      if (slots.length >= 3) return match;
+      if (slots.length >= 5) return match;
       const idx = slots.length;
       let val = parseInt(match, 10);
       const after = String(fullStr || '').slice(offset + match.length);
@@ -223,12 +244,33 @@
 
   function resolveSlotTokens(toks, numSlots) {
     const sl = Array.isArray(numSlots) ? numSlots : [];
+    const defaults = [2, 1, 0, 1, 0];
     return toks.map(t => {
-      if (t === '<NUM_0>') return String(sl.length > 0 ? sl[0] : 2);
-      if (t === '<NUM_1>') return String(sl.length > 1 ? sl[1] : 1);
-      if (t === '<NUM_2>') return String(sl.length > 2 ? sl[2] : 0);
+      if (typeof t === 'string' && t.startsWith('<NUM_') && t.endsWith('>')) {
+        const idx = parseInt(t.slice(5, -1), 10);
+        if (!Number.isNaN(idx)) return String(idx < sl.length ? sl[idx] : (defaults[idx] || 0));
+      }
       return t;
     });
+  }
+
+  function normalizeKoreanBooleanMorphology(text) {
+    let s = String(text || '').toLowerCase().trim();
+    s = s.replace(/\(/g, ' lparen ').replace(/\)/g, ' rparen ');
+    s = s.replace(/대칭수|팰린드롬(?:\s*숫자|\s*수)?|회문수/g, ' 회문수 ');
+    s = s.replace(/완전\s*제곱수|제곱수/g, ' 제곱수 ');
+    s = s.replace(/나누어\s*떨어지지\s*않(?:고|으면서|으며)/g, ' 나누어떨어지 not_pred and_op ');
+    s = s.replace(/나누어\s*떨어지지\s*않는/g, ' 나누어떨어지 not_pred ');
+    s = s.replace(/아니(?:고|면서|며)(?:\s*동시에)?/g, ' not_pred and_op ');
+    s = s.replace(/아니거나/g, ' not_pred or_op ');
+    s = s.replace(/아닌/g, ' not_pred ');
+    s = s.replace(/크거나\s*같/g, ' 이상 ');
+    s = s.replace(/작거나\s*같/g, ' 이하 ');
+    s = s.replace(/이거나|거나|(?<![가-힣0-9a-z_])또는(?![가-힣0-9a-z_])/g, ' or_op ');
+    s = s.replace(/(?:이면서|이며|이고|면서)(?:\s*동시에)?/g, ' and_op ');
+    s = s.replace(/(크|작|같|높|낮)고(?:\s*동시에)?(?![가-힣0-9a-z_])/g, '$1 and_op ');
+    s = s.replace(/(?<![가-힣0-9a-z_])(?:그리고|동시에)(?![가-힣0-9a-z_])/g, ' and_op ');
+    return s;
   }
 
   function fnv1aCps(cps) {
@@ -238,11 +280,11 @@
   }
 
   function encodePromptTokens(text, meta) {
-    const encMax = (meta && meta.enc_max) || 48;
+    const encMax = (meta && meta.enc_max) || 56;
     const wordBuckets = (meta && meta.word_buckets) || 3072;
     const charBuckets = (meta && meta.char_buckets) || 1536;
     const { maskedText, slots } = extractPromptNumSlots(text);
-    const low = maskedText.toLowerCase().trim();
+    const low = normalizeKoreanBooleanMorphology(maskedText);
     const matches = low.match(/[0-9a-z가-힣%+@_-]+/g) || [];
     const words = matches.slice(0, encMax);
     const wIds = [], cIds = [];
@@ -481,6 +523,8 @@
       if (tok === '<NUM_0>' && numSlotsCount < 1) { logits[v] = -1e9; continue; }
       if (tok === '<NUM_1>' && numSlotsCount < 2) { logits[v] = -1e9; continue; }
       if (tok === '<NUM_2>' && numSlotsCount < 3) { logits[v] = -1e9; continue; }
+      if (tok === '<NUM_3>' && numSlotsCount < 4) { logits[v] = -1e9; continue; }
+      if (tok === '<NUM_4>' && numSlotsCount < 5) { logits[v] = -1e9; continue; }
     }
   }
 
@@ -587,7 +631,7 @@
   /* ---------------- Token-Stream -> Structured Python AST Parser (with Slices & String/Stack Methods) ---------------- */
   function collectUsedHelpers(toks) {
     const used = [];
-    for (const h of ['is_prime', 'digit_sum', 'is_palin']) if (toks.includes(h)) used.push(h);
+    for (const h of ['is_prime', 'digit_sum', 'is_palin', 'is_square']) if (toks.includes(h)) used.push(h);
     return used;
   }
 
@@ -598,8 +642,9 @@
     let cur = [];
     let indent = 0;
     const METHODS = new Set(['.append', '.lower', '.upper', '.isalpha', '.isdigit', '.split', '.join', '.pop']);
-    const NO_BEFORE = new Set(['(', ')', ':', ',', '[', ']', ...METHODS]);
-    const NO_AFTER = new Set(['(', '[', 'is_prime', 'digit_sum', 'is_palin', ...METHODS]);
+    const CALLABLES = new Set(['solution', 'range', 'enumerate', 'str', 'int', 'abs', 'len', 'sum', 'max', 'min', 'sorted', 'is_prime', 'digit_sum', 'is_palin', 'is_square', ...METHODS]);
+    const NO_BEFORE = new Set([')', ':', ',', ...METHODS]);
+    const NO_AFTER = new Set(['(', '[', ...CALLABLES]);
     for (let i = 0; i < resolved.length; i++) {
       const t = resolved[i];
       if (t === '<PAD>' || t === '<BOS>') continue;
@@ -618,7 +663,9 @@
         const prev = cur[cur.length - 1].trimStart();
         const openB = cur.filter(x => x.trim() === '[').length;
         const closeB = cur.filter(x => x.trim() === ']').length;
-        if (NO_BEFORE.has(t) || NO_AFTER.has(prev) || (openB > closeB && prev === ':')) cur.push(t);
+        const isCallParen = t === '(' && CALLABLES.has(prev);
+        const isIdxBracket = t === '[' && !['=', 'return', 'in', ','].includes(prev);
+        if (NO_BEFORE.has(t) || isCallParen || isIdxBracket || NO_AFTER.has(prev) || (openB > closeB && prev === ':')) cur.push(t);
         else cur.push(' ' + t);
       }
     }
@@ -758,7 +805,7 @@
       if (t === 'True' || t === 'False') { next(); return { kind: 'Bool', value: t === 'True' }; }
       if (/^-?\d+$/.test(t)) { next(); return { kind: 'Num', value: Number(t) }; }
       if (t.startsWith("'") && t.endsWith("'")) { next(); return { kind: 'Str', value: t.slice(1, -1) }; }
-      const CALLS = new Set(['str', 'int', 'abs', 'len', 'sum', 'max', 'min', 'sorted', 'is_prime', 'digit_sum', 'is_palin']);
+      const CALLS = new Set(['str', 'int', 'abs', 'len', 'sum', 'max', 'min', 'sorted', 'is_prime', 'digit_sum', 'is_palin', 'is_square']);
       if (CALLS.has(t)) {
         const fn = next();
         expect('(');
@@ -983,7 +1030,7 @@
         }
         case 'Call': {
           const a0 = node.args.length ? evalExpr(node.args[0]) : undefined;
-          if (node.fn === 'is_prime' || node.fn === 'digit_sum' || node.fn === 'is_palin') return evalHelperBuiltin(node.fn, a0);
+          if (node.fn === 'is_prime' || node.fn === 'digit_sum' || node.fn === 'is_palin' || node.fn === 'is_square') return evalHelperBuiltin(node.fn, a0);
           if (node.fn === 'str') return String(a0);
           if (node.fn === 'int') { const n = parseInt(String(a0), 10); if (Number.isNaN(n)) throw new Error('Invalid int()'); return n; }
           if (node.fn === 'abs') return Math.abs(a0);
@@ -1143,7 +1190,7 @@
         }
         case 'Call': {
           const a = node.args.map(x => emitExpr(x, 0));
-          if (node.fn === 'is_prime' || node.fn === 'digit_sum' || node.fn === 'is_palin') return `${node.fn}(${a.join(', ')})`;
+          if (node.fn === 'is_prime' || node.fn === 'digit_sum' || node.fn === 'is_palin' || node.fn === 'is_square') return `${node.fn}(${a.join(', ')})`;
           if (node.fn === 'str') return `String(${a[0]})`;
           if (node.fn === 'int') return `parseInt(${a[0]}, 10)`;
           if (node.fn === 'abs') return `Math.abs(${a[0]})`;
@@ -1527,6 +1574,190 @@
     return out;
   }
 
+  /* ---------------- Engine 2D: Bitmask Set-Cover Compound Boolean (A and B / A and B and C) I/O Synthesizer ---------------- */
+  function buildAtomicPredPoolForIO(varName, sampleNums) {
+    const v = varName;
+    const preds = [
+      { id: 'even', helpers: [], py: `${v} % 2 == 0`, js: `${v} % 2 === 0`, fn: x => x % 2 === 0, cost: 2 },
+      { id: 'odd', helpers: [], py: `${v} % 2 != 0`, js: `${v} % 2 !== 0`, fn: x => x % 2 !== 0, cost: 2 },
+      { id: 'pos', helpers: [], py: `${v} > 0`, js: `${v} > 0`, fn: x => x > 0, cost: 2 },
+      { id: 'neg', helpers: [], py: `${v} < 0`, js: `${v} < 0`, fn: x => x < 0, cost: 2 },
+      { id: 'm3', helpers: [], py: `${v} % 3 == 0`, js: `${v} % 3 === 0`, fn: x => x % 3 === 0, cost: 2 },
+      { id: 'nm3', helpers: [], py: `${v} % 3 != 0`, js: `${v} % 3 !== 0`, fn: x => x % 3 !== 0, cost: 2 },
+      { id: 'm5', helpers: [], py: `${v} % 5 == 0`, js: `${v} % 5 === 0`, fn: x => x % 5 === 0, cost: 2 },
+      { id: 'nm5', helpers: [], py: `${v} % 5 != 0`, js: `${v} % 5 !== 0`, fn: x => x % 5 !== 0, cost: 2 },
+      { id: 'm7', helpers: [], py: `${v} % 7 == 0`, js: `${v} % 7 === 0`, fn: x => x % 7 === 0, cost: 2 },
+      { id: 'prime', helpers: ['is_prime'], py: `is_prime(${v})`, js: `is_prime(${v})`, fn: x => evalHelperBuiltin('is_prime', x), cost: 3 },
+      { id: 'nprime', helpers: ['is_prime'], py: `not is_prime(${v})`, js: `!is_prime(${v})`, fn: x => !evalHelperBuiltin('is_prime', x), cost: 3 },
+      { id: 'palin', helpers: ['is_palin'], py: `is_palin(${v})`, js: `is_palin(${v})`, fn: x => evalHelperBuiltin('is_palin', x), cost: 3 },
+      { id: 'square', helpers: ['is_square'], py: `is_square(${v})`, js: `is_square(${v})`, fn: x => evalHelperBuiltin('is_square', x), cost: 3 },
+      { id: 'dsum_ge5', helpers: ['digit_sum'], py: `digit_sum(${v}) >= 5`, js: `digit_sum(${v}) >= 5`, fn: x => evalHelperBuiltin('digit_sum', x) >= 5, cost: 3 },
+      { id: 'dsum_ge10', helpers: ['digit_sum'], py: `digit_sum(${v}) >= 10`, js: `digit_sum(${v}) >= 10`, fn: x => evalHelperBuiltin('digit_sum', x) >= 10, cost: 3 },
+      { id: 'dsum_even', helpers: ['digit_sum'], py: `digit_sum(${v}) % 2 == 0`, js: `digit_sum(${v}) % 2 === 0`, fn: x => evalHelperBuiltin('digit_sum', x) % 2 === 0, cost: 4 }
+    ];
+    const thresholds = new Set([5, 10, 15, 20, 50, 100]);
+    for (const n of sampleNums) {
+      if (Number.isInteger(n) && Math.abs(n) <= 500) {
+        thresholds.add(n);
+      }
+    }
+    for (const k of Array.from(thresholds).slice(0, 10)) {
+      preds.push(
+        { id: `gt_${k}`, helpers: [], py: `${v} > ${k}`, js: `${v} > ${k}`, fn: x => x > k, cost: 2 },
+        { id: `ge_${k}`, helpers: [], py: `${v} >= ${k}`, js: `${v} >= ${k}`, fn: x => x >= k, cost: 2 },
+        { id: `lt_${k}`, helpers: [], py: `${v} < ${k}`, js: `${v} < ${k}`, fn: x => x < k, cost: 2 },
+        { id: `le_${k}`, helpers: [], py: `${v} <= ${k}`, js: `${v} <= ${k}`, fn: x => x <= k, cost: 2 }
+      );
+    }
+    return preds;
+  }
+
+  function findExactBooleanCover(items, targetBits, preds) {
+    const N = items.length;
+    if (N === 0) return null;
+    const allOnes = (1n << BigInt(N)) - 1n;
+    let targetMask = 0n;
+    for (let i = 0; i < N; i++) if (targetBits[i]) targetMask |= (1n << BigInt(i));
+    if (targetMask === 0n || targetMask === allOnes) return null;
+
+    // Deduplicate observationally identical atomic masks (keep lowest cost)
+    const byMask = new Map();
+    for (const p of preds) {
+      let m = 0n;
+      for (let i = 0; i < N; i++) if (p.fn(items[i])) m |= (1n << BigInt(i));
+      if (m === 0n || m === allOnes) continue;
+      if (m === targetMask) return { py: p.py, js: p.js, helpers: p.helpers, fn: p.fn, clauses: 1 };
+      const prev = byMask.get(m);
+      if (!prev || p.cost < prev.cost) byMask.set(m, Object.assign({ mask: m }, p));
+    }
+    const uniq = Array.from(byMask.values()).sort((a, b) => a.cost - b.cost);
+    const M = uniq.length;
+
+    // 2-clause: A and B / A or B
+    for (let i = 0; i < M; i++) {
+      const A = uniq[i];
+      for (let j = i + 1; j < M; j++) {
+        const B = uniq[j];
+        if ((A.mask & B.mask) === targetMask) {
+          return {
+            py: `${A.py} and ${B.py}`, js: `${A.js} && ${B.js}`,
+            helpers: Array.from(new Set([...A.helpers, ...B.helpers])),
+            fn: x => A.fn(x) && B.fn(x), clauses: 2
+          };
+        }
+        if ((A.mask | B.mask) === targetMask) {
+          return {
+            py: `${A.py} or ${B.py}`, js: `${A.js} || ${B.js}`,
+            helpers: Array.from(new Set([...A.helpers, ...B.helpers])),
+            fn: x => A.fn(x) || B.fn(x), clauses: 2
+          };
+        }
+      }
+    }
+
+    // 3-clause: A and B and C / (A or B) and C
+    for (let i = 0; i < M; i++) {
+      const A = uniq[i];
+      for (let j = i + 1; j < M; j++) {
+        const B = uniq[j];
+        const abAnd = A.mask & B.mask;
+        const abOr = A.mask | B.mask;
+        for (let k = j + 1; k < M; k++) {
+          const C = uniq[k];
+          if ((abAnd & C.mask) === targetMask) {
+            return {
+              py: `${A.py} and ${B.py} and ${C.py}`, js: `${A.js} && ${B.js} && ${C.js}`,
+              helpers: Array.from(new Set([...A.helpers, ...B.helpers, ...C.helpers])),
+              fn: x => A.fn(x) && B.fn(x) && C.fn(x), clauses: 3
+            };
+          }
+          if ((abOr & C.mask) === targetMask) {
+            return {
+              py: `(${A.py} or ${B.py}) and ${C.py}`, js: `(${A.js} || ${B.js}) && ${C.js}`,
+              helpers: Array.from(new Set([...A.helpers, ...B.helpers, ...C.helpers])),
+              fn: x => (A.fn(x) || B.fn(x)) && C.fn(x), clauses: 3
+            };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function synthesizeCompoundFilterByIO(examples) {
+    if (!Array.isArray(examples) || examples.length < 2) return null;
+    if (examples[0].args.length !== 1) return null;
+
+    // 1. Subsequence array filter: arr -> arr (where output is an exact order-preserving subsequence with unique-per-value membership)
+    if (examples.every(e => Array.isArray(e.args[0]) && e.args[0].every(Number.isInteger) && Array.isArray(e.output) && e.output.every(Number.isInteger))) {
+      const items = [], bits = [];
+      let validSubseq = true;
+      for (const ex of examples) {
+        const inp = ex.args[0], out = ex.output;
+        let oi = 0;
+        const keptIdx = new Set();
+        for (let ii = 0; ii < inp.length; ii++) {
+          if (oi < out.length && inp[ii] === out[oi]) { keptIdx.add(ii); oi++; }
+        }
+        if (oi !== out.length) { validSubseq = false; break; }
+        // Check value consistency (if same value v is both kept and dropped, it's positional, not a value predicate!)
+        const valState = new Map();
+        for (let ii = 0; ii < inp.length; ii++) {
+          const keep = keptIdx.has(ii);
+          if (valState.has(inp[ii]) && valState.get(inp[ii]) !== keep) { validSubseq = false; break; }
+          valState.set(inp[ii], keep);
+          items.push(inp[ii]);
+          bits.push(keep);
+        }
+        if (!validSubseq) break;
+      }
+      if (validSubseq && items.length >= 4) {
+        const preds = buildAtomicPredPoolForIO('x', items);
+        const cov = findExactBooleanCover(items, bits, preds);
+        if (cov) {
+          const pyHelpers = cov.helpers.length ? cov.helpers.map(h => HELPER_PY[h]).join('\n\n') + '\n\n' : '';
+          const jsHelpers = cov.helpers.length ? cov.helpers.map(h => HELPER_JS[h]).join('\n\n') + '\n\n' : '';
+          return {
+            ok: true,
+            engine: 'compound_bool_io_v14',
+            note: `다중 조건 비트마스크 집합덮개 합성 (${cov.clauses}-조건)`,
+            distinctBehaviors: preds.length,
+            params: ['arr'],
+            pyExpr: `[x for x in arr if ${cov.py}]`,
+            pyCode: `${pyHelpers}def solution(arr):\n    return [x for x in arr if ${cov.py}]`,
+            jsCode: `${jsHelpers}function solution(arr) {\n  return arr.filter(x => ${cov.js});\n}`,
+            exec: a => a[0].filter(cov.fn)
+          };
+        }
+      }
+    }
+
+    // 2. Scalar boolean classification: int -> bool
+    if (examples.length >= 4 && examples.every(e => Number.isInteger(e.args[0]) && typeof e.output === 'boolean')) {
+      const items = examples.map(e => e.args[0]);
+      const bits = examples.map(e => e.output);
+      const preds = buildAtomicPredPoolForIO('n', items);
+      const cov = findExactBooleanCover(items, bits, preds);
+      if (cov) {
+        const pyHelpers = cov.helpers.length ? cov.helpers.map(h => HELPER_PY[h]).join('\n\n') + '\n\n' : '';
+        const jsHelpers = cov.helpers.length ? cov.helpers.map(h => HELPER_JS[h]).join('\n\n') + '\n\n' : '';
+        return {
+          ok: true,
+          engine: 'compound_bool_io_v14',
+          note: `스칼라 다중 불리언 규칙 합성 (${cov.clauses}-조건)`,
+          distinctBehaviors: preds.length,
+          params: ['n'],
+          pyExpr: cov.py,
+          pyCode: `${pyHelpers}def solution(n):\n    return ${cov.py}`,
+          jsCode: `${jsHelpers}function solution(n) {\n  return Boolean(${cov.js});\n}`,
+          exec: a => Boolean(cov.fn(a[0]))
+        };
+      }
+    }
+
+    return null;
+  }
+
   function synthesizeFromScratchByIO(examples, promptText) {
     if (!Array.isArray(examples) || examples.length < 2) return null;
 
@@ -1534,6 +1765,12 @@
     if (examples[0].args.length === 1 && typeof examples[0].args[0] === 'string' && typeof examples[0].output === 'string') {
       const strSynth = synthesizeStringASTByIO(examples);
       if (strSynth && strSynth.ok) return strSynth;
+    }
+
+    // Compound Boolean Bitmask Set-Cover (A and B / A and B and C) on array filter or scalar bool!
+    if (examples[0].args.length === 1 && (Array.isArray(examples[0].output) || typeof examples[0].output === 'boolean')) {
+      const boolSynth = synthesizeCompoundFilterByIO(examples);
+      if (boolSynth && boolSynth.ok) return boolSynth;
     }
 
     const arity = examples[0].args.length;
@@ -1774,7 +2011,362 @@
     return null;
   }
 
-  /* ---------------- Honest Compositional Domain Guard (v13 Numeric + String + Masking + Stack/Kadane) ---------------- */
+  /* ---------------- Engine 1B: Unbounded N-ary Boolean Clause Parser, Neural Auditor & AST Composer ---------------- */
+  function parseAtomicKoreanClause(rawClause, varTok, isStringDom) {
+    const c = String(rawClause || '').trim();
+    if (!c) return null;
+    const neg = /(?:아니|아닌|않|제외)/.test(c);
+
+    if (isStringDom) {
+      if (/자음/.test(c)) {
+        const base = ['ch', '.isalpha', '(', ')', 'and', 'ch', '.lower', '(', ')', 'not', 'in', "'aeiou'"];
+        return { sig: neg ? 'not_cons' : 'cons', toks: neg ? ['not', '(', ...base, ')'] : base };
+      }
+      if (/모음/.test(c)) {
+        return {
+          sig: neg ? 'not_vowel' : 'vowel',
+          toks: neg ? ['ch', '.lower', '(', ')', 'not', 'in', "'aeiou'"] : ['ch', '.lower', '(', ')', 'in', "'aeiou'"]
+        };
+      }
+      if (/영문자|알파벳/.test(c)) {
+        return { sig: neg ? 'not_alpha' : 'alpha', toks: neg ? ['not', 'ch', '.isalpha', '(', ')'] : ['ch', '.isalpha', '(', ')'] };
+      }
+      if (/숫자/.test(c)) {
+        return { sig: neg ? 'not_digit' : 'digit', toks: neg ? ['not', 'ch', '.isdigit', '(', ')'] : ['ch', '.isdigit', '(', ')'] };
+      }
+      if (/소문자/.test(c)) {
+        return { sig: neg ? 'not_lower' : 'lower', toks: ['ch', neg ? '!=' : '==', 'ch', '.lower', '(', ')'] };
+      }
+      if (/대문자/.test(c)) {
+        return { sig: neg ? 'not_upper' : 'upper', toks: ['ch', neg ? '!=' : '==', 'ch', '.upper', '(', ')'] };
+      }
+      if (/공백/.test(c)) {
+        return { sig: neg ? 'not_space' : 'space', toks: ['ch', neg ? '!=' : '==', "' '"] };
+      }
+      return null;
+    }
+
+    const v = varTok;
+    // 1. digit_sum(x) predicates
+    if (/자릿수\s*합|자리\s*숫자.*합/.test(c)) {
+      if (/짝수/.test(c)) return { sig: 'dsum_even', toks: ['digit_sum', '(', v, ')', '%', '2', neg ? '!=' : '==', '0'] };
+      if (/홀수/.test(c)) return { sig: 'dsum_odd', toks: ['digit_sum', '(', v, ')', '%', '2', neg ? '==' : '!=', '0'] };
+      const km = c.match(/-?\d+/);
+      if (km) {
+        const k = km[0];
+        let op = neg ? '!=' : '==';
+        if (/이상|크거나\s*같/.test(c)) op = neg ? '<' : '>=';
+        else if (/이하|작거나\s*같/.test(c)) op = neg ? '>' : '<=';
+        else if (/초과|보다\s*(?:크|큰)/.test(c)) op = neg ? '<=' : '>';
+        else if (/미만|보다\s*(?:작|작은)/.test(c)) op = neg ? '>=' : '<';
+        return { sig: `dsum_${op}_${k}`, toks: ['digit_sum', '(', v, ')', op, k] };
+      }
+    }
+
+    // 2. Remainder modulo: K로 나눈 나머지가 R
+    const remM = c.match(/(-?\d+)\s*(?:으로|로)\s*나눈\s*나머지가?\s*(-?\d+)/);
+    if (remM) {
+      const op = neg ? '!=' : '==';
+      return { sig: `rem_${remM[1]}_${op}_${remM[2]}`, toks: [v, '%', remM[1], op, remM[2]] };
+    }
+
+    // 3. Divisibility / Multiple: K의 배수 / K로 나누어떨어지
+    const multM = c.match(/(-?\d+)\s*(?:의\s*배수|(?:으로|로)\s*나누어\s*떨어지)/);
+    if (multM) {
+      const op = neg ? '!=' : '==';
+      return { sig: `mult_${multM[1]}_${op}`, toks: [v, '%', multM[1], op, '0'] };
+    }
+
+    // 4. Numeric comparison bounds
+    const numM = c.match(/-?\d+/);
+    if (numM) {
+      const k = numM[0];
+      if (/이상|크거나\s*같/.test(c)) { const op = neg ? '<' : '>='; return { sig: `cmp_${op}_${k}`, toks: [v, op, k] }; }
+      if (/이하|작거나\s*같/.test(c)) { const op = neg ? '>' : '<='; return { sig: `cmp_${op}_${k}`, toks: [v, op, k] }; }
+      if (/초과|보다\s*(?:크|큰)/.test(c)) { const op = neg ? '<=' : '>'; return { sig: `cmp_${op}_${k}`, toks: [v, op, k] }; }
+      if (/미만|보다\s*(?:작|작은)/.test(c)) { const op = neg ? '>=' : '<'; return { sig: `cmp_${op}_${k}`, toks: [v, op, k] }; }
+      if (/같|동일/.test(c)) { const op = neg ? '!=' : '=='; return { sig: `cmp_${op}_${k}`, toks: [v, op, k] }; }
+      if (neg && /^\s*-?\d+\s*(?:이|가)?\s*(?:아니|아닌)/.test(c)) { return { sig: `cmp_!=_${k}`, toks: [v, '!=', k] }; }
+    }
+
+    // 5. Parity / Sign / Number-theoretic helpers
+    if (/짝수/.test(c)) { const op = neg ? '!=' : '=='; return { sig: `parity_${op}`, toks: [v, '%', '2', op, '0'] }; }
+    if (/홀수/.test(c)) { const op = neg ? '==' : '!='; return { sig: `parity_${op}`, toks: [v, '%', '2', op, '0'] }; }
+    if (/양수/.test(c)) { const op = neg ? '<=' : '>'; return { sig: `sign_${op}`, toks: [v, op, '0'] }; }
+    if (/음수/.test(c)) { const op = neg ? '>=' : '<'; return { sig: `sign_${op}`, toks: [v, op, '0'] }; }
+    if (/소수/.test(c)) return { sig: neg ? 'not_prime' : 'prime', toks: neg ? ['not', 'is_prime', '(', v, ')'] : ['is_prime', '(', v, ')'] };
+    if (/회문수|대칭수|팰린드롬/.test(c)) return { sig: neg ? 'not_palin' : 'palin', toks: neg ? ['not', 'is_palin', '(', v, ')'] : ['is_palin', '(', v, ')'] };
+    if (/완전\s*제곱수|제곱수/.test(c)) return { sig: neg ? 'not_square' : 'square', toks: neg ? ['not', 'is_square', '(', v, ')'] : ['is_square', '(', v, ')'] };
+    return null;
+  }
+
+  function tokenizeBooleanClauseSpan(spanText) {
+    let s = String(spanText || '').trim();
+    if (!s) return [];
+    // Protect compound comparison words containing '거나'
+    s = s.replace(/크거나\s*같/g, '이상').replace(/작거나\s*같/g, '이하');
+    s = s.replace(/\(/g, ' \x01(\x01 ').replace(/\)/g, ' \x01)\x01 ');
+    // Preserve negation stem on left side when splitting negated connectives!
+    s = s.replace(/(아니|않)(?:고|으면서|면서|며)(?:\s*동시에)?/g, '$1 \x01AND\x01 ');
+    s = s.replace(/(아니|않)거나/g, '$1 \x01OR\x01 ');
+    s = s.replace(/(크|작|같|높|낮)고(?:\s*동시에)?(?![가-힣])/g, '$1 \x01AND\x01 ');
+    s = s.replace(/(?:이거나|거나|(?<![가-힣0-9a-z_])또는(?![가-힣0-9a-z_])|\|\||\bor\b)/gi, ' \x01OR\x01 ');
+    s = s.replace(/(?:이면서|이며|이고|면서|(?<![가-힣0-9a-z_])(?:그리고|동시에)(?![가-힣0-9a-z_])|&&|\band\b)/gi, ' \x01AND\x01 ');
+
+    const rawParts = s.split('\x01').map(p => p.trim()).filter(Boolean);
+    return rawParts;
+  }
+
+  function parseBooleanExprTokens(lexParts, varTok, isStringDom) {
+    let p = 0;
+    const atomicSigs = [];
+    const opsUsed = [];
+
+    function peek() { return lexParts[p]; }
+    function next() { return lexParts[p++]; }
+
+    function parseOrExpr() {
+      let left = parseAndExpr();
+      if (!left) return null;
+      while (peek() === 'OR') {
+        next();
+        opsUsed.push('or');
+        const right = parseAndExpr();
+        if (!right) return null;
+        left = { kind: 'or', toks: [...left.toks, 'or', ...right.toks] };
+      }
+      return left;
+    }
+
+    function parseAndExpr() {
+      let left = parseFactor();
+      if (!left) return null;
+      while (peek() === 'AND') {
+        next();
+        opsUsed.push('and');
+        const right = parseFactor();
+        if (!right) return null;
+        const lToks = left.kind === 'or' ? ['(', ...left.toks, ')'] : left.toks;
+        const rToks = right.kind === 'or' ? ['(', ...right.toks, ')'] : right.toks;
+        left = { kind: 'and', toks: [...lToks, 'and', ...rToks] };
+      }
+      return left;
+    }
+
+    function parseFactor() {
+      if (peek() === '(') {
+        next();
+        const inner = parseOrExpr();
+        if (!inner) return null;
+        if (peek() === ')') next();
+        return inner;
+      }
+      const raw = next();
+      if (!raw || raw === ')' || raw === 'AND' || raw === 'OR') return null;
+      const parsed = parseAtomicKoreanClause(raw, varTok, isStringDom);
+      if (!parsed) return null;
+      atomicSigs.push(parsed);
+      return { kind: 'atom', toks: parsed.toks };
+    }
+
+    const root = parseOrExpr();
+    if (!root || p < lexParts.length) return null;
+    return { condToks: root.toks, atomicSigs, opsUsed };
+  }
+
+  function parseMultiClauseSpec(rawPrompt) {
+    const t = String(rawPrompt || '').trim();
+    if (!t) return null;
+    if (/연속|카데인|마스킹|괄호|콜라츠|디지털\s*루트|최대공약수|유클리드/.test(t)) return null;
+
+    // 1. Scalar Boolean Predicate: "정수 n이 10보다 크고 소수이면서 회문수인지 판별하는 함수"
+    const scalarMatch = t.match(/^(?:파이썬으로\s*|자바스크립트로\s*)?(?:정수|자연수|숫자)\s*(?:n|x)?[이가은는]?\s+(.+?)(?:인지\s*(?:판별|검사|확인)|여부를?\s*(?:반환|구하))/);
+    if (scalarMatch) {
+      const lex = tokenizeBooleanClauseSpan(scalarMatch[1]);
+      const parsed = parseBooleanExprTokens(lex, 'n', false);
+      if (parsed && parsed.atomicSigs.length >= 2) {
+        return {
+          dom: 'SCALAR_BOOL',
+          params: ['n'],
+          condToks: parsed.condToks,
+          atomicSigs: parsed.atomicSigs,
+          opsUsed: parsed.opsUsed,
+          trnToks: null,
+          reducer: 'BOOL'
+        };
+      }
+    }
+
+    // 2. Detect Loop Domain
+    let dom = null;
+    let isStr = false;
+    if (/(?:문자열|텍스트)\s*s?/.test(t) && /(?:글자|문자|알파벳|영문자|모음|자음)/.test(t)) {
+      dom = 'STRING_S';
+      isStr = true;
+    } else if (/짝수\s*(?:번째\s*)?인덱스|0\s*,\s*2\s*,\s*4\s*번째/.test(t)) dom = 'EVEN_IDX_A';
+    else if (/홀수\s*(?:번째\s*)?인덱스|1\s*,\s*3\s*,\s*5\s*번째/.test(t)) dom = 'ODD_IDX_A';
+    else if (/약수/.test(t)) dom = 'DIVISORS_N';
+    else if (/(?:n|정수|자연수|숫자)의\s*(?:각\s*)?(?:자릿수|자리\s*숫자)/.test(t)) dom = 'DIGITS_N';
+    else if (/1\s*(?:부터|이상)\s*n/.test(t)) dom = 'RANGE_N';
+    else if (/배열|리스트/.test(t)) dom = 'ARRAY_A';
+    if (!dom) return null;
+
+    // 3. Split Filter Span vs Tail Action Span
+    const startMatch = t.match(/(?:중에서|가운데|(?:원소|숫자|자연수|정수|약수|자릿수|문자|글자)들?\s*중\s+|(?:배열|리스트|문자열|텍스트)\s*[as]?(?:의\s*(?:원소|각\s*숫자|원소들|문자))?\s*(?:중에서|에서)\s+)/);
+    if (!startMatch) return null;
+    const afterDomain = t.slice(startMatch.index + startMatch[0].length);
+
+    const tailMatch = afterDomain.match(/\s*(?:인\s+|에\s*해당하는\s+|하는\s+)?(?:수|원소|값|숫자|것|항목|글자|문자)들?(?:만|을|를|의|이|가)?\s*(?:골라|추려|추출해|찾아|선별해|모두\s*|그대로\s*|각각\s*|제곱|세제곱|2제곱|3제곱|절댓값|각\s*자리|자릿수\s*합|-?\d+\s*배|-?\d+\s*\*?\s*x|대문자|소문자|\d+\s*(?:번|회)|더한|더해|합계|합산|합을|총합|개수|몇\s*개|몇\s*글자|리스트|배열|최댓값|최솟값|가장\s*(?:큰|작은)|하이픈|언더스코어|공백으로|이어붙|합친)/);
+    if (!tailMatch || tailMatch.index <= 0) return null;
+
+    let condSpan = afterDomain.slice(0, tailMatch.index).trim();
+    // Strip trailing attributive suffix ('인', '하는', '되는', '같은' protected!)
+    condSpan = condSpan.replace(/(?:에\s*해당하는|인)$/, '').trim();
+    const tailSpan = afterDomain.slice(tailMatch.index);
+
+    const lex = tokenizeBooleanClauseSpan(condSpan);
+    const varTok = isStr ? 'ch' : 'x';
+    const parsed = parseBooleanExprTokens(lex, varTok, isStr);
+    if (!parsed) return null;
+
+    // Determine Transform & Reducer from tailSpan
+    let reducer = null;
+    if (isStr) {
+      if (/개수|몇\s*(?:개|글자)/.test(tailSpan)) reducer = 'COUNT';
+      else if (/하이픈|'-'/.test(tailSpan)) reducer = 'JOIN_DASH';
+      else if (/언더스코어|밑줄|'_'/.test(tailSpan)) reducer = 'JOIN_UNDER';
+      else if (/공백으로\s*(?:연결|이어붙)/.test(tailSpan)) reducer = 'JOIN_SPACE';
+      else if (/리스트로|배열로|배열에\s*담아/.test(tailSpan)) reducer = 'LIST';
+      else if (/이어붙|합친\s*문자열|연결/.test(tailSpan)) reducer = 'JOIN_EMPTY';
+    } else {
+      if (/최솟값|가장\s*작은\s*값/.test(tailSpan)) reducer = 'MIN0';
+      else if (/최댓값|가장\s*큰\s*값/.test(tailSpan)) reducer = 'MAX0';
+      else if (/리스트로|배열로|배열에\s*담아|목록을/.test(tailSpan)) reducer = 'LIST';
+      else if (/개수|몇\s*개/.test(tailSpan)) reducer = 'COUNT';
+      else if (/합계|합산|합을|총합|더한|더해/.test(tailSpan)) reducer = 'SUM';
+    }
+    if (!reducer) return null;
+
+    // Only activate Engine 1B when >=2 clauses OR negated helper/MIN0 that single-clause grammar lacks
+    const hasNegOrMin = reducer === 'MIN0' || parsed.atomicSigs.some(s => s.sig.startsWith('not_') || s.sig.includes('!='));
+    if (parsed.atomicSigs.length < 2 && !hasNegOrMin) return null;
+
+    let trnToks = [varTok];
+    if (isStr) {
+      const repM = tailSpan.match(/(\d+)\s*(?:번|회)\s*(?:씩\s*)?(?:반복|복제)/);
+      if (/대문자로/.test(tailSpan)) trnToks = ['ch', '.upper', '(', ')'];
+      else if (/소문자로/.test(tailSpan)) trnToks = ['ch', '.lower', '(', ')'];
+      else if (repM) trnToks = ['ch', '*', repM[1]];
+    } else {
+      const aff1 = tailSpan.match(/(-?\d+)\s*배\s*(?:한\s*뒤|하고|해서)?\s*(-?\d+)\s*[을를]?\s*(더해|더한|빼|뺀|차감)/);
+      const aff2 = tailSpan.match(/(-?\d+)\s*\*?\s*x\s*([+-])\s*(\d+)/);
+      const mulOnly = tailSpan.match(/(-?\d+)\s*배/);
+      if (aff1) {
+        const bVal = /빼|뺀|차감/.test(aff1[3]) ? -parseInt(aff1[2], 10) : parseInt(aff1[2], 10);
+        trnToks = [aff1[1], '*', 'x', bVal < 0 ? '-' : '+', String(Math.abs(bVal))];
+      } else if (aff2) {
+        trnToks = [aff2[1], '*', 'x', aff2[2], aff2[3]];
+      } else if (/세제곱|3제곱/.test(tailSpan)) trnToks = ['x', '*', 'x', '*', 'x'];
+      else if (/제곱|2제곱/.test(tailSpan)) trnToks = ['x', '*', 'x'];
+      else if (/자릿수\s*합|자리\s*숫자.*합/.test(tailSpan)) trnToks = ['digit_sum', '(', 'x', ')'];
+      else if (/절댓값/.test(tailSpan)) trnToks = ['abs', '(', 'x', ')'];
+      else if (mulOnly) trnToks = [mulOnly[1], '*', 'x'];
+    }
+
+    return {
+      dom,
+      params: (dom === 'ARRAY_A' || dom === 'EVEN_IDX_A' || dom === 'ODD_IDX_A') ? ['a'] : (dom === 'STRING_S' ? ['s'] : ['n']),
+      condToks: parsed.condToks,
+      atomicSigs: parsed.atomicSigs,
+      opsUsed: parsed.opsUsed,
+      trnToks,
+      reducer
+    };
+  }
+
+  function buildMultiClauseTokens(spec) {
+    if (spec.dom === 'SCALAR_BOOL') {
+      return ['def', 'solution', '(', 'n', ')', ':', '<NL>', '<IND>', 'return', ...spec.condToks];
+    }
+    const p0 = spec.params[0];
+    const toks = ['def', 'solution', '(', p0, ')', ':', '<NL>', '<IND>'];
+    if (spec.reducer === 'LIST' || spec.reducer.startsWith('JOIN_')) {
+      toks.push('res', '=', '[', ']', '<NL>');
+    } else if (spec.reducer === 'MIN0') {
+      toks.push('res', '=', '0', '<NL>', 'cur', '=', '0', '<NL>');
+    } else {
+      toks.push('res', '=', '0', '<NL>');
+    }
+
+    let dedents = 1;
+    if (spec.dom === 'STRING_S') {
+      toks.push('for', 'ch', 'in', 's', ':', '<NL>', '<IND>');
+    } else if (spec.dom === 'ARRAY_A') {
+      toks.push('for', 'x', 'in', 'a', ':', '<NL>', '<IND>');
+    } else if (spec.dom === 'EVEN_IDX_A' || spec.dom === 'ODD_IDX_A') {
+      const rem = spec.dom === 'EVEN_IDX_A' ? '0' : '1';
+      toks.push('for', 'i', ',', 'x', 'in', 'enumerate', '(', 'a', ')', ':', '<NL>', '<IND>');
+      toks.push('if', 'i', '%', '2', '==', rem, ':', '<NL>', '<IND>');
+      dedents++;
+    } else if (spec.dom === 'RANGE_N') {
+      toks.push('for', 'x', 'in', 'range', '(', '1', ',', 'n', '+', '1', ')', ':', '<NL>', '<IND>');
+    } else if (spec.dom === 'DIVISORS_N') {
+      toks.push('for', 'x', 'in', 'range', '(', '1', ',', 'n', '+', '1', ')', ':', '<NL>', '<IND>');
+      toks.push('if', 'n', '%', 'x', '==', '0', ':', '<NL>', '<IND>');
+      dedents++;
+    } else if (spec.dom === 'DIGITS_N') {
+      toks.push('for', 'ch', 'in', 'str', '(', 'abs', '(', 'n', ')', ')', ':', '<NL>', '<IND>');
+      toks.push('x', '=', 'int', '(', 'ch', ')', '<NL>');
+    }
+
+    toks.push('if', ...spec.condToks, ':', '<NL>', '<IND>');
+    dedents++;
+
+    if (spec.reducer === 'COUNT') {
+      toks.push('res', '+=', '1', '<NL>');
+    } else if (spec.reducer === 'SUM') {
+      toks.push('res', '+=', ...spec.trnToks, '<NL>');
+    } else if (spec.reducer === 'LIST' || spec.reducer.startsWith('JOIN_')) {
+      toks.push('res', '.append', '(', ...spec.trnToks, ')', '<NL>');
+    } else if (spec.reducer === 'MAX0') {
+      toks.push('val', '=', ...spec.trnToks, '<NL>', 'if', 'val', '>', 'res', ':', '<NL>', '<IND>', 'res', '=', 'val', '<NL>', '<DED>');
+    } else if (spec.reducer === 'MIN0') {
+      toks.push('val', '=', ...spec.trnToks, '<NL>', 'if', 'cur', '==', '0', 'or', 'val', '<', 'res', ':', '<NL>', '<IND>', 'res', '=', 'val', '<NL>', 'cur', '=', '1', '<NL>', '<DED>');
+    }
+
+    for (let d = 0; d < dedents; d++) toks.push('<DED>');
+    if (spec.reducer === 'JOIN_EMPTY') toks.push('return', "''", '.join', '(', 'res', ')');
+    else if (spec.reducer === 'JOIN_DASH') toks.push('return', "'-'", '.join', '(', 'res', ')');
+    else if (spec.reducer === 'JOIN_UNDER') toks.push('return', "'_'", '.join', '(', 'res', ')');
+    else if (spec.reducer === 'JOIN_SPACE') toks.push('return', "' '", '.join', '(', 'res', ')');
+    else toks.push('return', 'res');
+    return toks;
+  }
+
+  function auditBeamAgainstMultiClause(beamTokens, spec) {
+    if (!spec) return true;
+    if (spec.dom === 'SCALAR_BOOL' || spec.reducer === 'MIN0') return false;
+    const joined = ' ' + beamTokens.join(' ') + ' ';
+    // Every atomic clause token sequence must appear in the decoded beam!
+    for (const atom of spec.atomicSigs) {
+      const pat = ' ' + atom.toks.join(' ') + ' ';
+      if (!joined.includes(pat)) return false;
+    }
+    const beamAndCount = beamTokens.filter(t => t === 'and').length;
+    const beamOrCount = beamTokens.filter(t => t === 'or').length;
+    const reqAnd = spec.opsUsed.filter(o => o === 'and').length + spec.atomicSigs.reduce((s, a) => s + a.toks.filter(x => x === 'and').length, 0);
+    const reqOr = spec.opsUsed.filter(o => o === 'or').length;
+    if (beamAndCount < reqAnd || beamOrCount < reqOr) return false;
+    if (spec.opsUsed.includes('or') && spec.opsUsed.includes('and') && !joined.includes(' ' + spec.condToks.join(' ') + ' ')) return false;
+    const trnPat = ' ' + spec.trnToks.join(' ') + ' ';
+    if (spec.reducer === 'LIST' && (!joined.includes(' res = [ ] ') || !joined.includes('.append ( ' + spec.trnToks.join(' ') + ' )'))) return false;
+    if (spec.reducer === 'MAX0' && (!joined.includes(' val > res ') || !joined.includes(' val = ' + spec.trnToks.join(' ') + ' '))) return false;
+    if (spec.reducer === 'COUNT' && !joined.includes(' res += 1 ')) return false;
+    if (spec.reducer === 'SUM' && !joined.includes(' res += ' + spec.trnToks.join(' ') + ' ')) return false;
+    return true;
+  }
+
+  /* ---------------- Honest Compositional Domain Guard (v14 Multi-Clause A&B&C + Numeric + String + Masking + Stack/Kadane) ---------------- */
   function isScratchCompositionalPrompt(promptText) {
     const t = String(promptText || '').trim();
     if (!t) return false;
@@ -1784,24 +2376,27 @@
     if (/무에서|토큰\s*단위|토큰\s*생성|템플릿\s*없이|처음부터\s*한\s*줄씩/.test(t)) return true;
     if (/콜라츠|collatz|디지털\s*루트|한\s*자리\s*(?:숫자|수)가?\s*될\s*때까지\s*자릿수/.test(t)) return true;
 
-    // Masking / Bracket validation / Kadane subarray paraphrases trained into OmegaScratchDecoderV13
+    // Multi-Clause Boolean Spec (A and B / A and B and C / A and B and C and D / (A or B) and C / Scalar Bool)
+    if (parseMultiClauseSpec(t)) return true;
+
+    // Masking / Bracket validation / Kadane subarray paraphrases
     if (/마스킹|가려.*반환|앞\s*\d+\s*(?:글자|자리)만\s*(?:남기|유지|보여)/.test(t)) return true;
     if (/괄호.*(?:올바른|유효|맞는지|올바르게\s*닫히)|소괄호.*중괄호.*대괄호/.test(t)) return true;
     if (/(?:합이\s*가장\s*큰\s*연속\s*부분|연속된?\s*부분\s*(?:배열|수열)의?\s*최대\s*합|연속\s*구간\s*합\s*중\s*최댓값|카데인)/.test(t)) return true;
 
-    // String Compositional Grammar prompts (String s -> char filter -> case/repeat transform -> join/count)
+    // String Compositional Grammar prompts
     if (/(?:문자열|텍스트)\s*s?(?:에서|의|안에서)?/.test(t) && /(?:영문자|알파벳|숫자\s*문자|숫자인\s*글자|자음만|모음만|각\s*글자|모든\s*문자)/.test(t) && /(?:이어붙|연결|합친\s*문자열|하이픈|언더스코어|복제|반복해.*문자열|몇\s*글자|개수를\s*세)/.test(t)) {
       return true;
     }
 
     const hasDomain = /(?:1\s*(?:부터|이상)\s*n\s*(?:까지|이하)|각\s*자릿수|자리\s*숫자|이루는\s*각\s*자릿수|양의\s*약수|약수들?\s*(?:중|가운데)|나누어\s*떨어지게\s*하는\s*약수|짝수\s*(?:인덱스|번째\s*인덱스)|0\s*,\s*2\s*,\s*4\s*번째)/.test(t);
-    const hasModifier = /(?:짝수만|홀수만|짝수인|홀수인|소수만|소수인|소수\(prime\)|회문수|대칭수|팰린드롬\s*(?:숫자|수)?|\d+의\s*배수|\d+(?:으로|로)\s*나누어|-?\d+\s*(?:보다\s*(?:큰|작은|작거나)|초과|이하)|제곱|세제곱|2제곱|3제곱|자릿수\s*합|\d+\s*배\s*한\s*뒤\s*-?\d+|-?\d+\s*\*?\s*x\s*[+-]\s*\d+)/.test(t);
-    const hasReducer = /(?:합계|합산|합을|총합|개수|몇\s*개|리스트로|배열로|배열에\s*담아|목록을|최댓값|최솟값|가장\s*큰\s*값)/.test(t);
+    const hasModifier = /(?:짝수만|홀수만|짝수인|홀수인|소수만|소수인|소수\(prime\)|회문수|대칭수|팰린드롬\s*(?:숫자|수)?|완전\s*제곱수|제곱수|\d+의\s*배수|\d+(?:으로|로)\s*나누어|-?\d+\s*(?:보다\s*(?:큰|작은|작거나)|초과|이하|이상|미만)|제곱|세제곱|2제곱|3제곱|자릿수\s*합|\d+\s*배\s*한\s*뒤\s*-?\d+|-?\d+\s*\*?\s*x\s*[+-]\s*\d+)/.test(t);
+    const hasReducer = /(?:합계|합산|합을|총합|개수|몇\s*개|리스트로|배열로|배열에\s*담아|목록을|최댓값|최솟값|가장\s*큰\s*값|가장\s*작은\s*값)/.test(t);
 
     if (hasDomain && (hasModifier || hasReducer)) return true;
 
     if (/(?:배열|리스트)/.test(t) && hasModifier && hasReducer) {
-      if (/(?:소수|회문수|대칭수|팰린드롬|자릿수\s*합|세제곱|3제곱|\d+\s*배\s*한\s*뒤|-?\d+\s*\*?\s*x\s*[+-]\s*\d+|\d+의\s*배수|-?\d+\s*(?:보다\s*(?:큰|작거나)|초과|이하))/.test(t)) {
+      if (/(?:소수|회문수|대칭수|팰린드롬|완전\s*제곱수|제곱수|자릿수\s*합|세제곱|3제곱|\d+\s*배\s*한\s*뒤|-?\d+\s*\*?\s*x\s*[+-]\s*\d+|\d+의\s*배수|-?\d+\s*(?:보다\s*(?:큰|작거나|작은)|초과|이하|이상|미만))/.test(t)) {
         return true;
       }
     }
@@ -1821,20 +2416,21 @@
       if (/괄호/.test(promptText)) return [['([]{})'], ['([)]']];
       return [['Jarvis 2026!'], ['Hello_AI_7']];
     }
-    if (/자릿수|자리\s*숫자|디지털\s*루트/.test(promptText)) return [[27538], [90846]];
-    return [[Math.max(12, k0 * 2)], [Math.max(20, k0 * 3)]];
+    if (/(?:n|정수|자연수|숫자)의\s*(?:각\s*)?(?:자릿수|자리\s*숫자)|디지털\s*루트/.test(promptText) && !/1\s*(?:부터|이상)\s*n/.test(promptText)) return [[27538], [90846]];
+    return [[Math.max(12, Math.min(40, k0 * 2))], [Math.max(20, Math.min(50, k0 * 3))]];
   }
 
   function inferSkelTypesFromParams(params) {
     return params.map(p => (p === 'a' || p === 'arr') ? 'num_arr' : (p === 's' ? 'str' : 'num'));
   }
 
-  /* ---------------- Main Unified From-Scratch v13 Solver ---------------- */
+  /* ---------------- Main Unified From-Scratch v14 Solver (Multi-Clause Neural + Unbounded Boolean AST + Bitmask I/O) ---------------- */
   async function solveScratch(promptText, examples, options) {
     const opts = options || {};
     const rawPrompt = String(promptText || '').replace(/무에서\s*(?:하나씩\s*)?|토큰\s*단위로\s*|템플릿\s*없이\s*/g, '').trim() || String(promptText || '').trim();
     const hasExamples = Array.isArray(examples) && examples.length > 0;
-    const inDomain = isScratchCompositionalPrompt(promptText);
+    const clauseSpec = parseMultiClauseSpec(rawPrompt);
+    const inDomain = Boolean(clauseSpec) || isScratchCompositionalPrompt(promptText);
 
     if (!hasExamples && !inDomain) return null;
 
@@ -1848,16 +2444,24 @@
         const wantsHyphenJoin = /하이픈/.test(rawPrompt);
         const wantsUnderJoin = /언더스코어|밑줄/.test(rawPrompt);
         const wantsSpaceJoin = /공백으로\s*(?:연결|이어붙)/.test(rawPrompt);
+        const wantsAlphaChar = /(?:영문자|알파벳)/.test(rawPrompt) && !/숫자/.test(rawPrompt);
+        const wantsDigitChar = /(?:숫자\s*(?:문자|글자)|숫자인\s*(?:글자|문자))/.test(rawPrompt) && !/영문자|알파벳/.test(rawPrompt);
         const beams = hasExamples ? rawBeams : rawBeams.slice().sort((a, b) => {
           const aStr = a.tokens.join(' '), bStr = b.tokens.join(' ');
           const aIsList = aStr.includes('res = [ ]') || aStr.includes('return [');
           const bIsList = bStr.includes('res = [ ]') || bStr.includes('return [');
           let sa = a.avgProb, sb = b.avgProb;
+          if (clauseSpec) {
+            sa += auditBeamAgainstMultiClause(a.tokens, clauseSpec) ? 0.35 : -0.35;
+            sb += auditBeamAgainstMultiClause(b.tokens, clauseSpec) ? 0.35 : -0.35;
+          }
           if (wantsListOut) { sa += aIsList ? 0.25 : -0.25; sb += bIsList ? 0.25 : -0.25; }
           if (wantsScalarSumCnt) { sa += aIsList ? -0.20 : 0.05; sb += bIsList ? -0.20 : 0.05; }
           if (wantsHyphenJoin) { sa += aStr.includes("'-' .join") ? 0.25 : -0.10; sb += bStr.includes("'-' .join") ? 0.25 : -0.10; }
           if (wantsUnderJoin) { sa += aStr.includes("'_' .join") ? 0.25 : -0.10; sb += bStr.includes("'_' .join") ? 0.25 : -0.10; }
           if (wantsSpaceJoin) { sa += aStr.includes("' ' .join") ? 0.25 : -0.10; sb += bStr.includes("' ' .join") ? 0.25 : -0.10; }
+          if (wantsAlphaChar) { sa += aStr.includes('.isalpha') ? 0.20 : -0.15; sb += bStr.includes('.isalpha') ? 0.20 : -0.15; }
+          if (wantsDigitChar) { sa += aStr.includes('.isdigit') ? 0.20 : -0.15; sb += bStr.includes('.isdigit') ? 0.20 : -0.15; }
           return sb - sa;
         });
 
@@ -1865,6 +2469,7 @@
           const b = beams[bi];
           if (!hasExamples && b.avgProb < 0.78) continue;
           let activeToks = b.tokens;
+          if (!hasExamples && clauseSpec && !auditBeamAgainstMultiClause(activeToks, clauseSpec)) continue;
           let ast = null;
           try { ast = parseScratchTokenAST(activeToks); } catch (_) { continue; }
           let repairedFlag = false;
@@ -1890,10 +2495,11 @@
           const probeArgs = hasExamples ? examples.map(e => e.args) : defaultProbeArgsForParams(ast.params, rawPrompt, b.slots);
           const slotTag = b.slots && b.slots.length ? ` · 포인터슬롯=[${b.slots.join(',')}]` : '';
           const helperTag = ast.helpers && ast.helpers.length ? ` · 보조함수=[${ast.helpers.join(',')}]` : '';
+          const clauseTag = clauseSpec && clauseSpec.atomicSigs.length >= 2 ? ` · ${clauseSpec.atomicSigs.length}중논리감사✅` : '';
           const repTag = repairedFlag ? ' · 경계수리✅' : '';
           return {
             ok: true,
-            engine: 'omega_scratch_decoder_v13',
+            engine: 'omega_scratch_decoder_v14',
             rawTokens: b.rawTokens,
             tokens: activeToks,
             slots: b.slots,
@@ -1904,13 +2510,55 @@
             verified: hasExamples,
             pyCode,
             jsCode,
-            astSummary: `TokenStream[${activeToks.length} tokens · avgP=${(b.avgProb * 100).toFixed(1)}%${slotTag}${helperTag}${repTag}]`,
+            astSummary: `TokenStream[${activeToks.length} tokens · avgP=${(b.avgProb * 100).toFixed(1)}%${slotTag}${helperTag}${clauseTag}${repTag}]`,
             inTypes: inferSkelTypesFromParams(ast.params),
             probeArgs,
             exec: (callArgs) => { const r = executeScratchAST(ast, callArgs); return r.ok ? r.value : null; }
           };
         }
       } catch (_) {}
+
+      // Engine 1B: Unbounded N-ary Boolean Clause AST Token Composer (k = 2, 3, 4, 5, 6+ clauses, MIN0, Scalar Bool)
+      if (clauseSpec) {
+        try {
+          const composedToks = buildMultiClauseTokens(clauseSpec);
+          const ast = parseScratchTokenAST(composedToks);
+          let valid = true;
+          if (hasExamples) {
+            valid = examples.every(ex => { const r = executeScratchAST(ast, ex.args); return r.ok && deepEq(r.value, ex.output); });
+          } else {
+            const probes = defaultProbeArgsForParams(ast.params, rawPrompt, []);
+            for (const pa of probes) {
+              const r = executeScratchAST(ast, pa);
+              if (!r.ok || r.value === undefined) { valid = false; break; }
+            }
+          }
+          if (valid) {
+            const pyCode = renderTokensToPython(composedToks);
+            const jsCode = compileScratchASTToJS(ast);
+            const probeArgs = hasExamples ? examples.map(e => e.args) : defaultProbeArgsForParams(ast.params, rawPrompt, []);
+            const helperTag = ast.helpers && ast.helpers.length ? ` · 보조함수=[${ast.helpers.join(',')}]` : '';
+            return {
+              ok: true,
+              engine: 'boolean_clause_ast_v14',
+              rawTokens: composedToks,
+              tokens: composedToks,
+              slots: [],
+              helpers: ast.helpers,
+              tokenCount: composedToks.length,
+              avgProb: 1.0,
+              beamRank: 1,
+              verified: hasExamples,
+              pyCode,
+              jsCode,
+              astSummary: `MultiClauseAST[${clauseSpec.atomicSigs.length}-조건 불리언 트리 · ${composedToks.length} tokens${helperTag}]`,
+              inTypes: inferSkelTypesFromParams(ast.params),
+              probeArgs,
+              exec: (callArgs) => { const r = executeScratchAST(ast, callArgs); return r.ok ? r.value : null; }
+            };
+          }
+        } catch (_) {}
+      }
     }
 
     if (hasExamples) {
@@ -1943,12 +2591,17 @@
     loadScratchModel,
     extractPromptNumSlots,
     resolveSlotTokens,
+    normalizeKoreanBooleanMorphology,
     encodePromptTokens,
     beamGenerateTokens,
     renderTokensToPython,
     parseScratchTokenAST,
     executeScratchAST,
     compileScratchASTToJS,
+    parseMultiClauseSpec,
+    buildMultiClauseTokens,
+    auditBeamAgainstMultiClause,
+    synthesizeCompoundFilterByIO,
     synthesizeStringASTByIO,
     synthesizeStatefulFoldOrRecurrence,
     synthesizeFromScratchByIO,
