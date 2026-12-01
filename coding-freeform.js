@@ -1676,6 +1676,90 @@ const POLY_OPS = {
   }
 };
 
+const EXTRA_SEMANTIC_OPS = {
+  IMP_PARSE_CSV_QUOTED: {
+    inTypes: ['str'], outType: 'obj',
+    exec(args, ctx){
+      const text = String(args[0] == null ? '' : args[0]);
+      const rows = [];
+      let row = [], cur = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        ctx.steps++;
+        const ch = text[i];
+        if (inQ) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { cur += '"'; i++; }
+            else inQ = false;
+          } else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { row.push(cur); cur = ''; }
+          else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+          else if (ch !== '\r') cur += ch;
+        }
+      }
+      if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+      const clean = rows.filter(r => r.length > 1 || (r.length === 1 && r[0] !== ''));
+      if (clean.length < 2) return [];
+      const headers = clean[0];
+      return clean.slice(1).map(r => {
+        const obj = {};
+        for (let j = 0; j < headers.length; j++) obj[headers[j]] = j < r.length ? r[j] : '';
+        return obj;
+      });
+    },
+    js: a => `(() => { const rows = []; let row = [], cur = '', inQ = false; for (let i = 0; i < ${a[0]}.length; i++) { const ch = ${a[0]}[i]; if (inQ) { if (ch === '"') { if (${a[0]}[i + 1] === '"') { cur += '"'; i++; } else inQ = false; } else cur += ch; } else if (ch === '"') inQ = true; else if (ch === ',') { row.push(cur); cur = ''; } else if (ch === '\\n') { row.push(cur); rows.push(row); row = []; cur = ''; } else if (ch !== '\\r') cur += ch; } if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); } const clean = rows.filter(r => r.length > 1 || (r.length === 1 && r[0] !== '')); if (clean.length < 2) return []; const h = clean[0]; return clean.slice(1).map(r => Object.fromEntries(h.map((k, j) => [k, j < r.length ? r[j] : '']))); })()`,
+    jsBlock: p => [
+      `function solution(${p[0]}) {`,
+      `  const rows = [];`,
+      `  let row = [], cur = '', inQuotes = false;`,
+      `  for (let i = 0; i < ${p[0]}.length; i++) {`,
+      `    const ch = ${p[0]}[i];`,
+      `    if (inQuotes) {`,
+      `      if (ch === '"') {`,
+      `        if (${p[0]}[i + 1] === '"') { cur += '"'; i++; }`,
+      `        else inQuotes = false;`,
+      `      } else cur += ch;`,
+      `    } else if (ch === '"') {`,
+      `      inQuotes = true;`,
+      `    } else if (ch === ',') {`,
+      `      row.push(cur); cur = '';`,
+      `    } else if (ch === '\\n') {`,
+      `      row.push(cur); rows.push(row); row = []; cur = '';`,
+      `    } else if (ch !== '\\r') {`,
+      `      cur += ch;`,
+      `    }`,
+      `  }`,
+      `  if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }`,
+      `  const clean = rows.filter(r => r.length > 1 || (r.length === 1 && r[0] !== ''));`,
+      `  if (clean.length < 2) return [];`,
+      `  const headers = clean[0];`,
+      `  return clean.slice(1).map(r => {`,
+      `    const obj = {};`,
+      `    for (let j = 0; j < headers.length; j++) obj[headers[j]] = j < r.length ? r[j] : '';`,
+      `    return obj;`,
+      `  });`,
+      `}`
+    ].join('\n'),
+    py: a => `[dict(zip(rows[0], r)) for rows in [[r for r in __import__('csv').reader(${a[0]}.splitlines()) if r]] for r in rows[1:]]`,
+    pyBlock: p => [
+      `import csv`,
+      `import io`,
+      ``,
+      `def solution(${p[0]}):`,
+      `    rows = [r for r in csv.reader(io.StringIO(${p[0]})) if r]`,
+      `    if len(rows) < 2:`,
+      `        return []`,
+      `    headers = rows[0]`,
+      `    return [{headers[j]: (r[j] if j < len(r) else '') for j in range(len(headers))} for r in rows[1:]]`
+    ].join('\n')
+  }
+};
+
+function getPolyOpSpec(op){
+  return POLY_OPS[op] || EXTRA_SEMANTIC_OPS[op] || null;
+}
+
 /* Execute a PolyVM tree node safely with bounded step budget */
 function evalPolyNode(node, envArgs, ctx){
   if (++ctx.steps > MAX_VM_STEPS) throw new Error('STEP_LIMIT');
@@ -1683,7 +1767,7 @@ function evalPolyNode(node, envArgs, ctx){
   if (node.kind === 'arg') {
     return envArgs[node.index];
   }
-  const spec = POLY_OPS[node.op];
+  const spec = getPolyOpSpec(node.op);
   if (!spec) throw new Error('UNKNOWN_POLY_OP:' + node.op);
   const vals = [];
   for (const ch of (node.children || [])) {
@@ -1696,10 +1780,75 @@ function evalPolyNode(node, envArgs, ctx){
   return out;
 }
 
+function inferPolyInTypes(prog){
+  if (!prog) return null;
+  if (Array.isArray(prog.inTypes)) return prog.inTypes;
+  const r = prog.root;
+  if (r && r.kind === 'op' && POLY_OPS[r.op] && Array.isArray(POLY_OPS[r.op].inTypes)
+    && (r.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
+    return POLY_OPS[r.op].inTypes;
+  }
+  return null;
+}
+
+function permutePolyHeteroArgs(inTypes, args){
+  if (!Array.isArray(inTypes) || inTypes.length !== 2 || !Array.isArray(args) || args.length !== 2) return args;
+  const isArrT = t => t === 'num_arr' || t === 'str_arr' || t === 'float_arr' || t === 'mat2d' || t === 'obj_arr';
+  const isNumT = t => t === 'num' || t === 'float';
+  if (isArrT(inTypes[0]) && isNumT(inTypes[1]) && !Array.isArray(args[0]) && Array.isArray(args[1])) return [args[1], args[0]];
+  if (isNumT(inTypes[0]) && isArrT(inTypes[1]) && Array.isArray(args[0]) && !Array.isArray(args[1])) return [args[1], args[0]];
+  if (inTypes[0] === 'str' && isNumT(inTypes[1]) && typeof args[0] === 'number' && typeof args[1] === 'string') return [args[1], args[0]];
+  if (isNumT(inTypes[0]) && inTypes[1] === 'str' && typeof args[0] === 'string' && typeof args[1] === 'number') return [args[1], args[0]];
+  return args;
+}
+
+function injectPolyHeteroJS(jsCode, inTypes){
+  if (!Array.isArray(inTypes) || inTypes.length !== 2) return jsCode;
+  const m = jsCode.match(/function\s+solution\s*\(\s*([A-Za-z_$][\w$]*)\s*,\s*([A-Za-z_$][\w$]*)\s*\)\s*\{/);
+  if (!m) return jsCode;
+  const p0 = m[1], p1 = m[2];
+  const isArrT = t => t === 'num_arr' || t === 'str_arr' || t === 'float_arr' || t === 'mat2d' || t === 'obj_arr';
+  const isNumT = t => t === 'num' || t === 'float';
+  let guard = '';
+  if (isArrT(inTypes[0]) && isNumT(inTypes[1])) {
+    guard = `\n  if (!Array.isArray(${p0}) && Array.isArray(${p1})) { const _sw = ${p0}; ${p0} = ${p1}; ${p1} = _sw; }`;
+  } else if (isNumT(inTypes[0]) && isArrT(inTypes[1])) {
+    guard = `\n  if (Array.isArray(${p0}) && !Array.isArray(${p1})) { const _sw = ${p0}; ${p0} = ${p1}; ${p1} = _sw; }`;
+  } else if (inTypes[0] === 'str' && isNumT(inTypes[1])) {
+    guard = `\n  if (typeof ${p0} === 'number' && typeof ${p1} === 'string') { const _sw = ${p0}; ${p0} = ${p1}; ${p1} = _sw; }`;
+  } else if (isNumT(inTypes[0]) && inTypes[1] === 'str') {
+    guard = `\n  if (typeof ${p0} === 'string' && typeof ${p1} === 'number') { const _sw = ${p0}; ${p0} = ${p1}; ${p1} = _sw; }`;
+  }
+  const idx = m.index + m[0].length;
+  return guard ? (jsCode.slice(0, idx) + guard + jsCode.slice(idx)) : jsCode;
+}
+
+function injectPolyHeteroPy(pyCode, inTypes){
+  if (!Array.isArray(inTypes) || inTypes.length !== 2) return pyCode;
+  const m = pyCode.match(/^def\s+solution\s*\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)\s*:/m);
+  if (!m) return pyCode;
+  const p0 = m[1], p1 = m[2];
+  const isArrT = t => t === 'num_arr' || t === 'str_arr' || t === 'float_arr' || t === 'mat2d' || t === 'obj_arr';
+  const isNumT = t => t === 'num' || t === 'float';
+  let guard = '';
+  if (isArrT(inTypes[0]) && isNumT(inTypes[1])) {
+    guard = `\n    if not isinstance(${p0}, (list, tuple)) and isinstance(${p1}, (list, tuple)): ${p0}, ${p1} = ${p1}, ${p0}`;
+  } else if (isNumT(inTypes[0]) && isArrT(inTypes[1])) {
+    guard = `\n    if isinstance(${p0}, (list, tuple)) and not isinstance(${p1}, (list, tuple)): ${p0}, ${p1} = ${p1}, ${p0}`;
+  } else if (inTypes[0] === 'str' && isNumT(inTypes[1])) {
+    guard = `\n    if isinstance(${p0}, (int, float)) and isinstance(${p1}, str): ${p0}, ${p1} = ${p1}, ${p0}`;
+  } else if (isNumT(inTypes[0]) && inTypes[1] === 'str') {
+    guard = `\n    if isinstance(${p0}, str) and isinstance(${p1}, (int, float)): ${p0}, ${p1} = ${p1}, ${p0}`;
+  }
+  const idx = m.index + m[0].length;
+  return guard ? (pyCode.slice(0, idx) + guard + pyCode.slice(idx)) : pyCode;
+}
+
 function executePolyProgram(prog, args){
   const ctx = { steps:0 };
   try {
-    const out = evalPolyNode(prog.root, args, ctx);
+    const normArgs = permutePolyHeteroArgs(inferPolyInTypes(prog), args);
+    const out = evalPolyNode(prog.root, normArgs, ctx);
     return { ok: out !== null, value: out, steps: ctx.steps };
   } catch (err) {
     return { ok:false, value:null, error:err.message, steps:ctx.steps };
@@ -1708,14 +1857,14 @@ function executePolyProgram(prog, args){
 
 function compilePolyExprJS(node, paramNames){
   if (node.kind === 'arg') return paramNames[node.index];
-  const spec = POLY_OPS[node.op];
+  const spec = getPolyOpSpec(node.op);
   const ch = (node.children || []).map(c => compilePolyExprJS(c, paramNames));
   return spec.js(ch);
 }
 
 function compilePolyExprPy(node, paramNames){
   if (node.kind === 'arg') return paramNames[node.index];
-  const spec = POLY_OPS[node.op];
+  const spec = getPolyOpSpec(node.op);
   const ch = (node.children || []).map(c => compilePolyExprPy(c, paramNames));
   return spec.py(ch);
 }
@@ -1732,17 +1881,19 @@ function compilePolyProgramJS(prog, options){
   const opts = options || {};
   const params = prog.paramNames || ['x'];
   const r = prog.root;
-  if (r && r.kind === 'op' && POLY_OPS[r.op] && POLY_OPS[r.op].jsBlock && (r.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
-    return POLY_OPS[r.op].jsBlock(params);
+  const inTypes = inferPolyInTypes(prog);
+  const rSpec = r && r.kind === 'op' ? getPolyOpSpec(r.op) : null;
+  if (rSpec && rSpec.jsBlock && (r.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
+    return injectPolyHeteroJS(rSpec.jsBlock(params), inTypes);
   }
   const depth = polyDepth(r);
   if ((opts.modular || depth >= 3) && r.kind === 'op' && r.children && r.children.length === 1 && r.children[0].kind === 'op') {
     const inner = r.children[0];
-    const outerSpec = POLY_OPS[r.op];
+    const outerSpec = getPolyOpSpec(r.op);
     if (inner.children && inner.children.length === 1 && inner.children[0].kind === 'op') {
       const base = inner.children[0];
-      const midSpec = POLY_OPS[inner.op];
-      return [
+      const midSpec = getPolyOpSpec(inner.op);
+      return injectPolyHeteroJS([
         `function extractStage(${params.join(', ')}) {`,
         `  return ${compilePolyExprJS(base, params)};`,
         `}`,
@@ -1756,9 +1907,9 @@ function compilePolyProgramJS(prog, options){
         `  const stage2 = transformStage(stage1);`,
         `  return ${outerSpec.js(['stage2'])};`,
         `}`
-      ].join('\n');
+      ].join('\n'), inTypes);
     }
-    return [
+    return injectPolyHeteroJS([
       `function prepareStage(${params.join(', ')}) {`,
       `  return ${compilePolyExprJS(inner, params)};`,
       `}`,
@@ -1767,16 +1918,18 @@ function compilePolyProgramJS(prog, options){
       `  const prepared = prepareStage(${params.join(', ')});`,
       `  return ${outerSpec.js(['prepared'])};`,
       `}`
-    ].join('\n');
+    ].join('\n'), inTypes);
   }
-  return `function solution(${params.join(', ')}) {\n  return ${compilePolyExprJS(r, params)};\n}`;
+  return injectPolyHeteroJS(`function solution(${params.join(', ')}) {\n  return ${compilePolyExprJS(r, params)};\n}`, inTypes);
 }
 
 function compilePolyProgramPy(prog){
   const params = prog.paramNames || ['x'];
+  const inTypes = inferPolyInTypes(prog);
   const r0 = prog.root;
-  if (r0 && r0.kind === 'op' && POLY_OPS[r0.op] && POLY_OPS[r0.op].pyBlock && (r0.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
-    return POLY_OPS[r0.op].pyBlock(params);
+  const r0Spec = r0 && r0.kind === 'op' ? getPolyOpSpec(r0.op) : null;
+  if (r0Spec && r0Spec.pyBlock && (r0.children || []).every((c, idx) => c.kind === 'arg' && c.index === idx)) {
+    return injectPolyHeteroPy(r0Spec.pyBlock(params), inTypes);
   }
   const ops = collectPolyOps(prog.root, new Set());
   const imports = [];
@@ -1788,18 +1941,18 @@ function compilePolyProgramPy(prog){
   const lines = imports.length ? imports.concat(['']) : [];
   if (depth >= 3 && r.kind === 'op' && r.children && r.children.length === 1 && r.children[0].kind === 'op') {
     const inner = r.children[0];
-    const outerSpec = POLY_OPS[r.op];
+    const outerSpec = getPolyOpSpec(r.op);
     lines.push(`def prepare_stage(${params.join(', ')}):`);
     lines.push(`    return ${compilePolyExprPy(inner, params)}`);
     lines.push('');
     lines.push(`def solution(${params.join(', ')}):`);
     lines.push(`    prepared = prepare_stage(${params.join(', ')})`);
     lines.push(`    return ${outerSpec.py(['prepared'])}`);
-    return lines.join('\n');
+    return injectPolyHeteroPy(lines.join('\n'), inTypes);
   }
   lines.push(`def solution(${params.join(', ')}):`);
   lines.push(`    return ${compilePolyExprPy(r, params)}`);
-  return lines.join('\n');
+  return injectPolyHeteroPy(lines.join('\n'), inTypes);
 }
 
 function polyDepth(node){
@@ -2083,7 +2236,7 @@ function planSemanticPolyProgram(prompt){
   function chain(argType, paramNames, ops, samples){
     let node = { kind:'arg', index:0, outType:argType, cost:1 };
     for (const op of ops) {
-      node = { kind:'op', op, children:[node], outType:POLY_OPS[op].outType, cost:node.cost + 1 };
+      node = { kind:'op', op, children:[node], outType:getPolyOpSpec(op).outType, cost:node.cost + 1 };
     }
     return { program:{ root:node, paramNames }, samples };
   }
@@ -2162,8 +2315,11 @@ function planSemanticPolyProgram(prompt){
     }
   }
 
-  // 3. String[] / Word / Sentence / Email / Hashtag Pipelines
-  if (/이메일.*도메인|email.*domain/i.test(t)) {
+  // 3. String[] / Word / Sentence / Email / Hashtag / Quoted CSV Pipelines
+  if (/\bcsv\b/i.test(t) && /파싱|객체|딕셔너리|키로|따옴표|헤더|레코드/i.test(t)) {
+    return chain('str', ['csvText'], ['IMP_PARSE_CSV_QUOTED'], [['a,b\n1,"2,3"\n4,5']]);
+  }
+  if ((/이메일.*도메인|email.*domain/i.test(t)) && !/마스킹|\*|가리|숨기|앞\s*\d+\s*글자/.test(t)) {
     const ops = ['EXTRACT_EMAIL_DOMAINS'];
     if (/중복/.test(t)) ops.push('SA_UNIQUE');
     if (/정렬|알파벳|사전순/.test(t)) ops.push('SA_SORT_ASC');
@@ -2337,7 +2493,8 @@ function planSemanticPolyProgram(prompt){
   if (/미로.*최단\s*(?:거리|경로)|격자.*최단\s*(?:거리|경로)|\bbfs\b.*최단|shortest\s*path.*(?:grid|maze)/i.test(t)) {
     return chain('mat2d', ['grid'], ['IMP_GRID_SHORTEST_PATH'], [[[[0,0,1],[1,0,0],[1,1,0]]], [[[0,1],[1,0]]]]);
   }
-  if (/이진\s*탐색|이분\s*탐색|하한\s*인덱스|삽입\s*위치|\blower\s*bound\b|\bbinary\s*search\b/i.test(t)) {
+  if ((/이진\s*탐색|이분\s*탐색|하한\s*인덱스|삽입\s*위치|\blower\s*bound\b|\bbinary\s*search\b/i.test(t))
+    && !/최대\s*높이|절단기|나무|랜선|공유기|최소\s*(?:용량|시간|크기)|파라메트릭|매개\s*변수|가장\s*인접/.test(t)) {
     return bin('IMP_LOWER_BOUND', 'num_arr', 'num', ['sortedNums', 'target'], [[[1, 3, 5, 6], 5], [[1, 3, 5, 6], 2], [[1, 3, 5, 6], 7]]);
   }
 
@@ -2792,11 +2949,13 @@ async function solveFreeform(rawText, options){
   function formatScratchReplyResult(scPlan, stageLabel){
     const primaryCode = wantsPython ? scPlan.pyCode : scPlan.jsCode;
     const trace = formatTraceLines(scPlan.probeArgs, a => ({ ok: true, value: scPlan.exec(a) }));
-    const engineTitle = scPlan.engine === 'omega_scratch_decoder_v12'
-      ? `오메가-스크래치 v12 · 1.56M 포인터·문법제약 토큰 디코더 (${scPlan.tokenCount}토큰 무템플릿 생성)`
+    const engineTitle = (scPlan.engine === 'omega_scratch_decoder_v13' || scPlan.engine === 'omega_scratch_decoder_v12')
+      ? `오메가-스크래치 v13 · 1.66M 포인터·문법제약 토큰 디코더 (${scPlan.tokenCount}토큰 무템플릿 생성)`
       : (scPlan.engine === 'dp_recurrence_v12' || scPlan.engine === 'stateful_fold_loop_v12')
-        ? `오메가-스크래치 v12 · 상태루프·점화식 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
-        : `오메가-스크래치 v12 · 상향식 관측동치·STUN AST 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`;
+        ? `오메가-스크래치 v13 · 상태루프·점화식 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
+        : scPlan.engine === 'string_ast_synth_v13'
+          ? `오메가-스크래치 v13 · 문자열·구분자 AST 귀납 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`
+          : `오메가-스크래치 v13 · 상향식 관측동치·STUN AST 합성기 (${examples ? `${examples.length}/${examples.length} 예제 검증` : '무템플릿 조립'})`;
     const lines = [
       `🧱 자비스 무(無)기반 코드 생성 (${engineTitle})`,
       `· 요청: ${cleanPrompt}`,
@@ -3003,7 +3162,7 @@ async function solveFreeform(rawText, options){
   }
 
   // Honest Out-of-Domain Boundary: never hallucinate unrelated 1-line ASTs on unprogrammed advanced CS systems when no I/O examples are supplied
-  if (!examples && /레드\s*블랙|red[\s-]*black|b\+?\s*트리|스플레이\s*트리|아호\s*코라식|aho[\s-]*corasick|서픽스\s*오토마타|래프트\s*합의|비잔틴\s*장애|http\/?[23]\s*프레임/.test(cleanPrompt)) {
+  if (!examples && /레드\s*블랙|red[\s-]*black|b\+?\s*트리|스플레이\s*트리|아호\s*코라식|aho[\s-]*corasick|서픽스\s*오토마타|래프트\s*합의|비잔틴\s*장애|http\/?[23]\s*프레임|타잔\s*알고리즘|강한\s*연결\s*요소|\bscc\b|최대\s*유량|네트워크\s*플로우|디닉|세그먼트\s*트리|펜윅\s*트리|컨벡스\s*헐|볼록\s*껍질|스도쿠/i.test(cleanPrompt)) {
     return {
       ok: false,
       kind: 'honest_ood_boundary',
@@ -3013,7 +3172,7 @@ async function solveFreeform(rawText, options){
       reply: [
         `⚠️ **정직한 로컬 능력 경계 안내 (과장·환각 차단)**`,
         `· 요청: ${cleanPrompt}`,
-        `· 사유: 해당 고난도 개방형 자료구조·분산 프로토콜은 현재 브라우저 로컬 모델(총 9.15M 파라미터 · 무클라우드)에 사전 학습되거나 입출력 예제로 명세되지 않았습니다.`,
+        `· 사유: 해당 고난도 개방형 자료구조·분산 프로토콜은 현재 브라우저 로컬 모델(총 9.26M 파라미터 · 무클라우드)에 사전 학습되거나 입출력 예제로 명세되지 않았습니다.`,
         `· 안내: 엉뚱한 코드를 그럴듯하게 지어내지 않고 정직하게 한계를 보고드립니다. 구체적인 입출력 예제(\`| [{"args":...,"output":...}]\`)나 하위 순수 연산 단위로 나누어 주시면 무(無)기반 AST·토큰 합성기로 검증 생성할 수 있습니다.`
       ].join('\n')
     };
@@ -3073,7 +3232,17 @@ async function solveFreeform(rawText, options){
     const omegaInput = effectiveExamples ? `${cleanPrompt} | ${JSON.stringify(effectiveExamples)}` : cleanPrompt;
     try {
       const res = await activeNeural.solve(omegaInput, { fetcher:opts.fetcher, storage:opts.storage });
-      // If user gave explicit examples that Omega functional AST could not satisfy (or overfit while ignoring 2nd arg `b`), run Repair -> ParamPipeline -> PolyVM -> Scratch v11!
+      // Occam's Razor: if user gave >=3 scalar numeric I/O examples and Omega needed a >=5-token AST, check if Omega-Scratch finds an exact DP recurrence or concise algebraic law first!
+      const omegaBloatedOnScalar = Array.isArray(examples) && examples.length >= 3
+        && examples.every(e => Array.isArray(e.args) && e.args.length === 1 && typeof e.args[0] === 'number' && typeof e.output === 'number')
+        && res.selected && Array.isArray(res.selected.tokens) && res.selected.tokens.length >= 5;
+      if (omegaBloatedOnScalar && scratchMod) {
+        const scConcise = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
+        if (scConcise && scConcise.ok && (scConcise.engine === 'dp_recurrence_v12' || scConcise.tokenCount <= 5)) {
+          return formatScratchReplyResult(scConcise, 'scratch_v11_io');
+        }
+      }
+      // If user gave explicit examples that Omega functional AST could not satisfy (or overfit while ignoring 2nd arg `b`), run Repair -> ParamPipeline -> PolyVM -> Scratch v13!
       const omegaIgnoredArg2 = Array.isArray(examples) && examples.length > 0 && examples[0].args.length >= 2 && res.selected && !/\bb\b/.test(String(res.selected.js || '').replace(/^function\s+\w+\s*\([^)]*\)/, ''));
       if (Array.isArray(examples) && examples.length > 0 && (!res.verification || !res.verification.passed || omegaIgnoredArg2)) {
         if (skelMod && AST_MOD) {
@@ -3253,6 +3422,12 @@ async function solveFreeform(rawText, options){
   }
 
   // 5. Pure Symbolic Offline Fallback if neural weights unavailable and examples (or Auto-Oracle) exist
+  if (Array.isArray(examples) && examples.length >= 3 && scratchMod) {
+    const scOffline = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
+    if (scOffline && scOffline.ok && (scOffline.engine === 'dp_recurrence_v12' || scOffline.engine === 'stateful_fold_loop_v12' || scOffline.engine === 'string_ast_synth_v13')) {
+      return formatScratchReplyResult(scOffline, 'scratch_v11_io');
+    }
+  }
   if (effectiveExamples && SYNTH_MOD && typeof SYNTH_MOD.synthesizeFromExamples === 'function') {
     const s = SYNTH_MOD.synthesizeFromExamples(effectiveExamples, { maxSize:5, maxEvals:5000 });
     if (!s.error && s.matches.length > 0) {
@@ -3269,6 +3444,12 @@ async function solveFreeform(rawText, options){
         ast: top.ast,
         reply: `🧩 자비스 기호 합성 (${effectiveExamples.length}/${effectiveExamples.length} 예제 통과)\n· AST: ${top.ast}\n\n${primaryCode}\n\n※ 무실행 안전 AST VM에서 검증되었습니다.`
       };
+    }
+  }
+  if (Array.isArray(examples) && examples.length > 0 && scratchMod) {
+    const scFallback = await scratchMod.solveScratch(cleanPrompt, examples, { fetcher: opts.fetcher });
+    if (scFallback && scFallback.ok) {
+      return formatScratchReplyResult(scFallback, 'scratch_v11_io');
     }
   }
 

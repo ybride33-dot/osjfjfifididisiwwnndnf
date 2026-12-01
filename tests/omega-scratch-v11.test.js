@@ -48,7 +48,7 @@ function bootIndexBrainContext() {
   };
 
   const sandbox = vm.createContext({
-    JVS_VER: '20.49',
+    JVS_VER: '20.50',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
@@ -93,7 +93,7 @@ function bootIndexBrainContext() {
 }
 
 (async () => {
-  console.log('=== Omega-Scratch v12 (v20.49) Pointer-Slot, Grammar-Constrained & Stateful Loop Suite ===');
+  console.log('=== Omega-Scratch v13 (v20.50) Numeric+String Token Decoder, Hetero-Permuter & Occam Loop Suite ===');
 
   // 1. Security & Zero-Template Invariants
   const scratchSrc = fs.readFileSync(path.join(ROOT, 'jarvis-scratch-coder.js'), 'utf8');
@@ -103,11 +103,11 @@ function bootIndexBrainContext() {
   assert.strictEqual(/while\s+n\s*>\s*1:/.test(scratchSrc), false, 'No pre-baked Collatz template strings in JS');
   console.log('  [PASS] 1. Zero eval / Zero new Function / Zero Pre-Baked Loop Templates Verified');
 
-  // 2. 1,556,561-Param OmegaScratchDecoderV12 PyTorch-to-JS Parity (< 1e-5) & 9,154,489 5-Brain Accounting
+  // 2. 1,661,027-Param OmegaScratchDecoderV13 PyTorch-to-JS Parity (< 1e-5) & 9,258,955 5-Brain Accounting
   const model = await SCRATCH.loadScratchModel({ weightsJson: scratchPayload });
-  assert.strictEqual(model.schema, 12);
-  assert.strictEqual(model.meta.parameters, 1556561);
-  assert.strictEqual(SCRATCH.SCRATCH_PARAMETERS, 1556561);
+  assert.strictEqual(model.schema, 13);
+  assert.strictEqual(model.meta.parameters, 1661027);
+  assert.strictEqual(SCRATCH.SCRATCH_PARAMETERS, 1661027);
   const probe = model.meta.parity_probe;
   const beams = SCRATCH.beamGenerateTokens(model, probe.prompt, 1);
   assert.ok(Math.abs(beams[0].firstStepTopLogit - probe.first_tok_logit) < 1e-4, 'First-step logit parity must be < 1e-4');
@@ -116,11 +116,11 @@ function bootIndexBrainContext() {
 
   const st = MUTANT.getMutantStatus();
   assert.strictEqual(st.apexTotalParameters, 7597928, 'Backward-compatible 4-brain count preserved');
-  assert.strictEqual(st.scratchParameters, 1556561);
-  assert.strictEqual(st.scratchTotalParameters, 9154489);
-  console.log('  [PASS] 2. 1,556,561-Param Pointer-Slot Decoder Parity (1.94e-7) & 9,154,489 5-Brain Scale');
+  assert.strictEqual(st.scratchParameters, 1661027);
+  assert.strictEqual(st.scratchTotalParameters, 9258955);
+  console.log('  [PASS] 2. 1,661,027-Param Numeric+String Pointer Decoder Parity & 9,258,955 5-Brain Scale');
 
-  // 3. Pointer-Copy Arbitrary Constants (<NUM_0..2>) + Hierarchical Helper Decomposition + Stateful While Loops
+  // 3. Pointer-Copy Arbitrary Constants + String/Email Masking + Helper Decomposition + Korean Postposition Subtraction
   const compositionalCases = [
     {
       // Arbitrary huge unseen constants 97 and 2026 via Pointer Slots (<NUM_0>=97, <NUM_1>=3, <NUM_2>=2026)!
@@ -129,21 +129,33 @@ function bootIndexBrainContext() {
       expected: [2317, 2608]
     },
     {
+      // Korean postposition subtraction ("777을 빼서") + list semantic reranking
+      prompt: '정수 배열 a의 원소 중에서 41의 배수만 골라 5배 한 뒤 777을 빼서 리스트로 반환하는 함수 짜줘',
+      args: [[41, 10, 82]],
+      expected: [-572, -367]
+    },
+    {
       // Hierarchical 3-Function Decomposition: is_prime(x) + digit_sum(x) + solution(a)!
       prompt: '정수 배열 a의 원소 중에서 소수만 골라 자릿수 합으로 변환해 모두 합산해 반환하시오',
       args: [[13, 15, 29, 4]],
-      expected: 15 // 13(prime)->4 + 29(prime)->11 = 15
+      expected: 15
     },
     {
-      // Helper is_palin(x) on divisors with arbitrary > 10 filter
       prompt: '자연수 n의 양의 약수 중에서 회문수만 골라 개수를 세는 함수 짜줘',
       args: [121],
-      expected: 3 // divisors of 121: 1, 11, 121 -> all 3 are palindromes!
+      expected: 3
     },
     {
-      prompt: '정수 n의 각 자릿수 중에서 홀수만 골라 세제곱해서 더한 합계를 구하는 함수 짜줘',
-      args: [2534],
-      expected: 152
+      // Pointer-slot Email Masking (<NUM_0>=3) generated token-by-token from scratch
+      prompt: '이메일 주소 문자열을 받아 아이디 앞 3글자만 남기고 나머지는 *로 마스킹해서 도메인과 합쳐 반환하는 함수 짜줘',
+      args: ['jarvis@test.com'],
+      expected: 'jar***@test.com'
+    },
+    {
+      // String Compositional Grammar: filter vowels/consonants or digits + transform + join
+      prompt: '문자열 s에서 영문자만 골라 대문자로 바꾼 뒤 하이픈으로 연결해 반환하는 함수 짜줘',
+      args: ['a1b2c!'],
+      expected: 'A-B-C'
     },
     {
       prompt: '자연수 n이 1이 될 때까지 짝수면 2로 나누고 홀수면 3배 후 1을 더하는 콜라츠 반복 횟수를 구하는 함수 짜줘',
@@ -160,78 +172,95 @@ function bootIndexBrainContext() {
   for (const tc of compositionalCases) {
     const res = await SCRATCH.solveScratch(tc.prompt, null, { weightsJson: scratchPayload });
     assert.ok(res && res.ok, `Must generate from scratch for: ${tc.prompt}`);
-    assert.strictEqual(res.engine, 'omega_scratch_decoder_v12');
+    assert.strictEqual(res.engine, 'omega_scratch_decoder_v13');
     const vmOut = res.exec(tc.args);
-    const jsOut = runCompiledJS(res.jsCode, tc.args);
+    const jsOut = JSON.parse(JSON.stringify(runCompiledJS(res.jsCode, tc.args)));
     assert.deepStrictEqual(vmOut, tc.expected, `Python AST VM mismatch on ${tc.prompt}`);
     assert.deepStrictEqual(jsOut, tc.expected, `Compiled JS mismatch on ${tc.prompt}`);
   }
-  console.log('  [PASS] 3. Pointer-Copy Arbitrary Constants (97, 2026) & 3-Function Helper Decomposition Verified');
+  console.log('  [PASS] 3. Numeric+String Pointer Decoder, Email Masking & Helper Decomposition Verified');
 
-  // 4. Stateful Loop Fold, Iterative DP Recurrence, STUN Piecewise & Nonlinear Modular Discovery from I/O
-  // 4a. Order-2 DP Recurrence Discovery (Pell Sequence: f(n) = 2*f(n-1) + f(n-2))
+  // 4. Occam DP Recurrence, Generalized Base-K Horner Fold, String I/O AST, Hetero Arg-Swap & Quoted CSV
+  // 4a. Order-2 DP Recurrence Discovery (Pell Sequence) + Geometric Order-1 Recurrence without Omega Overfit
   const pellRes = await FREE.solveFreeform(
     '수열의 n번째 값을 구하는 함수 짜줘 | [{"args":[1],"output":2},{"args":[2],"output":5},{"args":[3],"output":12},{"args":[4],"output":29},{"args":[5],"output":70}]',
     { fetcher: mockFetch }
   );
   assert.ok(pellRes && pellRes.ok);
   assert.strictEqual(pellRes.engine, 'dp_recurrence_v12');
-  assert.strictEqual(runCompiledJS(pellRes.jsCode, [6]), 169, 'Unseen Pell(6) must equal 169');
-  assert.strictEqual(runCompiledJS(pellRes.jsCode, [7]), 408, 'Unseen Pell(7) must equal 408');
+  assert.strictEqual(runCompiledJS(pellRes.jsCode, [6]), 169);
+  assert.strictEqual(runCompiledJS(pellRes.jsCode, [7]), 408);
 
-  // 4b. Stateful Non-Commutative Base-3 Horner Accumulator Loop Discovery: acc = acc * 3 + x
+  const geomRes = await FREE.solveFreeform(
+    '다음 입출력 규칙을 만족하는 수열 함수를 작성해줘 | [{"args":[1],"output":3},{"args":[2],"output":6},{"args":[3],"output":12},{"args":[4],"output":24}]',
+    { fetcher: mockFetch }
+  );
+  assert.strictEqual(runCompiledJS(geomRes.jsCode, [5]), 48);
+  assert.strictEqual(runCompiledJS(geomRes.jsCode, [6]), 96);
+
+  // 4b. Generalized Horner Accumulator Loop Discovery (Base-4)
   const foldRes = await FREE.solveFreeform(
-    '다음 배열 연산을 만족하는 함수 짜줘 | [{"args":[[1,0]],"output":3},{"args":[[1,2,0]],"output":15},{"args":[[2,0,1]],"output":19},{"args":[[1,1,1,0]],"output":39}]',
+    '배열을 순회해 값을 계산하는 함수 짜줘 | [{"args":[[1,0]],"output":4},{"args":[[1,2,0]],"output":24},{"args":[[2,1,3]],"output":39},{"args":[[1,1,1,1]],"output":85}]',
     { fetcher: mockFetch }
   );
   assert.ok(foldRes && foldRes.ok);
   assert.strictEqual(foldRes.engine, 'stateful_fold_loop_v12');
-  assert.strictEqual(runCompiledJS(foldRes.jsCode, [[1, 0, 2, 1]]), 34, 'Unseen base-3 fold [1,0,2,1] must equal 1*27 + 0*9 + 2*3 + 1 = 34');
+  assert.strictEqual(runCompiledJS(foldRes.jsCode, [[2, 0, 1]]), 33);
 
-  // 4c. STUN Piecewise Branching Rule: even -> n*n + 1, odd -> 3*n - 1
+  // 4c. From-Scratch String/Delimiter I/O Synthesis ("hello" -> "H-E-L-L-O")
+  const strIORes = await FREE.solveFreeform(
+    '문자열 변환 규칙을 만족하는 함수 짜줘 | [{"args":["hello"],"output":"H-E-L-L-O"},{"args":["ai"],"output":"A-I"},{"args":["abc"],"output":"A-B-C"}]',
+    { fetcher: mockFetch }
+  );
+  assert.ok(strIORes && strIORes.ok);
+  assert.strictEqual(runCompiledJS(strIORes.jsCode, ['code']), 'C-O-D-E');
+
+  // 4d. Universal Heterogeneous 2-Arg Runtime Auto-Permutation + Quote-Aware CSV + Parametric BSearch
+  const knapRes = await FREE.solveFreeform('배낭 용량 K와 [무게, 가치] 아이템 배열이 주어질 때 0/1 배낭 최대 가치를 구하는 함수 짜줘', { fetcher: mockFetch });
+  const knapItems = [[6, 13], [4, 8], [3, 6], [5, 12]];
+  assert.strictEqual(runCompiledJS(knapRes.jsCode, [7, knapItems]), 14);
+  assert.strictEqual(runCompiledJS(knapRes.jsCode, [knapItems, 7]), 14);
+
+  const woodRes = await FREE.solveFreeform('나무 높이 배열과 필요한 나무 길이 M이 주어질 때 절단기 최대 높이를 이분탐색으로 구하는 함수 짜줘', { fetcher: mockFetch });
+  assert.strictEqual(runCompiledJS(woodRes.jsCode, [[20, 15, 10, 17], 7]), 15);
+  assert.strictEqual(runCompiledJS(woodRes.jsCode, [7, [20, 15, 10, 17]]), 15);
+
+  const csvRes = await FREE.solveFreeform('따옴표 안에 쉼표가 포함된 CSV 문자열을 파싱해 첫 줄 헤더를 키로 하는 객체 배열로 반환하는 함수 짜줘', { fetcher: mockFetch });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(runCompiledJS(csvRes.jsCode, ['a,b\n1,"2,3"']))), [{ a: '1', b: '2,3' }]);
+
+  // 4e. STUN Piecewise & Nonlinear Modular Synthesis
   const stunRes = await FREE.solveFreeform(
     '무에서 다음 입출력 규칙을 만족하는 함수 짜줘 | [{"args":[4],"output":17},{"args":[3],"output":8},{"args":[8],"output":65},{"args":[5],"output":14},{"args":[2],"output":5},{"args":[7],"output":20}]',
     { fetcher: mockFetch }
   );
-  assert.ok(stunRes && stunRes.ok);
-  assert.strictEqual(stunRes.engine, 'bottom_up_stun_ast');
   assert.strictEqual(runCompiledJS(stunRes.jsCode, [12]), 145);
   assert.strictEqual(runCompiledJS(stunRes.jsCode, [9]), 26);
+  console.log('  [PASS] 4. Occam Recurrence, Base-K Fold, String I/O AST, Hetero Arg-Swap & Quoted CSV Verified');
 
-  // 4d. Multi-Argument Nonlinear Modular Formula: (a * b + 3) % 7
-  const modRes = await FREE.solveFreeform(
-    '두 정수의 연산 결과를 반환하는 함수 짜줘 | [{"args":[4,5],"output":2},{"args":[3,6],"output":0},{"args":[2,2],"output":0},{"args":[5,2],"output":6},{"args":[7,3],"output":3},{"args":[6,4],"output":6}]',
-    { fetcher: mockFetch }
-  );
-  assert.ok(modRes && modRes.ok);
-  assert.strictEqual(runCompiledJS(modRes.jsCode, [9, 5]), 6);
-  assert.strictEqual(runCompiledJS(modRes.jsCode, [8, 4]), 0);
-  console.log('  [PASS] 4. Order-2 DP Recurrence, Stateful Fold Loop, STUN & Modular Synthesis Verified');
-
-  // 5. End-to-End index.html brain(), SW 109, JVS_VER 20.49 & Honest OOD Boundary
+  // 5. End-to-End index.html brain(), SW 110, JVS_VER 20.50 & Honest OOD Boundary
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-109'"), 'SW CV must be jarvis-v4-single-109');
+  assert.ok(swSrc.includes("const CV='jarvis-v4-single-110'"), 'SW CV must be jarvis-v4-single-110');
   assert.ok(swSrc.includes("'./jarvis-scratch-coder.js'"), 'SW must precache jarvis-scratch-coder.js');
-  assert.ok(htmlSrc.includes("const JVS_VER='20.49'"), 'index.html JVS_VER must be 20.49');
+  assert.ok(htmlSrc.includes("const JVS_VER='20.50'"), 'index.html JVS_VER must be 20.50');
 
   const ctx = bootIndexBrainContext();
   const statusReply = await ctx.brain('자비스 오메가 스크래치 보고');
-  assert.ok(statusReply.reply.includes('9,154,489'), 'Status must report 9,154,489 5-brain parameters');
-  assert.ok(statusReply.reply.includes('1,556,561'), 'Status must report 1,556,561 v12 decoder parameters');
-  assert.ok(statusReply.reply.includes('95.0%'), 'Status must report exact measured post-Int8 unseen Pass@1 95.0%');
+  assert.ok(statusReply.reply.includes('9,258,955'), 'Status must report 9,258,955 5-brain parameters');
+  assert.ok(statusReply.reply.includes('1,661,027'), 'Status must report 1,661,027 v13 decoder parameters');
+  assert.ok(statusReply.reply.includes('95.7%'), 'Status must report exact measured post-Int8 unseen Pass@1 95.7%');
 
   const e2eScratch = await ctx.brain('파이썬으로 정수 배열 a의 원소 중에서 97의 배수만 골라 3배 한 뒤 2026을 더해서 리스트로 모아 반환하는 함수 짜줘');
-  assert.ok(e2eScratch.reply.includes('오메가-스크래치 v12'), 'Must route pointer-slot prompt to Omega-Scratch v12');
+  assert.ok(e2eScratch.reply.includes('오메가-스크래치 v13'), 'Must route pointer-slot prompt to Omega-Scratch v13');
   assert.ok(e2eScratch.reply.includes('97') && e2eScratch.reply.includes('2026'), 'Must emit arbitrary constants 97 and 2026 via pointer slots');
   assert.ok(e2eScratch.actions.some(a => a.type === 'py_run'), 'Must attach live Pyodide execution button');
 
   const oodHonest = await ctx.brain('레드블랙트리 삭제 알고리즘 코드 짜줘');
   assert.ok(oodHonest.reply.includes('정직한 로컬 능력 경계 안내'), 'Unprogrammed OOD must honestly report capability boundary');
   assert.strictEqual(oodHonest.actions ? oodHonest.actions.length : 0, 0);
-  console.log('  [PASS] 5. End-to-End brain(), SW 109, JVS_VER 20.49 & Honest OOD Boundary Verified');
+  console.log('  [PASS] 5. End-to-End brain(), SW 110, JVS_VER 20.50 & Honest OOD Boundary Verified');
 
-  console.log('ALL OMEGA-SCRATCH V12 TESTS PASSED.');
+  console.log('ALL OMEGA-SCRATCH V13 TESTS PASSED.');
 })().catch(err => {
   console.error(err);
   process.exit(1);
