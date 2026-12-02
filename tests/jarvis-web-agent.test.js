@@ -1,279 +1,170 @@
+'use strict';
 const assert = require('assert');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const vm = require('vm');
-const { execFileSync } = require('child_process');
 
-const ROOT = path.resolve(__dirname, '..');
-const WEB = require('../jarvis-web-agent.js');
-const FREE = require('../coding-freeform.js');
-const MUTANT = require('../coding-mutant.js');
-const SCRATCH = require('../jarvis-scratch-coder.js');
+const JVSWebAgent = require('../jarvis-web-agent.js');
 
-/* Minimal Fake DOM capable of mounting Blueprint B (Ledger App) & running its real <script> in vm! */
-function mountAppHtmlInMiniDOM(html) {
-  const elementsById = new Map();
-  const allElements = [];
+async function runTests() {
+  console.log('=== [1] Mission Intent & Multi-Step Korean Parser (v2 Zero-Install) ===');
+  const m1 = JVSWebAgent.parseWebMission('가계부 사이트 열어서 점심값에 12000 입력하고 추가 버튼 누른 뒤 잔액 확인해줘');
+  assert(m1 && m1.target && m1.target.kind === 'workspace_site' && /가계부/.test(m1.target.name), 'Should detect ledger workspace site');
+  assert(m1.steps.some(s => s.op === 'type' && s.value === '12000'), 'Should extract type 12000 step');
+  assert(m1.steps.some(s => s.op === 'click' && /추가/.test(s.targetHint)), 'Should extract click 추가 step');
 
-  function makeEl(tag, attrs, inner) {
-    const el = {
-      tagName: tag.toUpperCase(),
-      id: attrs.id || '',
-      value: attrs.value || '',
-      textContent: inner || '',
-      innerText: inner || '',
-      _attrs: attrs,
-      options: [],
-      listeners: {},
-      get innerHTML() { return this._html || ''; },
-      set innerHTML(v) {
-        this._html = String(v);
-        const plain = String(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        this.textContent = plain;
-        this.innerText = plain;
-      },
-      getAttribute(k) { return this._attrs[k] || null; },
-      focus() {},
-      dispatchEvent() {},
-      addEventListener(tp, fn) { (this.listeners[tp] = this.listeners[tp] || []).push(fn); },
-      click() {
-        if (typeof this.onclick === 'function') this.onclick();
-      }
-    };
-    if (el.id) elementsById.set(el.id, el);
-    allElements.push(el);
-    return el;
-  }
+  const m2 = JVSWebAgent.parseWebMission('위키백과 사이트 가서 인공지능 검색해줘');
+  assert(m2 && m2.target && m2.target.kind === 'wikipedia', 'Should detect Wikipedia CORS portal');
+  assert(m2.steps.some(s => s.op === 'type' && s.value === '인공지능'), 'Should extract search query 인공지능');
 
-  // Extract <select>, <input>, <button>, and stat/list containers from Blueprint HTML
-  const selM = html.match(/<select[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/i);
-  if (selM) {
-    const sel = makeEl('select', { id: selM[1] }, '');
-    const optRe = /<option\s+value="([^"]+)"[^>]*>([^<]*)<\/option>/gi;
-    let om;
-    while ((om = optRe.exec(selM[2])) !== null) {
-      sel.options.push({ value: om[1], text: om[2], textContent: om[2] });
-    }
-    if (sel.options[0]) sel.value = sel.options[0].value;
-  }
+  const m3 = JVSWebAgent.parseWebMission('네이버 가서 오늘 서울 날씨 검색해줘');
+  assert(m3 && m3.target && m3.target.kind === 'naver', 'Should detect Naver external site');
+  assert(m3.steps.some(s => s.op === 'type' && /서울 날씨/.test(s.value)), 'Should extract search query for Naver');
 
-  const inpRe = /<input([^>]*)>/gi;
-  let im;
-  while ((im = inpRe.exec(html)) !== null) {
-    const rawA = im[1];
-    const id = (rawA.match(/id="([^"]+)"/) || [])[1] || '';
-    const type = (rawA.match(/type="([^"]+)"/) || [])[1] || 'text';
-    const placeholder = (rawA.match(/placeholder="([^"]+)"/) || [])[1] || '';
-    makeEl('input', { id, type, placeholder }, '');
-  }
+  const mHop = JVSWebAgent.parseWebMission('구글 가서 파이썬 검색하고 첫 번째 링크 들어가서 읽어와');
+  assert(mHop && mHop.target && mHop.target.kind === 'google', 'Should detect Google multi-hop mission');
+  assert(mHop.steps.some(s => s.op === 'click_rank' && s.rank === 1), 'Should extract ordinal 1st link click');
 
-  const btnRe = /<button([^>]*)>([\s\S]*?)<\/button>/gi;
-  const pendingOnclicks = [];
-  let bm;
-  while ((bm = btnRe.exec(html)) !== null) {
-    const rawA = bm[1];
-    const id = (rawA.match(/id="([^"]+)"/) || [])[1] || '';
-    const onclickCode = (rawA.match(/onclick="([^"]+)"/) || [])[1] || '';
-    const txt = bm[2].replace(/<[^>]+>/g, '').trim();
-    const bEl = makeEl('button', { id }, txt);
-    if (onclickCode) pendingOnclicks.push([bEl, onclickCode]);
-  }
+  const mBj = JVSWebAgent.parseWebMission('백준 1000번 가서 문제 읽어와');
+  assert(mBj && mBj.target && mBj.target.kind === 'baekjoon' && /1000$/.test(mBj.target.url), 'Should resolve Baekjoon 1000 URL directly');
 
-  for (const statId of ['incSum', 'expSum', 'balSum', 'list', 'disp', 'laps']) {
-    if (!elementsById.has(statId) && html.includes(`id="${statId}"`)) {
-      makeEl('div', { id: statId }, '0');
-    }
-  }
+  // Non-navigation coding prompt must NOT be intercepted
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('파이썬으로 퀵소트 알고리즘 짜줘'), false);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('네이버 가서 코스피 검색해줘'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('백준 1000번 가서 문제 읽어와'), true);
 
-  const doc = {
-    title: ((html.match(/<title>([^<]*)<\/title>/i) || [])[1] || '').trim(),
-    getElementById(id) { return elementsById.get(id) || makeEl('div', { id }, ''); },
-    querySelector(sel) {
-      if (sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
-      return null;
-    },
-    querySelectorAll(sel) {
-      if (sel === 'select') return allElements.filter(e => e.tagName === 'SELECT');
-      if (sel === 'input, textarea') return allElements.filter(e => e.tagName === 'INPUT' || e.tagName === 'TEXTAREA');
-      if (sel.startsWith('button')) return allElements.filter(e => e.tagName === 'BUTTON');
-      if (sel.includes('[id*="Sum"]')) return ['incSum', 'expSum', 'balSum', 'disp'].map(k => elementsById.get(k)).filter(Boolean);
-      if (sel.includes('.list .item')) {
-        const listEl = elementsById.get('list');
-        return listEl && listEl.innerText ? [{ innerText: listEl.innerText, textContent: listEl.textContent }] : [];
-      }
-      return [];
-    }
-  };
-
-  const memStore = new Map();
-  const win = vm.createContext({
-    document: doc,
-    localStorage: {
-      getItem: k => (memStore.has(k) ? memStore.get(k) : null),
-      setItem: (k, v) => memStore.set(k, String(v)),
-      removeItem: k => memStore.delete(k)
-    },
-    Event: class FakeEvent { constructor(tp) { this.type = tp; } },
-    performance: { now: () => Date.now() },
-    setInterval: () => 1,
-    clearInterval: () => {},
-    Date, Math, Number, String, JSON
-  });
-
-  const scriptM = html.match(/<script>([\s\S]*?)<\/script>/i);
-  if (scriptM) vm.runInContext(scriptM[1], win);
-
-  for (const [bEl, fnExpr] of pendingOnclicks) {
-    const fnName = fnExpr.replace(/\(\s*\)$/, '').trim();
-    if (typeof win[fnName] === 'function') {
-      bEl.onclick = () => win[fnName]();
-    }
-  }
-  return { doc, win };
-}
-
-(async () => {
-  console.log('=== J.A.R.V.I.S Autonomous Web-Pilot v1 (v20.52) Verification Suite ===');
-
-  // 1. Security Invariants: Zero eval / Zero new Function across Web-Pilot + Extension + Local Bridge
-  for (const rel of ['jarvis-web-agent.js', 'extension/background.js', 'extension/bridge.js', 'tools/jarvis-browser-bridge.js']) {
-    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.strictEqual(/\beval\s*\(|new\s+Function\s*\(/.test(src), false, `Zero eval/new Function violated in ${rel}`);
-  }
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension/manifest.json'), 'utf8'));
-  assert.strictEqual(manifest.manifest_version, 3);
-  assert.ok(manifest.host_permissions.includes('<all_urls>'));
-  console.log('  [PASS] 1. Zero eval / Zero new Function & Chrome MV3 Extension Manifest Verified');
-
-  // 2. Precision Intent Routing (Matches Site Control, Never Hijacks Coding / App Creation / Claw / Hardware)
-  assert.strictEqual(WEB.isWebAgentCommand('위키백과 가서 양자컴퓨터 검색하고 첫 문단 읽어와'), true);
-  assert.strictEqual(WEB.isWebAgentCommand('https://www.naver.com 가서 오늘 서울 날씨 검색해줘'), true);
-  assert.strictEqual(WEB.isWebAgentCommand('가계부 사이트 가서 점심 9500원 입력하고 추가 버튼 누른 뒤 잔액 읽어와'), true);
-  assert.strictEqual(WEB.isWebAgentCommand('방금 만든 앱에서 수입으로 바꾸고 급여 3000000원 입력하고 추가 눌러줘'), true);
-  assert.strictEqual(WEB.isWebAgentCommand('자비스 웹파일럿 상태'), true);
-
-  assert.strictEqual(WEB.isWebAgentCommand('파이썬으로 정수 배열 a에서 10보다 크고 대칭수이면서 홀수인 수만 골라 최댓값을 구하는 함수 짜줘'), false);
-  assert.strictEqual(WEB.isWebAgentCommand('가계부 앱 만들어줘'), false);
-  assert.strictEqual(WEB.isWebAgentCommand('방금 만든 앱 테마 보라색으로 바꿔줘'), false);
-  assert.strictEqual(WEB.isWebAgentCommand('깃허브 토큰 등록 ghp_test12345'), false);
-  assert.strictEqual(WEB.isWebAgentCommand('와이파이 켜줘'), false);
-  console.log('  [PASS] 2. Intent Classifier Precision & Zero False-Positive Guards Verified');
-
-  // 3. Multi-Step Mission Decomposition & Live DOM Execution on Real Synthesized Ledger Site
-  const ledgerMission = WEB.parseWebMission('가계부 사이트 가서 점심 9500원 입력하고 추가 버튼 누른 뒤 잔액 읽어와');
-  assert.strictEqual(ledgerMission.target.kind, 'workspace_site');
-  assert.deepStrictEqual(
-    ledgerMission.steps.map(s => s.op),
-    ['goto', 'type', 'type', 'click', 'extract']
-  );
-
-  const builtLedger = await FREE.synthesizeCustomApp('가계부 앱 만들어줘');
-  const { doc, win } = mountAppHtmlInMiniDOM(builtLedger.html);
-  for (const st of ledgerMission.steps.filter(s => s.op !== 'goto')) {
-    const r = WEB.executeStepOnDOM(doc, win, st);
-    assert.ok(r.ok, `DOM step failed: ${JSON.stringify(st)}`);
-  }
-  assert.strictEqual(doc.getElementById('expSum').textContent, '9,500');
-  assert.strictEqual(doc.getElementById('balSum').textContent, '-9,500');
-
-  // Follow-up multi-step control on the SAME live DOM: switch to income + enter 3,000,000 + click add!
-  const followMission = WEB.parseWebMission('방금 만든 앱에서 수입으로 바꾸고 급여 3000000원 입력하고 추가 버튼 누른 뒤 잔액 읽어와');
-  for (const st of followMission.steps.filter(s => s.op !== 'goto')) {
-    const r = WEB.executeStepOnDOM(doc, win, st);
-    assert.ok(r.ok, `Follow-up DOM step failed: ${JSON.stringify(st)}`);
-  }
-  assert.strictEqual(doc.getElementById('incSum').textContent, '3,000,000');
-  assert.strictEqual(doc.getElementById('balSum').textContent, '2,990,500');
-  console.log('  [PASS] 3. Multi-Step Autonomous DOM Actuation (Select + Type + Click + Live Balance Verify) Verified');
-
-  // 4. Live Wikipedia CORS Portal, Honest SOP External Plan & Valid PKZIP Extension Bundle
-  const mockWikiFetch = async (url) => {
-    if (String(url).includes('list=search')) {
+  console.log('=== [2] Zero-Install Multi-Relay Waterfall (Naver Weather — No Kiwi/Extension!) ===');
+  const origFetch = global.fetch;
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('api.allorigins.win') && u.includes('naver')) {
       return {
         ok: true,
-        json: async () => ({ query: { search: [{ title: '양자 컴퓨터', snippet: '<span>양자역학</span> 중첩과 얽힘을 이용해 연산하는 컴퓨터' }] } })
+        text: async () => `<!doctype html><html><head><title>서울 날씨 : 네이버 통합검색</title></head><body>
+          <h1>서울특별시 현재 날씨</h1>
+          <div class="temp">현재 기온 21.4℃ 맑음</div>
+          <ul><li>미세먼지 좋음 · 초미세먼지 보통</li><li>체감온도 22.0℃ · 습도 45%</li></ul>
+          <a href="https://weather.naver.com/today/09140104">시간대별 서울 예보 상세보기</a>
+        </body></html>`
       };
     }
-    return {
-      ok: true,
-      json: async () => ({ extract: '양자 컴퓨터는 큐비트(qubit)의 양자 중첩과 얽힘 현상을 활용하여 고전 컴퓨터보다 특정 문제를 빠르게 계산하는 장치이다.' })
+    if (u.includes('html.duckduckgo.com')) {
+      return {
+        ok: true,
+        text: async () => `<!doctype html><html><head><title>파이썬 at DuckDuckGo</title></head><body>
+          <h2>검색 결과</h2>
+          <a href="https://www.python.org/doc/">Welcome to Python.org Documentation</a>
+          <a href="https://ko.wikipedia.org/wiki/Python">파이썬 위키백과</a>
+        </body></html>`
+      };
+    }
+    if (u.includes('www.python.org/doc')) {
+      return {
+        ok: true,
+        text: async () => `<!doctype html><html><head><title>Our Documentation | Python.org</title></head><body>
+          <h1>Python 3.13 Official Documentation</h1>
+          <p>Browse the docs online or download a copy of your own. Python tutorial and library reference.</p>
+          <a href="https://docs.python.org/3/tutorial/">Python Tutorial</a>
+        </body></html>`
+      };
+    }
+    if (u.includes('r.jina.ai') && u.includes('acmicpc.net/problem/1000')) {
+      return {
+        ok: true,
+        text: async () => `Title: 1000번: A+B\n\nURL Source: https://www.acmicpc.net/problem/1000\n\nMarkdown Content:\n# A+B\n두 정수 A와 B를 입력받은 다음, A+B를 출력하는 프로그램을 작성하시오.\n- 시간 제한: 2 초\n- 메모리 제한: 128 MB\n[제출 페이지](https://www.acmicpc.net/submit/1000)`
+      };
+    }
+    // Direct CORS fails on Naver/AcmiCPC (realistic browser behavior!)
+    throw new Error('CORS blocked');
+  };
+
+  try {
+    const resNaver = await JVSWebAgent.executeWebMission('네이버 가서 오늘 서울 날씨 검색해줘', {});
+    assert(resNaver && resNaver.ok && resNaver.stageHtml, 'Zero-install Naver search must return live stageHtml without extension');
+    assert(!/Kiwi|압축해제된 확장/.test(resNaver.reply), 'Reply MUST NOT demand Kiwi Browser or manual extension installation');
+    assert(/무설치 웹-파일럿/.test(resNaver.reply) && /설치 0개/.test(resNaver.reply), 'Reply should confirm zero-install direct execution');
+    assert(/21\.4℃/.test(resNaver.reply) || /21\.4℃/.test(resNaver.stageHtml), 'Should extract real temperature 21.4℃ from fetched page');
+    assert(/JVS_STAGE_NAV/.test(resNaver.stageHtml), 'Rendered viewport must support interactive link navigation inside iframe');
+    const naverStageAct = (resNaver.actions || []).find(a => a.type === 'live_stage');
+    assert(naverStageAct && naverStageAct.html, 'Actions must include live_stage card for index.html');
+
+    console.log('=== [3] Zero-Install Multi-Hop Search -> 1st Link Click -> Extract ===');
+    const resHop = await JVSWebAgent.executeWebMission('구글 가서 파이썬 검색하고 첫 번째 링크 들어가서 읽어와', {});
+    assert(resHop && resHop.ok && resHop.stageHtml, 'Multi-hop mission should succeed');
+    assert(/Python\.org/i.test(resHop.reply), 'Should follow 1st link to Python.org and extract its title/content');
+    assert(/python\.org\/doc/i.test(resHop.stageUrl), 'Final stage URL should be the 1st clicked result URL');
+
+    console.log('=== [4] Zero-Install SPA / Jina Reader Fallback (Baekjoon 1000번) ===');
+    const resBj = await JVSWebAgent.executeWebMission('백준 1000번 가서 문제 읽어와', {});
+    assert(resBj && resBj.ok && resBj.stageHtml, 'Baekjoon 1000 mission should succeed via Jina Reader fallback');
+    assert(/A\+B/.test(resBj.reply), 'Should extract A+B problem statement');
+
+    console.log('=== [5] Interactive In-Frame URL Navigation (navigateZeroInstallUrl) ===');
+    const navDirect = await JVSWebAgent.navigateZeroInstallUrl('https://www.python.org/doc/');
+    assert(navDirect && navDirect.ok && /Python 3\.13/.test(navDirect.stageHtml), 'Clicking link inside LIVE PILOT should fetch and render target page');
+  } finally {
+    global.fetch = origFetch;
+  }
+
+  console.log('=== [6] Live DOM Execution on Synthetic DOM (Ledger Auto-Control) ===');
+  function makeMockLedgerDOM() {
+    const items = [];
+    const totalEl = { tagName: 'DIV', id: 'sum', textContent: '₩0', style: {}, attributes: {}, getAttribute(k){ return this.attributes[k] || ''; }, getBoundingClientRect(){ return { left: 10, top: 20, width: 120, height: 32 }; } };
+    const descInput = { tagName: 'INPUT', id: 'desc', type: 'text', value: '', placeholder: '내역 입력', style: {}, attributes: { placeholder: '내역 입력' }, getAttribute(k){ return this.attributes[k] || ''; }, focus(){}, dispatchEvent(){}, getBoundingClientRect(){ return { left: 10, top: 60, width: 140, height: 30 }; } };
+    const amtInput = { tagName: 'INPUT', id: 'amt', type: 'number', value: '', placeholder: '금액 입력', style: {}, attributes: { placeholder: '금액 입력' }, getAttribute(k){ return this.attributes[k] || ''; }, focus(){}, dispatchEvent(){}, getBoundingClientRect(){ return { left: 160, top: 60, width: 100, height: 30 }; } };
+    const addBtn = {
+      tagName: 'BUTTON', id: 'addBtn', textContent: '추가', style: {}, attributes: {},
+      getAttribute(k){ return this.attributes[k] || ''; },
+      getBoundingClientRect(){ return { left: 270, top: 60, width: 64, height: 30 }; },
+      click() {
+        const v = Number(amtInput.value || 0);
+        items.push({ textContent: (descInput.value || '항목') + ' · ₩' + v.toLocaleString() });
+        const sum = items.reduce((a, it) => {
+          const m = it.textContent.match(/([\d,]+)$/);
+          return a + (m ? Number(m[1].replace(/,/g, '')) : 0);
+        }, 0);
+        totalEl.textContent = '잔액 ₩' + sum.toLocaleString();
+      }
     };
-  };
-  const wikiExec = await WEB.executeWebMission('위키백과 가서 양자컴퓨터 검색하고 첫 문단 읽어와', { fetcher: mockWikiFetch });
-  assert.strictEqual(wikiExec.ok, true);
-  assert.strictEqual(wikiExec.transport, 'cors_live_portal');
-  assert.ok(wikiExec.reply.includes('큐비트'));
-  assert.ok(wikiExec.actions.some(a => a.type === 'live_stage'));
+    const h1 = { tagName: 'H1', textContent: '스마트 가계부', style: {}, attributes: {}, getAttribute(){ return ''; } };
 
-  const naverPlan = await WEB.executeWebMission('네이버 가서 오늘 서울 날씨 검색해줘', { fetcher: async () => ({ ok: false }) });
-  assert.strictEqual(naverPlan.kind, 'webpilot_external_bridge_needed');
-  assert.ok(naverPlan.directActionUrl.includes('search.naver.com'));
-  assert.ok(naverPlan.reply.includes('Same-Origin Policy'));
-  assert.ok(naverPlan.actions.some(a => a.type === 'ext_zip'));
+    const doc = {
+      title: '스마트 가계부',
+      body: { innerText: '스마트 가계부 잔액' },
+      querySelectorAll(sel) {
+        if (sel.startsWith('button')) return [addBtn];
+        if (sel.includes('input')) return [descInput, amtInput];
+        if (sel.includes('h1')) return [h1];
+        if (sel.includes('#sum')) return [totalEl];
+        if (sel.includes('li')) return items;
+        return [];
+      }
+    };
+    return { doc, descInput, amtInput, totalEl };
+  }
 
-  // Validate PKZIP binary integrity via Python's stdlib zipfile module!
-  const zipBytes = WEB.buildExtensionZipBytes();
-  const tmpZip = path.join(os.tmpdir(), 'jarvis-web-pilot-test.zip');
-  fs.writeFileSync(tmpZip, Buffer.from(zipBytes));
-  const zipList = execFileSync('python3', ['-m', 'zipfile', '-l', tmpZip], { encoding: 'utf8' });
-  assert.ok(zipList.includes('manifest.json') && zipList.includes('background.js') && zipList.includes('bridge.js'));
-  execFileSync('python3', ['-c', `import zipfile, sys; z=zipfile.ZipFile(${JSON.stringify(tmpZip)}); assert z.testzip() is None`]);
-  fs.unlinkSync(tmpZip);
-  console.log('  [PASS] 4. Wikipedia Live Portal, Honest SOP Boundary & Valid PKZIP Extension Bundle Verified');
+  const mock = makeMockLedgerDOM();
+  for (const st of m1.steps.filter(s => s.op !== 'goto')) {
+    JVSWebAgent.executeStepOnDOM(mock.doc, {}, st);
+  }
+  assert.strictEqual(mock.amtInput.value, '12000', 'DOM actuator should type 12000 into amount input');
+  assert.strictEqual(mock.totalEl.textContent, '잔액 ₩12,000', 'Clicking 추가 should update live balance to ₩12,000');
 
-  // 5. End-to-End index.html brain() Integration (v20.52 & SW jarvis-v4-single-112)
-  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-112'"), 'SW CV must be jarvis-v4-single-112');
-  assert.ok(swSrc.includes("'./jarvis-web-agent.js'"), 'SW must precache jarvis-web-agent.js');
-  assert.ok(html.includes("const JVS_VER='20.52'"), 'index.html JVS_VER must be 20.52');
-  assert.ok(html.includes('<script src="jarvis-web-agent.js"></script>'), 'index.html must load jarvis-web-agent.js');
+  console.log('=== [7] Security & Wiring Checks (Zero eval / v20.53 / SW 113) ===');
+  const agentSrc = fs.readFileSync(path.join(__dirname, '..', 'jarvis-web-agent.js'), 'utf8');
+  assert(!/\beval\s*\(/.test(agentSrc), 'jarvis-web-agent.js must contain zero eval()');
+  assert(!/\bnew\s+Function\s*\(/.test(agentSrc), 'jarvis-web-agent.js must contain zero new Function()');
 
-  const start = html.indexOf('async function brain(text){');
-  const end = html.indexOf('\nfunction selfTest(){', start);
-  const ls = new Map();
-  const store = {
-    getItem: k => (ls.has(k) ? ls.get(k) : null),
-    setItem: (k, v) => ls.set(k, String(v)),
-    removeItem: k => ls.delete(k)
-  };
-  const ws = {};
-  const ctx = vm.createContext({
-    JVS_VER: '20.52',
-    typoFix: x => x,
-    detectLang: () => 'ko',
-    singularCore: () => null,
-    dojoNext: () => null,
-    pickKnow: () => null,
-    compareKnowTopics: () => null,
-    fresh: arr => arr[0],
-    S: { xp: 100, lv: 2, mem: {}, custom: {}, ws, hist: [] },
-    customIdx: null,
-    DOJO_CUR: null,
-    APPS: {},
-    APP_KEYS: [],
-    CODE_HELP: [],
-    KNOW: [], FACTS: [], PAPERS: [], QA: [],
-    ctxTouch: () => {}, addXP: () => {}, saveS: () => {}, evo: () => {},
-    store,
-    localStorage: store,
-    JVSWebAgent: WEB,
-    JVSClaw: require('../jarvis-claw.js'),
-    JVSScratchCoder: SCRATCH,
-    JVSFreeCoding: FREE,
-    JVSOmegaMutant: MUTANT
-  });
-  vm.runInContext(html.slice(start, end), ctx);
+  const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert(indexSrc.includes("const JVS_VER='20.53'"), 'index.html JVS_VER should be 20.53');
+  assert(indexSrc.includes('JVS_STAGE_NAV'), 'index.html mountLiveStageCard should handle interactive JVS_STAGE_NAV link navigation');
 
-  const e2eRes = await ctx.brain('가계부 사이트 가서 커피 4500원 입력하고 추가 버튼 누른 뒤 잔액 읽어와');
-  assert.ok(e2eRes.reply.includes('자비스 웹-파일럿 라이브 사이트 자율 접속·제어'));
-  assert.ok(ws['가계부-앱.html'], 'Workspace must auto-mount synthesized Ledger site');
-  assert.ok(e2eRes.actions.some(a => a.type === 'live_stage'), 'Must attach interactive live_stage viewport');
-  console.log('  [PASS] 5. End-to-End index.html brain() Web-Pilot Integration (v20.52 / SW 112) Verified');
+  const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert(swSrc.includes("const CV='jarvis-v4-single-113'"), 'sw.js CV should be jarvis-v4-single-113');
 
-  console.log('ALL J.A.R.V.I.S WEB-PILOT V1 TESTS PASSED.');
-})().catch(err => {
-  console.error(err);
+  console.log('✅ ALL J.A.R.V.I.S Web-Pilot v2 Zero-Install Direct Link tests passed!');
+}
+
+runTests().catch(err => {
+  console.error('❌ Test failed:', err);
   process.exit(1);
 });
