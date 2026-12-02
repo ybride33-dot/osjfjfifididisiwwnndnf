@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "J.A.R.V.I.S Web-Pilot (실제 사이트 자율 제어 브릿지)",
+  "version": "1.0.0",
+  "description": "자비스 채팅창에서 명령하면 실제 브라우저 탭을 열어 이동·입력·클릭·표 추출을 자율 수행합니다 (무서버·로컬 직결).",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.github.io/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "https://*.e2b.app/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
