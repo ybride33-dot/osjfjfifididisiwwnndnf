@@ -1420,7 +1420,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.53'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.54'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · GOLDEN NEBULA v'+JVS_VER+' · SINGULARITY'; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2019,9 +2019,9 @@ function mountLiveStageCard(parentEl, stageSpec){
   top.appendChild(backBtn); top.appendChild(addrInp); top.appendChild(goBtn); top.appendChild(replayBtn);
 
   const stageBox=document.createElement('div');
-  stageBox.style.cssText='position:relative;width:100%;height:340px;background:#0f172a';
+  stageBox.style.cssText='position:relative;width:100%;height:350px;background:#0f172a';
   const ifr=document.createElement('iframe');
-  ifr.style.cssText='width:100%;height:100%;border:0;background:#0f172a;display:block';
+  ifr.style.cssText='width:100%;height:100%;border:0;background:#fff;display:block';
   ifr.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');
   const reticle=document.createElement('div');
   reticle.style.cssText='position:absolute;left:16px;top:16px;width:28px;height:28px;border:2px solid #22d3ee;border-radius:8px;box-shadow:0 0 16px rgba(34,211,238,.9);pointer-events:none;opacity:0;transition:all .28s cubic-bezier(.2,.9,.3,1);z-index:9';
@@ -2032,80 +2032,141 @@ function mountLiveStageCard(parentEl, stageSpec){
 
   const foot=document.createElement('div');
   foot.style.cssText='padding:8px 10px;background:#091122;border-top:1px solid rgba(34,211,238,.2);font-size:12px;color:#a5f3fc;line-height:1.5';
-  foot.textContent='🤖 무설치 직결 브라우저 준비 중…';
+  foot.textContent='🤖 실물 사이트 DOM 제어 준비 중…';
 
   wrap.appendChild(top); wrap.appendChild(stageBox); wrap.appendChild(foot);
   parentEl.appendChild(wrap);
 
   let activeSteps=Array.isArray(stageSpec.steps)?stageSpec.steps:[];
+  let pendingNavPromise=null;
+  let frameLoadWaiters=[];
 
-  const runStepsOnFrame=async()=>{
-    const doc=ifr.contentDocument;
-    const win=ifr.contentWindow;
-    if(!doc||typeof JVSWebAgent==='undefined'){ foot.textContent='✅ 사이트 로드 완료'; return; }
-    if(!activeSteps.length){
-      window.__jvsLastStage={title:stageSpec.title||'site',html:doc.documentElement.outerHTML};
-      foot.textContent='✅ 무설치 직결 로드 완료 — 창 안의 링크를 터치하거나 상단 주소창에 검색어/URL을 치면 바로 이동합니다.';
-      return;
-    }
+  const mountNavResult=(navRes,fallbackUrl)=>{
+    activeSteps=[];
+    const u=(navRes&&navRes.url)||fallbackUrl;
+    addrInp.value=u;
+    histStack.splice(histIdx+1);
+    histStack.push({url:u,html:navRes.stageHtml,steps:[]});
+    histIdx=histStack.length-1;
+    return new Promise(resolveLoad=>{
+      frameLoadWaiters.push(resolveLoad);
+      ifr.srcdoc=navRes.stageHtml;
+      foot.textContent='✅ 실물 DOM 전환 완료 ('+navRes.relay+'): '+((navRes.parsed&&navRes.parsed.title)||u);
+    });
+  };
+
+  const navigateInFrame=rawTarget=>{
+    if(typeof JVSWebAgent==='undefined'||!JVSWebAgent.navigateZeroInstallUrl) return Promise.resolve(null);
+    const q=String(rawTarget||'').trim();
+    if(!q) return Promise.resolve(null);
+    const nextUrl=/^https?:\/\//i.test(q)?q:('https://html.duckduckgo.com/html/?q='+encodeURIComponent(q));
+    foot.textContent='🛰️ 외부 사이트 DOM 가져오는 중: '+nextUrl+' …';
+    addrInp.value=nextUrl;
+    const p=JVSWebAgent.navigateZeroInstallUrl(nextUrl).then(async navRes=>{
+      if(navRes&&navRes.ok){ await mountNavResult(navRes,nextUrl); return navRes; }
+      foot.textContent='⚠️ 외부 릴레이 응답이 지연되었습니다.';
+      return null;
+    });
+    pendingNavPromise=p;
+    return p;
+  };
+
+  const submitFormInFrame=formPayload=>{
+    if(typeof JVSWebAgent==='undefined'||!JVSWebAgent.submitExternalFormZeroInstall) return Promise.resolve(null);
+    foot.textContent='🛰️ 사이트 폼(GET/POST) 제출 및 다음 DOM 로드 중…';
+    const p=JVSWebAgent.submitExternalFormZeroInstall(formPayload).then(async navRes=>{
+      if(navRes&&navRes.ok){ await mountNavResult(navRes,formPayload.action||''); return navRes; }
+      foot.textContent='⚠️ 폼 제출 응답을 받지 못했습니다.';
+      return null;
+    });
+    pendingNavPromise=p;
+    return p;
+  };
+
+  const executeStepsLive=async stepsToRun=>{
+    try{ if(wrap.scrollIntoView) wrap.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
+    if(typeof JVSWebAgent==='undefined') return {ok:false,logs:['JVSWebAgent 미로드']};
     const logs=[];
     let finalSnap=null;
-    for(let si=0;si<activeSteps.length;si++){
-      const st=activeSteps[si];
+    for(let si=0;si<stepsToRun.length;si++){
+      const st=stepsToRun[si];
+      if(st.op==='back'){
+        if(histIdx>0){
+          histIdx--;
+          const h=histStack[histIdx];
+          addrInp.value=h.url;
+          await new Promise(rl=>{ frameLoadWaiters.push(rl); ifr.srcdoc=h.html; });
+          logs.push('이전 페이지로 뒤로가기 완료: '+h.url);
+        } else { logs.push('이전 페이지 기록이 없습니다.'); }
+        continue;
+      }
       await new Promise(r=>setTimeout(r,260));
+      const doc=ifr.contentDocument;
+      const win=ifr.contentWindow;
+      if(!doc) break;
+      pendingNavPromise=null;
       const res=JVSWebAgent.executeStepOnDOM(doc,win,st);
       if(res&&res.el&&res.el.getBoundingClientRect){
         const rc=res.el.getBoundingClientRect();
         reticle.style.opacity='1';
-        reticle.style.left=Math.max(4,rc.left-3)+'px';
-        reticle.style.top=Math.max(4,rc.top-3)+'px';
-        reticle.style.width=Math.max(24,rc.width+6)+'px';
-        reticle.style.height=Math.max(24,rc.height+6)+'px';
-        retLabel.textContent='🤖 '+(st.op==='type'?('입력: '+st.value):(st.op==='click'?('클릭: '+st.targetHint):st.op));
+        reticle.style.left=Math.max(4,Math.min(280,rc.left-3))+'px';
+        reticle.style.top=Math.max(4,Math.min(300,rc.top-3))+'px';
+        reticle.style.width=Math.max(24,Math.min(260,rc.width+6))+'px';
+        reticle.style.height=Math.max(24,Math.min(70,rc.height+6))+'px';
+        retLabel.textContent='🤖 '+(st.op==='type'?('입력: '+st.value):(st.op==='click'||st.op==='click_rank'?('클릭: '+(st.targetHint||'요소')):(st.op==='check'?'체크 제어':st.op)));
       }
       if(res&&res.note) logs.push(res.note);
       if(res&&res.extracted) finalSnap=res.extracted;
-      foot.textContent='⚡ ['+(si+1)+'/'+activeSteps.length+'] '+(res&&res.note?res.note:st.op);
+      foot.textContent='⚡ ['+(si+1)+'/'+stepsToRun.length+'] '+(res&&res.note?res.note:st.op);
+      await new Promise(r=>setTimeout(r,90));
+      if(pendingNavPromise){
+        await pendingNavPromise;
+        pendingNavPromise=null;
+      }
     }
-    setTimeout(()=>{ reticle.style.opacity='0'; },900);
-    if(!finalSnap) finalSnap=JVSWebAgent.extractDOMSnapshot(doc);
-    window.__jvsLastStage={title:stageSpec.title||'site',html:doc.documentElement.outerHTML};
-    const statTxt=(finalSnap&&finalSnap.stats&&finalSnap.stats.length)?('📊 실측 수치: '+finalSnap.stats.join(' · ')):'';
-    const itemTxt=(finalSnap&&finalSnap.items&&finalSnap.items.length)?(' | 내역: '+finalSnap.items.slice(0,2).join(', ')):'';
-    foot.textContent='✅ 자율 제어 완료 — '+(statTxt||logs[logs.length-1]||'DOM 검증 통과')+itemTxt;
+    setTimeout(()=>{ reticle.style.opacity='0'; },950);
+    const endDoc=ifr.contentDocument;
+    if(endDoc){
+      finalSnap=JVSWebAgent.extractDOMSnapshot(endDoc);
+      window.__jvsLastStage={title:endDoc.title||stageSpec.title||'site',url:addrInp.value,html:endDoc.documentElement.outerHTML};
+    }
+    const statTxt=(finalSnap&&finalSnap.stats&&finalSnap.stats.length)?('📊 '+finalSnap.stats.slice(0,3).join(' · ')):'';
+    foot.textContent='✅ 실시간 DOM 제어 완료 — '+(statTxt||logs[logs.length-1]||'조작 성공');
+    return {ok:true,title:(finalSnap&&finalSnap.title)||stageSpec.title||'사이트',url:addrInp.value,logs,extracted:finalSnap};
   };
 
-  const navigateInFrame=async rawTarget=>{
-    if(typeof JVSWebAgent==='undefined'||!JVSWebAgent.navigateZeroInstallUrl) return;
-    const q=String(rawTarget||'').trim();
-    if(!q) return;
-    const nextUrl=/^https?:\/\//i.test(q)?q:('https://html.duckduckgo.com/html/?q='+encodeURIComponent(q));
-    foot.textContent='🛰️ 무설치 릴레이로 이동 중: '+nextUrl+' …';
-    addrInp.value=nextUrl;
-    const navRes=await JVSWebAgent.navigateZeroInstallUrl(nextUrl);
-    if(navRes&&navRes.ok){
-      activeSteps=[];
-      histStack.splice(histIdx+1);
-      histStack.push({url:nextUrl,html:navRes.stageHtml,steps:[]});
-      histIdx=histStack.length-1;
-      ifr.srcdoc=navRes.stageHtml;
-      foot.textContent='✅ 이동 완료 ('+navRes.relay+'): '+(navRes.parsed&&navRes.parsed.title?navRes.parsed.title:nextUrl);
-    } else {
-      foot.textContent='⚠️ 해당 페이지는 외부 릴레이 응답이 지연되었습니다. 우측 원본 링크로 열람 가능합니다.';
-    }
-  };
+  const controller={executeStepsLive};
+  window.__jvsActivePilot=controller;
 
   window.addEventListener('message',ev=>{
-    if(ev.source===ifr.contentWindow&&ev.data&&ev.data.type==='JVS_STAGE_NAV'&&ev.data.url){
+    if(ev.source!==ifr.contentWindow||!ev.data) return;
+    window.__jvsActivePilot=controller;
+    if(ev.data.type==='JVS_STAGE_NAV'&&ev.data.url){
       navigateInFrame(ev.data.url);
+    } else if(ev.data.type==='JVS_STAGE_FORM_SUBMIT'){
+      submitFormInFrame(ev.data);
+    } else if(ev.data.type==='JVS_STAGE_SITE_SEARCH'&&ev.data.query){
+      submitFormInFrame({action:ev.data.baseUrl||addrInp.value,method:'GET',fields:[['q',ev.data.query]]});
     }
   });
-  goBtn.onclick=()=>{ navigateInFrame(addrInp.value); };
-  addrInp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); navigateInFrame(addrInp.value); } };
+  goBtn.onclick=()=>{ window.__jvsActivePilot=controller; navigateInFrame(addrInp.value); };
+  addrInp.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); window.__jvsActivePilot=controller; navigateInFrame(addrInp.value); } };
   backBtn.onclick=()=>{
     if(histIdx>0){ histIdx--; const h=histStack[histIdx]; addrInp.value=h.url; activeSteps=h.steps||[]; ifr.srcdoc=h.html; }
   };
-  ifr.onload=()=>{ runStepsOnFrame(); };
+  ifr.onload=async()=>{
+    const waiters=frameLoadWaiters.splice(0);
+    waiters.forEach(w=>{ try{w();}catch(e){} });
+    const doc=ifr.contentDocument;
+    if(doc) window.__jvsLastStage={title:doc.title||stageSpec.title||'site',url:addrInp.value,html:doc.documentElement.outerHTML};
+    if(activeSteps&&activeSteps.length){
+      const toRun=activeSteps.slice();
+      activeSteps=[];
+      await executeStepsLive(toRun);
+    } else if(!waiters.length){
+      foot.textContent='✅ 실물 DOM 제어 대기 중 — 링크 클릭·검색뿐 아니라 채팅으로 "첫 번째 링크 눌러줘", "검색창에 ~ 치고 검색 눌러", "아래로 스크롤해줘" 명령 가능!';
+    }
+  };
   ifr.srcdoc=stageSpec.html;
   replayBtn.onclick=()=>{ const h=histStack[histIdx]; activeSteps=h.steps||[]; ifr.srcdoc=h.html; };
 }
@@ -2510,14 +2571,18 @@ async function brain(text){
       }
     }
   }
-  /* === 자율 사이트 이동·DOM 제어 에이전트 (J.A.R.V.I.S Web-Pilot v1) === */
-  if(typeof JVSWebAgent!=='undefined'&&JVSWebAgent.isWebAgentCommand(rawText)){
+  /* === 무설치 실물 사이트 DOM 제어 에이전트 (J.A.R.V.I.S Web-Pilot v3) === */
+  const _activePilot=(typeof window!=='undefined'&&window.__jvsActivePilot)?window.__jvsActivePilot:null;
+  const _lastSt=(typeof window!=='undefined'&&window.__jvsLastStage)?window.__jvsLastStage:null;
+  if(typeof JVSWebAgent!=='undefined'&&JVSWebAgent.isWebAgentCommand(rawText,{hasOpenStage:!!(_activePilot||_lastSt)})){
     const _wStore=typeof store!=='undefined'?store:null;
-    const _lastSt=(typeof window!=='undefined'&&window.__jvsLastStage)?window.__jvsLastStage:null;
     const _wRes=await JVSWebAgent.executeWebMission(rawText,{
       ws:(typeof S!=='undefined'&&S&&S.ws)?S.ws:{},
+      hasOpenStage:!!(_activePilot||_lastSt),
+      liveStageExecutor:_activePilot?(steps=>_activePilot.executeStepsLive(steps)):null,
       currentStageHtml:_lastSt?_lastSt.html:null,
       currentStageTitle:_lastSt?_lastSt.title:null,
+      currentStageUrl:_lastSt?_lastSt.url:null,
       appSynthesizer:async q=>{
         if(typeof APPS!=='undefined'&&APPS[q]) return {ok:true,title:q,filename:q+'-앱.html',html:APPS[q]()};
         if(typeof runMutantWorker==='function') return await runMutantWorker('synthesize_app',q);
@@ -2527,7 +2592,7 @@ async function brain(text){
       }
     });
     if(_wRes){
-      ctxTouch(t); try{ saveS(); addXP(25); evo('🛰️ 웹-파일럿 사이트 자율 제어: '+(_wRes.stageTitle||(_wRes.mission&&_wRes.mission.target&&_wRes.mission.target.name)||'실행 완료')); }catch(e){}
+      ctxTouch(t); try{ saveS(); addXP(25); evo('🛰️ 웹-파일럿 실물 사이트 제어: '+(_wRes.stageTitle||(_wRes.mission&&_wRes.mission.target&&_wRes.mission.target.name)||'실행 완료')); }catch(e){}
       return {reply:_wRes.reply,lang:en?'en':'ko',actions:_wRes.actions||[]};
     }
   }
