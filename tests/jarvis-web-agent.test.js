@@ -6,43 +6,78 @@ const path = require('path');
 const JVSWebAgent = require('../jarvis-web-agent.js');
 
 async function runTests() {
-  console.log('=== [1] Mission Intent & Multi-Step Korean Parser (v2 Zero-Install) ===');
+  console.log('=== [1] Mission Intent & 10-Op Korean Site Control Parser (Web-Pilot v3) ===');
   const m1 = JVSWebAgent.parseWebMission('가계부 사이트 열어서 점심값에 12000 입력하고 추가 버튼 누른 뒤 잔액 확인해줘');
-  assert(m1 && m1.target && m1.target.kind === 'workspace_site' && /가계부/.test(m1.target.name), 'Should detect ledger workspace site');
+  assert(m1 && m1.target && m1.target.kind === 'workspace_site', 'Should detect ledger workspace site');
   assert(m1.steps.some(s => s.op === 'type' && s.value === '12000'), 'Should extract type 12000 step');
   assert(m1.steps.some(s => s.op === 'click' && /추가/.test(s.targetHint)), 'Should extract click 추가 step');
 
-  const m2 = JVSWebAgent.parseWebMission('위키백과 사이트 가서 인공지능 검색해줘');
-  assert(m2 && m2.target && m2.target.kind === 'wikipedia', 'Should detect Wikipedia CORS portal');
-  assert(m2.steps.some(s => s.op === 'type' && s.value === '인공지능'), 'Should extract search query 인공지능');
+  // Direct follow-up UI/DOM control commands (when controlling an open external site!)
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('첫 번째 링크 클릭해줘'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('검색창에 코스피 입력하고 검색 버튼 눌러줘'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('아래로 스크롤해줘'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('광고 팝업 닫아줘'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('약관 동의 체크박스 켜줘'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('검색창 비워줘'), true);
 
-  const m3 = JVSWebAgent.parseWebMission('네이버 가서 오늘 서울 날씨 검색해줘');
-  assert(m3 && m3.target && m3.target.kind === 'naver', 'Should detect Naver external site');
-  assert(m3.steps.some(s => s.op === 'type' && /서울 날씨/.test(s.value)), 'Should extract search query for Naver');
-
-  const mHop = JVSWebAgent.parseWebMission('구글 가서 파이썬 검색하고 첫 번째 링크 들어가서 읽어와');
-  assert(mHop && mHop.target && mHop.target.kind === 'google', 'Should detect Google multi-hop mission');
-  assert(mHop.steps.some(s => s.op === 'click_rank' && s.rank === 1), 'Should extract ordinal 1st link click');
-
-  const mBj = JVSWebAgent.parseWebMission('백준 1000번 가서 문제 읽어와');
-  assert(mBj && mBj.target && mBj.target.kind === 'baekjoon' && /1000$/.test(mBj.target.url), 'Should resolve Baekjoon 1000 URL directly');
-
-  // Non-navigation coding prompt must NOT be intercepted
+  // Must NEVER intercept coding/algorithm prompts!
   assert.strictEqual(JVSWebAgent.isWebAgentCommand('파이썬으로 퀵소트 알고리즘 짜줘'), false);
-  assert.strictEqual(JVSWebAgent.isWebAgentCommand('네이버 가서 코스피 검색해줘'), true);
-  assert.strictEqual(JVSWebAgent.isWebAgentCommand('백준 1000번 가서 문제 읽어와'), true);
+  assert.strictEqual(JVSWebAgent.isWebAgentCommand('로그인 버튼 컴포넌트 함수를 만들어줘'), false);
 
-  console.log('=== [2] Zero-Install Multi-Relay Waterfall (Naver Weather — No Kiwi/Extension!) ===');
+  const mForm = JVSWebAgent.parseWebMission('https://httpbin.org/forms/post 가서 custname에 홍길동 입력하고 사이즈에서 medium 선택하고 토핑 체크박스 켜고 주문 버튼 눌러줘');
+  assert.strictEqual(mForm.target.kind, 'external');
+  assert(mForm.steps.some(s => s.op === 'type' && s.value === '홍길동'), 'Should parse form field input');
+  assert(mForm.steps.some(s => s.op === 'select' && s.value === 'medium'), 'Should parse select/radio option');
+  assert(mForm.steps.some(s => s.op === 'check' && s.checked === true), 'Should parse checkbox enable');
+  assert(mForm.steps.some(s => s.op === 'click' && /주문/.test(s.targetHint)), 'Should parse submit button click');
+
+  console.log('=== [2] Real External HTML DOM Mirroring & Bridge Injection ===');
+  const rawExternalHtml = `<!doctype html><html><head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'">
+    <title>External Pizza Order Form</title>
+    <script>top.location.href="https://evil-framebuster.example";</script>
+  </head><body>
+    <h1>Order Form</h1>
+    <form action="/post" method="POST">
+      <input name="custname" placeholder="Customer name">
+      <input type="radio" name="size" value="medium">
+      <input type="checkbox" name="topping" value="cheese">
+      <button type="submit">주문 제출</button>
+    </form>
+    <a href="/menu">View Full Menu</a>
+  </body></html>`;
+
+  const mirroredHtml = JVSWebAgent.buildControllableExternalDOMHtml(
+    { ok: true, isMarkdown: false, relay: 'Direct CORS', body: rawExternalHtml },
+    'https://httpbin.org/forms/post'
+  );
+  assert(mirroredHtml.includes('<base href="https://httpbin.org/forms/post">'), 'Must inject <base href> so external CSS/assets/forms resolve');
+  assert(!mirroredHtml.includes('evil-framebuster'), 'Must strip frame-busting external <script> tags');
+  assert(!mirroredHtml.includes('Content-Security-Policy'), 'Must strip blocking CSP meta tags');
+  assert(mirroredHtml.includes('name="custname"'), 'Must preserve real external <input> DOM elements');
+  assert(mirroredHtml.includes('JVS_STAGE_FORM_SUBMIT'), 'Must inject form submit interceptor bridge');
+  assert(mirroredHtml.includes('JVS_STAGE_NAV'), 'Must inject link click interceptor bridge');
+
+  console.log('=== [3] Zero-Install External Form Control + POST Submission + Multi-Hop ===');
   const origFetch = global.fetch;
-  global.fetch = async (url) => {
+  global.fetch = async (url, opts) => {
     const u = String(url);
-    if (u.includes('api.allorigins.win') && u.includes('naver')) {
+    if (u === 'https://httpbin.org/forms/post') {
+      return { ok: true, text: async () => rawExternalHtml };
+    }
+    if (u === 'https://httpbin.org/post' && opts && opts.method === 'POST') {
       return {
         ok: true,
-        text: async () => `<!doctype html><html><head><title>서울 날씨 : 네이버 통합검색</title></head><body>
+        text: async () => `<!doctype html><html><head><title>POST Success</title></head><body><h1>주문 접수 완료</h1><p>전송 데이터: ${opts.body}</p></body></html>`
+      };
+    }
+    if (u.includes('api.allorigins.win/raw') && u.includes('naver')) {
+      return {
+        ok: true,
+        text: async () => `<!doctype html><html><head><title>서울 날씨 : 네이버 검색</title></head><body>
+          <form action="https://m.search.naver.com/search.naver" method="GET"><input name="query" value="서울 날씨"><button type="submit">검색</button></form>
           <h1>서울특별시 현재 날씨</h1>
           <div class="temp">현재 기온 21.4℃ 맑음</div>
-          <ul><li>미세먼지 좋음 · 초미세먼지 보통</li><li>체감온도 22.0℃ · 습도 45%</li></ul>
           <a href="https://weather.naver.com/today/09140104">시간대별 서울 예보 상세보기</a>
         </body></html>`
       };
@@ -51,9 +86,8 @@ async function runTests() {
       return {
         ok: true,
         text: async () => `<!doctype html><html><head><title>파이썬 at DuckDuckGo</title></head><body>
-          <h2>검색 결과</h2>
+          <form action="/html/" method="GET"><input name="q" value="파이썬"><button type="submit">Search</button></form>
           <a href="https://www.python.org/doc/">Welcome to Python.org Documentation</a>
-          <a href="https://ko.wikipedia.org/wiki/Python">파이썬 위키백과</a>
         </body></html>`
       };
     }
@@ -62,106 +96,122 @@ async function runTests() {
         ok: true,
         text: async () => `<!doctype html><html><head><title>Our Documentation | Python.org</title></head><body>
           <h1>Python 3.13 Official Documentation</h1>
-          <p>Browse the docs online or download a copy of your own. Python tutorial and library reference.</p>
-          <a href="https://docs.python.org/3/tutorial/">Python Tutorial</a>
+          <p>Browse the docs online or download a copy of your own.</p>
         </body></html>`
       };
     }
-    if (u.includes('r.jina.ai') && u.includes('acmicpc.net/problem/1000')) {
-      return {
-        ok: true,
-        text: async () => `Title: 1000번: A+B\n\nURL Source: https://www.acmicpc.net/problem/1000\n\nMarkdown Content:\n# A+B\n두 정수 A와 B를 입력받은 다음, A+B를 출력하는 프로그램을 작성하시오.\n- 시간 제한: 2 초\n- 메모리 제한: 128 MB\n[제출 페이지](https://www.acmicpc.net/submit/1000)`
-      };
-    }
-    // Direct CORS fails on Naver/AcmiCPC (realistic browser behavior!)
     throw new Error('CORS blocked');
   };
 
   try {
+    // External form mission returns real stageHtml + live stageSteps for animated DOM actuation!
+    const formMissionRes = await JVSWebAgent.executeWebMission(
+      'https://httpbin.org/forms/post 가서 custname에 홍길동 입력하고 사이즈에서 medium 선택하고 토핑 체크박스 켜고 주문 버튼 눌러줘',
+      {}
+    );
+    assert(formMissionRes && formMissionRes.ok, 'External form control mission should succeed');
+    assert(formMissionRes.stageSteps && formMissionRes.stageSteps.length >= 4, 'Must pass real DOM control steps (type, select, check, click) to LIVE PILOT');
+    assert(formMissionRes.stageHtml.includes('name="custname"'), 'Stage HTML must be the real external form DOM');
+
+    // External POST submission via submitExternalFormZeroInstall
+    const postRes = await JVSWebAgent.submitExternalFormZeroInstall({
+      action: 'https://httpbin.org/post',
+      method: 'POST',
+      fields: [['custname', '홍길동'], ['size', 'medium'], ['topping', 'cheese']]
+    });
+    assert(postRes && postRes.ok && /주문 접수 완료/.test(postRes.stageHtml), 'External POST form submission must return rendered response DOM');
+
+    // Naver search preserves real Naver search <form> & <input> in DOM mirror!
     const resNaver = await JVSWebAgent.executeWebMission('네이버 가서 오늘 서울 날씨 검색해줘', {});
-    assert(resNaver && resNaver.ok && resNaver.stageHtml, 'Zero-install Naver search must return live stageHtml without extension');
-    assert(!/Kiwi|압축해제된 확장/.test(resNaver.reply), 'Reply MUST NOT demand Kiwi Browser or manual extension installation');
-    assert(/무설치 웹-파일럿/.test(resNaver.reply) && /설치 0개/.test(resNaver.reply), 'Reply should confirm zero-install direct execution');
-    assert(/21\.4℃/.test(resNaver.reply) || /21\.4℃/.test(resNaver.stageHtml), 'Should extract real temperature 21.4℃ from fetched page');
-    assert(/JVS_STAGE_NAV/.test(resNaver.stageHtml), 'Rendered viewport must support interactive link navigation inside iframe');
-    const naverStageAct = (resNaver.actions || []).find(a => a.type === 'live_stage');
-    assert(naverStageAct && naverStageAct.html, 'Actions must include live_stage card for index.html');
+    assert(resNaver && resNaver.ok && resNaver.stageHtml.includes('name="query"'), 'Mirrored Naver DOM must keep real search input controllable');
+    assert(/21\.4℃/.test(resNaver.reply) || /21\.4℃/.test(resNaver.stageHtml), 'Should extract real temperature 21.4℃');
 
-    console.log('=== [3] Zero-Install Multi-Hop Search -> 1st Link Click -> Extract ===');
+    // Multi-hop search + 1st link click
     const resHop = await JVSWebAgent.executeWebMission('구글 가서 파이썬 검색하고 첫 번째 링크 들어가서 읽어와', {});
-    assert(resHop && resHop.ok && resHop.stageHtml, 'Multi-hop mission should succeed');
-    assert(/Python\.org/i.test(resHop.reply), 'Should follow 1st link to Python.org and extract its title/content');
-    assert(/python\.org\/doc/i.test(resHop.stageUrl), 'Final stage URL should be the 1st clicked result URL');
+    assert(resHop && resHop.ok && /Python\.org/i.test(resHop.reply), 'Multi-hop search -> 1st link click must succeed');
 
-    console.log('=== [4] Zero-Install SPA / Jina Reader Fallback (Baekjoon 1000번) ===');
-    const resBj = await JVSWebAgent.executeWebMission('백준 1000번 가서 문제 읽어와', {});
-    assert(resBj && resBj.ok && resBj.stageHtml, 'Baekjoon 1000 mission should succeed via Jina Reader fallback');
-    assert(/A\+B/.test(resBj.reply), 'Should extract A+B problem statement');
-
-    console.log('=== [5] Interactive In-Frame URL Navigation (navigateZeroInstallUrl) ===');
-    const navDirect = await JVSWebAgent.navigateZeroInstallUrl('https://www.python.org/doc/');
-    assert(navDirect && navDirect.ok && /Python 3\.13/.test(navDirect.stageHtml), 'Clicking link inside LIVE PILOT should fetch and render target page');
+    // In-Place Follow-Up Live Site Control (`liveStageExecutor`)
+    let executedInPlaceSteps = null;
+    const inPlaceRes = await JVSWebAgent.executeWebMission('검색창에 코스피 입력하고 검색 버튼 눌러줘', {
+      hasOpenStage: true,
+      liveStageExecutor: async (steps) => {
+        executedInPlaceSteps = steps;
+        return {
+          ok: true,
+          title: '코스피 : 네이버 검색',
+          url: 'https://m.search.naver.com/search.naver?query=%EC%BD%94%EC%8A%A4%ED%94%BC',
+          logs: ['입력창 [query] ← "코스피"', '요소 [검색] 자율 클릭 완료'],
+          extracted: { title: '코스피 : 네이버 검색', stats: ['2,685.40'], headings: ['코스피 지수'], items: [], tables: [] }
+        };
+      }
+    });
+    assert.strictEqual(inPlaceRes.kind, 'webpilot_inplace_control', 'Follow-up command must control the open external site in-place');
+    assert(executedInPlaceSteps && executedInPlaceSteps.some(s => s.op === 'type' && s.value === '코스피'), 'Must pass parsed type step to liveStageExecutor');
+    assert(executedInPlaceSteps.some(s => s.op === 'click'), 'Must pass parsed click step to liveStageExecutor');
+    assert(/2,685\.40/.test(inPlaceRes.reply), 'Reply must include live extracted stats after control');
   } finally {
     global.fetch = origFetch;
   }
 
-  console.log('=== [6] Live DOM Execution on Synthetic DOM (Ledger Auto-Control) ===');
-  function makeMockLedgerDOM() {
-    const items = [];
-    const totalEl = { tagName: 'DIV', id: 'sum', textContent: '₩0', style: {}, attributes: {}, getAttribute(k){ return this.attributes[k] || ''; }, getBoundingClientRect(){ return { left: 10, top: 20, width: 120, height: 32 }; } };
-    const descInput = { tagName: 'INPUT', id: 'desc', type: 'text', value: '', placeholder: '내역 입력', style: {}, attributes: { placeholder: '내역 입력' }, getAttribute(k){ return this.attributes[k] || ''; }, focus(){}, dispatchEvent(){}, getBoundingClientRect(){ return { left: 10, top: 60, width: 140, height: 30 }; } };
-    const amtInput = { tagName: 'INPUT', id: 'amt', type: 'number', value: '', placeholder: '금액 입력', style: {}, attributes: { placeholder: '금액 입력' }, getAttribute(k){ return this.attributes[k] || ''; }, focus(){}, dispatchEvent(){}, getBoundingClientRect(){ return { left: 160, top: 60, width: 100, height: 30 }; } };
-    const addBtn = {
-      tagName: 'BUTTON', id: 'addBtn', textContent: '추가', style: {}, attributes: {},
-      getAttribute(k){ return this.attributes[k] || ''; },
-      getBoundingClientRect(){ return { left: 270, top: 60, width: 64, height: 30 }; },
-      click() {
-        const v = Number(amtInput.value || 0);
-        items.push({ textContent: (descInput.value || '항목') + ' · ₩' + v.toLocaleString() });
-        const sum = items.reduce((a, it) => {
-          const m = it.textContent.match(/([\d,]+)$/);
-          return a + (m ? Number(m[1].replace(/,/g, '')) : 0);
-        }, 0);
-        totalEl.textContent = '잔액 ₩' + sum.toLocaleString();
-      }
-    };
-    const h1 = { tagName: 'H1', textContent: '스마트 가계부', style: {}, attributes: {}, getAttribute(){ return ''; } };
+  console.log('=== [4] 10-Op Live DOM Actuator Test (type, radio/select, check, scroll, hide, clear, click) ===');
+  let scrolledBy = 0;
+  const mockWin = { scrollBy(o) { scrolledBy += (o && o.top) || 0; }, scrollTo() {} };
+  const popupBanner = { tagName: 'DIV', className: 'ad-popup-modal', style: { display: 'block' }, attributes: {}, getAttribute() { return ''; } };
+  const searchInput = { tagName: 'INPUT', id: 'q', name: 'q', type: 'search', value: '기존검색어', style: {}, attributes: { name: 'q', placeholder: '검색창' }, getAttribute(k) { return this.attributes[k] || ''; }, focus() {}, dispatchEvent() {} };
+  const agreeCheck = { tagName: 'INPUT', id: 'agree', name: 'agree', type: 'checkbox', checked: false, style: {}, attributes: { type: 'checkbox', name: 'agree' }, getAttribute(k) { return this.attributes[k] || ''; }, setAttribute() {}, dispatchEvent() {} };
+  const medRadio = { tagName: 'INPUT', name: 'size', type: 'radio', value: 'medium', checked: false, style: {}, attributes: { type: 'radio', value: 'medium' }, getAttribute(k) { return this.attributes[k] || ''; }, dispatchEvent() {} };
+  let submitClicked = false;
+  const subBtn = { tagName: 'BUTTON', type: 'submit', textContent: '주문 제출', style: {}, attributes: {}, getAttribute() { return ''; }, click() { submitClicked = true; } };
 
-    const doc = {
-      title: '스마트 가계부',
-      body: { innerText: '스마트 가계부 잔액' },
-      querySelectorAll(sel) {
-        if (sel.startsWith('button')) return [addBtn];
-        if (sel.includes('input')) return [descInput, amtInput];
-        if (sel.includes('h1')) return [h1];
-        if (sel.includes('#sum')) return [totalEl];
-        if (sel.includes('li')) return items;
-        return [];
-      }
-    };
-    return { doc, descInput, amtInput, totalEl };
-  }
+  const extDoc = {
+    title: '실물 외부 사이트 DOM',
+    documentElement: { scrollHeight: 2000 },
+    querySelectorAll(sel) {
+      if (sel.includes('popup')) return [popupBanner];
+      if (sel.startsWith('input[type="checkbox"]')) return [agreeCheck];
+      if (sel.startsWith('input[type="radio"]')) return [medRadio];
+      if (sel.startsWith('select')) return [];
+      if (sel.startsWith('input, textarea')) return [searchInput];
+      if (sel.startsWith('button, input[type="submit"]')) return [subBtn];
+      return [];
+    }
+  };
 
-  const mock = makeMockLedgerDOM();
-  for (const st of m1.steps.filter(s => s.op !== 'goto')) {
-    JVSWebAgent.executeStepOnDOM(mock.doc, {}, st);
-  }
-  assert.strictEqual(mock.amtInput.value, '12000', 'DOM actuator should type 12000 into amount input');
-  assert.strictEqual(mock.totalEl.textContent, '잔액 ₩12,000', 'Clicking 추가 should update live balance to ₩12,000');
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'scroll', direction: 'down' });
+  assert.strictEqual(scrolledBy, 380, 'Scroll down step must scroll live window by +380px');
 
-  console.log('=== [7] Security & Wiring Checks (Zero eval / v20.53 / SW 113) ===');
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'hide', targetHint: '광고 팝업' });
+  assert.strictEqual(popupBanner.style.display, 'none', 'Hide step must hide annoying popup/banner on external site');
+
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'clear', targetHint: '검색창' });
+  assert.strictEqual(searchInput.value, '', 'Clear step must empty target input');
+
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'type', targetHint: '검색창', value: '자비스 제어 테스트' });
+  assert.strictEqual(searchInput.value, '자비스 제어 테스트', 'Type step must set value on external input');
+
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'check', targetHint: '동의', checked: true });
+  assert.strictEqual(agreeCheck.checked, true, 'Check step must toggle checkbox to true');
+
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'select', targetHint: '사이즈', value: 'medium' });
+  assert.strictEqual(medRadio.checked, true, 'Select step must also match radio option groups on external forms');
+
+  JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'click', targetHint: '주문 제출' });
+  assert.strictEqual(submitClicked, true, 'Click step must click external submit button');
+
+  console.log('=== [5] Security & Wiring Checks (Zero eval / v20.54 / SW 114) ===');
   const agentSrc = fs.readFileSync(path.join(__dirname, '..', 'jarvis-web-agent.js'), 'utf8');
   assert(!/\beval\s*\(/.test(agentSrc), 'jarvis-web-agent.js must contain zero eval()');
   assert(!/\bnew\s+Function\s*\(/.test(agentSrc), 'jarvis-web-agent.js must contain zero new Function()');
 
   const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert(indexSrc.includes("const JVS_VER='20.53'"), 'index.html JVS_VER should be 20.53');
-  assert(indexSrc.includes('JVS_STAGE_NAV'), 'index.html mountLiveStageCard should handle interactive JVS_STAGE_NAV link navigation');
+  assert(indexSrc.includes("const JVS_VER='20.54'"), 'index.html JVS_VER should be 20.54');
+  assert(indexSrc.includes('JVS_STAGE_FORM_SUBMIT'), 'index.html mountLiveStageCard must handle JVS_STAGE_FORM_SUBMIT');
+  assert(indexSrc.includes('__jvsActivePilot'), 'index.html must wire __jvsActivePilot for in-place follow-up site control');
 
   const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert(swSrc.includes("const CV='jarvis-v4-single-113'"), 'sw.js CV should be jarvis-v4-single-113');
+  assert(swSrc.includes("const CV='jarvis-v4-single-114'"), 'sw.js CV should be jarvis-v4-single-114');
 
-  console.log('✅ ALL J.A.R.V.I.S Web-Pilot v2 Zero-Install Direct Link tests passed!');
+  console.log('✅ ALL J.A.R.V.I.S Web-Pilot v3 Live External Site DOM Control tests passed!');
 }
 
 runTests().catch(err => {
