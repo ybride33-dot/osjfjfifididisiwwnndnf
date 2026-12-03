@@ -209,7 +209,7 @@ async function runTests() {
   assert(indexSrc.includes('__jvsActivePilot'), 'index.html must wire __jvsActivePilot for in-place follow-up site control');
 
   const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert(swSrc.includes("const CV='jarvis-v4-single-116'"), 'sw.js CV should be jarvis-v4-single-116');
+  assert(swSrc.includes("const CV='jarvis-v4-single-117'"), 'sw.js CV should be jarvis-v4-single-117');
 
   console.log('✅ ALL J.A.R.V.I.S Web-Pilot v3 Live External Site DOM Control tests passed!');
 }

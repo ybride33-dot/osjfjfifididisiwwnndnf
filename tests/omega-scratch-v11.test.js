@@ -311,7 +311,7 @@ function bootIndexBrainContext() {
   // 6. End-to-End index.html brain(), SW 111, JVS_VER 20.56 & Honest OOD Boundary
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-116'"), 'SW CV must be jarvis-v4-single-116');
+  assert.ok(swSrc.includes("const CV='jarvis-v4-single-117'"), 'SW CV must be jarvis-v4-single-117');
   assert.ok(swSrc.includes("'./jarvis-scratch-coder.js'"), 'SW must precache jarvis-scratch-coder.js');
   assert.ok(htmlSrc.includes("const JVS_VER='20.56'"), 'index.html JVS_VER must be 20.56');
 

@@ -321,7 +321,7 @@ function evalGeneratedJS(jsCode, args){
   assert.ok(!/\beval\s*\(/.test(narSrc) && !/\bnew\s+Function\b/.test(narSrc), 'coding-narrative.js must be 100% Zero-eval');
 
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-116'"), 'sw.js CV must be jarvis-v4-single-116');
+  assert.ok(swSrc.includes("const CV='jarvis-v4-single-117'"), 'sw.js CV must be jarvis-v4-single-117');
   assert.ok(swSrc.includes("'./coding-narrative.js'"), 'sw.js must precache coding-narrative.js');
   assert.ok(!swSrc.includes('coding-narrative-weights.json'), 'sw.js must NEVER precache weights json');
 

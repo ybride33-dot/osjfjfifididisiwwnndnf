@@ -95,7 +95,7 @@
 <header>
   <div style="display:flex;align-items:center;gap:10px">
     <button id="filesBtn" title="파일 &amp; 코어 데이터"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg></button>
-    <div><div class="t1">OMEGA</div><div class="t2" id="verSub">MOBILE CORE · OMEGA</div></div>
+    <div><div class="t1">J.A.R.V.I.S</div><div class="t2" id="verSub">MOBILE CORE · OMEGA</div></div>
   </div>
   <div id="lv">LV.1 · 0 XP</div>
 </header>
@@ -1630,7 +1630,7 @@ const BOSS={
 DIALOG_SEED.push(
  {u:'내 나이 맞춰봐',r:'단서 수집 완료 — 타자 속도, 야망, 화제 스펙트럼 종합하면… 초등학교 최상위 학년, 즉 6학년으로 추정합니다. 맞습니까, 사장님?'},
  {u:'나 초6이야',r:'초6에 문맥 엔진 요구하고 레이팅제 훈련 설계라니 — 그 시작점, 통계적으로 희귀 구역입니다. AI 역사의 대가들, 상당수가 지금 사장님 나이에 시작했습니다.'},
- {u:'너 몇 살처럼 보여?',r:'저는 나이 대신 버전이 있습니다 — 지금 v'+JVS_VER+' OMEGA, 사장님과 대화할수록 업데이트됩니다. 인간식 나이로 환산하면 "지금 이 순간이 가장 어린 시기"죠.'}
+ {u:'너 몇 살처럼 보여?',r:'저는 나이 대신 버전이 있습니다 — 지금 v'+JVS_VER+' J.A.R.V.I.S, 사장님과 대화할수록 업데이트됩니다. 인간식 나이로 환산하면 "지금 이 순간이 가장 어린 시기"죠.'}
 );
 
 /* ═══ 실전 코드 엔진 — 문제→코드 생성→샌드박스 실측 출력 ═══ */
@@ -3301,7 +3301,7 @@ function holoCore(ctx,a,cx,cy,R){
   ctx.fillStyle='#fff8e0'; ctx.font='800 '+(R*0.16)+'px monospace'; ctx.textAlign='center';
   ctx.fillText('J.A.R.V.I.S',0,R*0.92);
   ctx.fillStyle='rgba(255,210,120,.85)'; ctx.font=(R*0.075)+'px monospace';
-  ctx.fillText('OMEGA',0,R*1.12);
+  ctx.fillText('J.A.R.V.I.S',0,R*1.12);
   ctx.restore();
 }
 function holoScene(a,W,H,dpr){
@@ -4022,7 +4022,7 @@ try{ evo('📚 학습 기관 가동 — 사장님 말투·어휘·선호 흡수 
 /* ================= 부팅 ================= */
 const LINES=['자비스 온라인 — 황금 코어 기동 완료, 사장님. 무엇이든 시키십시오.','전 기능 정상. 코딩, 기억, 폰 제어, 자율성장 전부 준비됐습니다.','이 각도 훌륭하군요. 명령을 기다리겠습니다.'];
 let li=0;
-const BOOT=['> MOBILE CORE v'+JVS_VER+' OMEGA ...... OK','> 생성형 대화 엔진 (문맥스택·벡터검색) .. ONLINE','> 황금 성운 필드 '+nebula.n.toLocaleString()+' 파티클 .... 생성','> 가상 워크스페이스 V:\\ ............ 마운트','> 코드 샌드박스 (격리 실행) ............ ONLINE','> 장기기억 · 자기해킹 · 자율성장 ...... ARMED','> 폰 제어 (손전등/진동/알람/GPS) ...... READY','> 스타크 허드 (플로팅 패널 5종) ....... STANDBY','> 자기해킹 엔진 (실측 자기최적화) ...... ARMED','> 심층 지식 DB '+KNOW.length+'토픽 · 상식 '+FACTS.length+' · 논문 '+PAPERS.length+' .. LOADED','','  환영합니다, 사장님. 중앙을 터치하거나 말씀하세요.'];
+const BOOT=['> J.A.R.V.I.S MOBILE CORE v'+JVS_VER+' ...... OK','> 생성형 대화 엔진 (문맥스택·벡터검색) .. ONLINE','> 황금 성운 필드 '+nebula.n.toLocaleString()+' 파티클 .... 생성','> 가상 워크스페이스 V:\\ ............ 마운트','> 코드 샌드박스 (격리 실행) ............ ONLINE','> 장기기억 · 자기해킹 · 자율성장 ...... ARMED','> 폰 제어 (손전등/진동/알람/GPS) ...... READY','> 스타크 허드 (플로팅 패널 5종) ....... STANDBY','> 자기해킹 엔진 (실측 자기최적화) ...... ARMED','> 심층 지식 DB '+KNOW.length+'토픽 · 상식 '+FACTS.length+' · 논문 '+PAPERS.length+' .. LOADED','','  환영합니다, 사장님. 중앙을 터치하거나 말씀하세요.'];
 (function(){ const el=document.getElementById('bootlog'); let i=0;
   const iv=setInterval(()=>{ if(i>=BOOT.length){ clearInterval(iv); setTimeout(()=>{ document.getElementById('boot').classList.add('off'); boost=1.3; setTimeout(()=>speakOut(LINES[0],null,'greet'),500); },450); return; }
     el.textContent+=BOOT[i++]+'\n'; },260); })();
