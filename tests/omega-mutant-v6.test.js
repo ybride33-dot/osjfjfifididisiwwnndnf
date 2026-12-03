@@ -41,7 +41,7 @@ function localFetcher(urlStr){
     assert.equal(/https?:\/\//.test(src), false, `Zero external URLs in ${fname}`);
   }
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /jarvis-v4-single-117/);
+  assert.match(sw, /jarvis-v4-single-118/);
   assert.match(sw, /\.\/coding-architect\.js/);
   assert.match(sw, /\.\/coding-mutant\.js/);
   assert.match(sw, /\.\/coding-worker\.js/);
@@ -177,7 +177,7 @@ function localFetcher(urlStr){
   };
   let forceFlag = false;
   const ctx = vm.createContext({
-    JVS_VER: '20.56',
+    JVS_VER: '20.57',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,

@@ -2798,6 +2798,108 @@ function verifyDraftAgainstExamples(draft, exList){
   return true;
 }
 
+/* Focused integer-array generators. The reference function also emits the JS source,
+ * so example checks and the published implementation cannot drift apart. */
+function planOmegaArrayAlgorithms(prompt, examples, wantsPython){
+  const p = String(prompt || '');
+  if (/타입스크립트|typescript|c\+\+|\bcpp\b/i.test(p)) return null;
+  let run, py, contract, complexity;
+  if (/(?:부분\s*배열|subarray)/i.test(p) && /(?:연속|subarray)/i.test(p) && /(?:합|sum)/i.test(p) && /(?:목표|target|\bk\b)/i.test(p) && /(?:개수|갯수|count)/i.test(p) && !/(?:서로\s*다른|distinct|나머지|modulo|배수|multiple|보다|이상|이하|초과|미만|at\s+least|at\s+most|greater|less)/i.test(p)) {
+    run = function solution(nums, target) {
+      const counts = new Map([[0, 1]]);
+      let sum = 0, answer = 0;
+      for (const value of nums) {
+        sum += value;
+        answer += counts.get(sum - target) || 0;
+        counts.set(sum, (counts.get(sum) || 0) + 1);
+      }
+      return answer;
+    };
+    py = `def solution(nums, target):\n    counts = {0: 1}\n    total = answer = 0\n    for value in nums:\n        total += value\n        answer += counts.get(total - target, 0)\n        counts[total] = counts.get(total, 0) + 1\n    return answer`;
+    contract = '정수 배열과 목표 합을 받아 합이 목표인 비어 있지 않은 연속 부분배열의 개수를 반환합니다. 음수와 0을 포함할 수 있습니다.';
+    complexity = '시간 O(n), 공간 O(n)';
+  } else if (/(?:부분\s*배열|subarray)/i.test(p) && /(?:연속|subarray)/i.test(p) && /(?:합|sum)/i.test(p) && /(?:목표|target|\bk\b)/i.test(p) && /(?:가장\s*긴|최장|longest)/i.test(p) && /(?:길이|length)/i.test(p) && !/(?:서로\s*다른|distinct|나머지|modulo|배수|multiple|보다|이상|이하|초과|미만|at\s+least|at\s+most|greater|less)/i.test(p)) {
+    run = function solution(nums, target) {
+      const first = new Map([[0, -1]]);
+      let sum = 0, answer = 0;
+      for (let i = 0; i < nums.length; i++) {
+        sum += nums[i];
+        if (first.has(sum - target)) answer = Math.max(answer, i - first.get(sum - target));
+        if (!first.has(sum)) first.set(sum, i);
+      }
+      return answer;
+    };
+    py = `def solution(nums, target):\n    first = {0: -1}\n    total = answer = 0\n    for i, value in enumerate(nums):\n        total += value\n        if total - target in first:\n            answer = max(answer, i - first[total - target])\n        if total not in first:\n            first[total] = i\n    return answer`;
+    contract = '합이 목표인 연속 부분배열 중 최대 길이를 반환합니다. 없으면 0이며 음수와 0을 포함할 수 있습니다.';
+    complexity = '시간 O(n), 공간 O(n)';
+  } else if (/(?:자기\s*자신|자신|자기|self)/i.test(p) && /(?:제외|except)/i.test(p) && /(?:곱|product)/i.test(p) && /(?:배열|array)/i.test(p) && !/(?:나머지\s*(?:연산|값|계산)|modulo|정렬|sort)/i.test(p)) {
+    run = function solution(nums) {
+      const out = new Array(nums.length);
+      let product = 1;
+      for (let i = 0; i < nums.length; i++) { out[i] = product; product *= nums[i]; }
+      product = 1;
+      for (let i = nums.length - 1; i >= 0; i--) { out[i] *= product; product *= nums[i]; }
+      return out.map(value => value === 0 ? 0 : value);
+    };
+    py = `def solution(nums):\n    out = [1] * len(nums)\n    product = 1\n    for i, value in enumerate(nums):\n        out[i] = product\n        product *= value\n    product = 1\n    for i in range(len(nums) - 1, -1, -1):\n        out[i] *= product\n        product *= nums[i]\n    return out`;
+    contract = '각 위치마다 자기 자신을 제외한 원소의 곱을 반환합니다. 빈 배열은 빈 배열, 길이 1은 [1]입니다.';
+    complexity = '시간 O(n), 출력 외 공간 O(1)';
+  } else if (/(?:누락|빠진|missing)/i.test(p) && /(?:양의|양수|positive)/i.test(p) && /(?:가장\s*작은|최소|smallest|first)/i.test(p) && /(?:정수|integer)/i.test(p) && !/(?:정렬된|sorted|자연수.*\bk\b|목록|리스트|모든|합계|개수)/i.test(p)) {
+    run = function solution(nums) {
+      const present = new Set(nums);
+      for (let n = 1; n <= nums.length; n++) if (!present.has(n)) return n;
+      return nums.length + 1;
+    };
+    py = `def solution(nums):\n    present = set(nums)\n    for n in range(1, len(nums) + 1):\n        if n not in present:\n            return n\n    return len(nums) + 1`;
+    contract = '배열에 없는 가장 작은 양의 정수를 반환합니다. 입력은 수정하지 않습니다.';
+    complexity = '시간 O(n), 공간 O(n)';
+  } else if (/(?:부분\s*배열|subarray)/i.test(p) && /(?:연속|subarray)/i.test(p) && /(?:서로\s*다른|distinct)/i.test(p) && /(?:정확히|exactly)/i.test(p) && /(?:\bk\b|target)/i.test(p) && /(?:개수|갯수|count)/i.test(p) && !/(?:합계|합이|합을|sum)/i.test(p)) {
+    run = function solution(nums, k) {
+      function atMost(limit) {
+        if (limit < 0) return 0;
+        const counts = new Map();
+        let left = 0, total = 0;
+        for (let right = 0; right < nums.length; right++) {
+          counts.set(nums[right], (counts.get(nums[right]) || 0) + 1);
+          while (counts.size > limit) {
+            const value = nums[left++], count = counts.get(value) - 1;
+            if (count === 0) counts.delete(value); else counts.set(value, count);
+          }
+          total += right - left + 1;
+        }
+        return total;
+      }
+      return atMost(k) - atMost(k - 1);
+    };
+    py = `def solution(nums, k):\n    def at_most(limit):\n        if limit < 0:\n            return 0\n        counts = {}\n        left = total = 0\n        for right, value in enumerate(nums):\n            counts[value] = counts.get(value, 0) + 1\n            while len(counts) > limit:\n                item = nums[left]\n                counts[item] -= 1\n                if counts[item] == 0:\n                    del counts[item]\n                left += 1\n            total += right - left + 1\n        return total\n    return at_most(k) - at_most(k - 1)`;
+    contract = '서로 다른 원소가 정확히 k종인 비어 있지 않은 연속 부분배열 개수를 반환합니다. k는 0 이상의 정수입니다.';
+    complexity = '시간 O(n), 공간 O(min(n, k))';
+  }
+  if (!run && /(?:괄호|parenthes)/i.test(p) && /(?:삭제|제거|remove|delete)/i.test(p) && /(?:최소|minimum|minimal)/i.test(p) && /(?:문자열|string)/i.test(p) && !/(?:대괄호|중괄호|bracket|brace|모든.*경우|all.*possib)/i.test(p)) {
+    run = function solution(s) {
+      const chars = Array.from(s), stack = [], remove = new Set();
+      for (let i = 0; i < chars.length; i++) {
+        if (chars[i] === '(') stack.push(i);
+        else if (chars[i] === ')') { if (stack.length) stack.pop(); else remove.add(i); }
+      }
+      for (const i of stack) remove.add(i);
+      return chars.filter((_, i) => !remove.has(i)).join('');
+    };
+    py = `def solution(s):\n    chars = list(s)\n    stack = []\n    remove = set()\n    for i, ch in enumerate(chars):\n        if ch == '(':\n            stack.append(i)\n        elif ch == ')':\n            if stack:\n                stack.pop()\n            else:\n                remove.add(i)\n    remove.update(stack)\n    return ''.join(ch for i, ch in enumerate(chars) if i not in remove)`;
+    contract = '소괄호만 최소 개수 삭제하여 올바른 문자열 하나를 반환합니다. 다른 문자는 보존합니다.';
+    complexity = '시간 O(n), 공간 O(n)';
+  }
+  if (!run) return null;
+  if (examples && examples.length) {
+    try { if (!examples.every(e => Array.isArray(e.args) && polyEqual(run(...e.args), e.output))) return {ok:false, kind:'omega_example_conflict', reply:'❌ 요청한 동작과 제공한 예제가 일치하지 않습니다. 입력·출력 조건을 다시 확인해 주세요.'}; }
+    catch (_) { return {ok:false, kind:'omega_example_conflict', reply:'❌ 제공한 예제의 입력 형식을 확인해 주세요.'}; }
+  }
+  const js = run.toString(), code = wantsPython ? py : js;
+  return {ok:true, kind:'omega_array_algorithm', language:wantsPython?'python':'javascript', code, jsCode:js, pyCode:py,
+    ast:'검증 가능한 알고리즘 구현', cleanPrompt:p,
+    reply:`🧠 Omega 코딩\n· ${contract}\n· ${complexity}\n· JavaScript는 입력과 중간 계산 결과가 안전한 정수 범위라고 가정합니다.\n${examples && examples.length ? `· 제공 예제 ${examples.length}개 확인 (다른 입력의 정답은 보장하지 않음)\n` : ''}\n\`\`\`${wantsPython?'python':'javascript'}\n${code}\n\`\`\``};
+}
+
 /* Small, explicitly scoped algorithms with deterministic implementations and contracts.
  * Matched only when the request specifies the essential output semantics. */
 function planOmegaAlgorithms(prompt, examples, wantsPython){
@@ -2826,10 +2928,10 @@ function planOmegaAlgorithms(prompt, examples, wantsPython){
       py:`def solution(s):\n    last = {}\n    left = best = 0\n    for i, ch in enumerate(s):\n        if ch in last:\n            left = max(left, last[ch] + 1)\n        last[ch] = i\n        best = max(best, i - left + 1)\n    return best`, complexity:'시간 O(n), 공간 O(min(n, 문자 종류))'
     };
   }
-  if (!spec) return null;
+  if (!spec) return planOmegaArrayAlgorithms(p, examples, wantsPython);
   if (examples && examples.length) {
-    try { if (!examples.every(e => Array.isArray(e.args) && polyEqual(spec.run(...e.args), e.output))) return null; }
-    catch (_) { return null; }
+    try { if (!examples.every(e => Array.isArray(e.args) && polyEqual(spec.run(...e.args), e.output))) return {ok:false, kind:'omega_example_conflict', reply:'❌ 요청한 동작과 제공한 예제가 일치하지 않습니다. 입력·출력 조건을 다시 확인해 주세요.'}; }
+    catch (_) { return {ok:false, kind:'omega_example_conflict', reply:'❌ 제공한 예제의 입력 형식을 확인해 주세요.'}; }
   }
   const code = wantsPython ? spec.py : spec.js;
   return {ok:true, kind:'omega_algorithm', language:wantsPython?'python':'javascript', code, jsCode:spec.js, pyCode:spec.py,
