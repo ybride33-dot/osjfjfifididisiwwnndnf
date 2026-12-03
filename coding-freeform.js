@@ -2798,6 +2798,45 @@ function verifyDraftAgainstExamples(draft, exList){
   return true;
 }
 
+/* Small, explicitly scoped algorithms with deterministic implementations and contracts.
+ * Matched only when the request specifies the essential output semantics. */
+function planOmegaAlgorithms(prompt, examples, wantsPython){
+  const p = String(prompt || '');
+  if (/타입스크립트|typescript|c\+\+|\bcpp\b/i.test(p)) return null;
+  let spec;
+  if (/(?:두\s*수|두\s*개의?\s*수|two\s*sum)/i.test(p) && /(?:합|sum)/i.test(p) && /(?:인덱스|indices|index)/i.test(p)) {
+    spec = {
+      contract:'정수 배열과 목표 합을 받아 서로 다른 두 인덱스를 반환합니다. 없으면 빈 배열입니다.',
+      run:(a,target)=>{const seen=new Map();for(let i=0;i<a.length;i++){if(seen.has(target-a[i]))return [seen.get(target-a[i]),i];if(!seen.has(a[i]))seen.set(a[i],i);}return [];},
+      js:`function solution(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    if (seen.has(target - nums[i])) return [seen.get(target - nums[i]), i];\n    if (!seen.has(nums[i])) seen.set(nums[i], i);\n  }\n  return [];\n}`,
+      py:`def solution(nums, target):\n    seen = {}\n    for i, n in enumerate(nums):\n        if target - n in seen:\n            return [seen[target - n], i]\n        if n not in seen:\n            seen[n] = i\n    return []`, complexity:'시간 O(n), 공간 O(n)'
+    };
+  } else if (!/(?:삽입|추가|insert|newInterval)/i.test(p) && /(?:구간|interval)/i.test(p) && /(?:겹치|overlap)/i.test(p) && /(?:합치|병합|merge)/i.test(p)) {
+    spec = {
+      contract:'닫힌 구간 [시작, 끝]을 정렬해 겹치거나 끝점이 맞닿는 구간을 병합합니다. 입력은 변경하지 않습니다.',
+      run:(items)=>{const a=items.map(x=>x.slice()).sort((x,y)=>x[0]-y[0]||x[1]-y[1]),out=[];for(const x of a){const last=out[out.length-1];if(last&&x[0]<=last[1])last[1]=Math.max(last[1],x[1]);else out.push(x);}return out;},
+      js:`function solution(intervals) {\n  const sorted = intervals.map(([a, b]) => [a, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);\n  const result = [];\n  for (const interval of sorted) {\n    const last = result[result.length - 1];\n    if (last && interval[0] <= last[1]) last[1] = Math.max(last[1], interval[1]);\n    else result.push(interval);\n  }\n  return result;\n}`,
+      py:`def solution(intervals):\n    result = []\n    for start, end in sorted(intervals):\n        if result and start <= result[-1][1]:\n            result[-1][1] = max(result[-1][1], end)\n        else:\n            result.append([start, end])\n    return result`, complexity:'시간 O(n log n), 공간 O(n)'
+    };
+  } else if (!/(?:중복.{0,8}(?:허용|가능)|repeat.{0,8}(?:allowed|permitted))/i.test(p) && /(?:부분\s*문자열|substring)/i.test(p) && /(?:중복|반복|repeat)/i.test(p) && /(?:가장\s*긴|최장|longest)/i.test(p) && /(?:길이|length)/i.test(p)) {
+    spec = {
+      contract:'중복 문자가 없는 가장 긴 연속 부분 문자열의 길이를 유니코드 코드포인트 기준으로 반환합니다.',
+      run:(s)=>{let start=0,best=0;const seen=new Map();for(const [i,ch] of Array.from(s).entries()){if(seen.has(ch))start=Math.max(start,seen.get(ch)+1);seen.set(ch,i);best=Math.max(best,i-start+1);}return best;},
+      js:`function solution(s) {\n  const lastSeen = new Map();\n  let left = 0, best = 0, i = 0;\n  for (const ch of s) {\n    if (lastSeen.has(ch)) left = Math.max(left, lastSeen.get(ch) + 1);\n    lastSeen.set(ch, i);\n    best = Math.max(best, i - left + 1);\n    i++;\n  }\n  return best;\n}`,
+      py:`def solution(s):\n    last = {}\n    left = best = 0\n    for i, ch in enumerate(s):\n        if ch in last:\n            left = max(left, last[ch] + 1)\n        last[ch] = i\n        best = max(best, i - left + 1)\n    return best`, complexity:'시간 O(n), 공간 O(min(n, 문자 종류))'
+    };
+  }
+  if (!spec) return null;
+  if (examples && examples.length) {
+    try { if (!examples.every(e => Array.isArray(e.args) && polyEqual(spec.run(...e.args), e.output))) return null; }
+    catch (_) { return null; }
+  }
+  const code = wantsPython ? spec.py : spec.js;
+  return {ok:true, kind:'omega_algorithm', language:wantsPython?'python':'javascript', code, jsCode:spec.js, pyCode:spec.py,
+    ast:'검증 가능한 알고리즘 구현', cleanPrompt:p,
+    reply:`🧠 Omega 코딩\n· ${spec.contract}\n· ${spec.complexity}\n${examples && examples.length ? `· 제공 예제 ${examples.length}개 확인 (다른 입력의 정답을 보장하지 않음)\n` : ''}\n\`\`\`${wantsPython?'python':'javascript'}\n${code}\n\`\`\``};
+}
+
 /* Main Free-Form Coding Solver:
  * Unifies Debug/Refactor + PolyVM (str_arr/float/obj/mat2d/modular) + Omega v4 765K Neural-Symbolic Core + Python/JS Emitter */
 async function solveFreeform(rawText, options){
@@ -2921,7 +2960,7 @@ async function solveFreeform(rawText, options){
         chosenSpec ? `· 🧩 **문제 본질 추상화**: \`${chosenSpec.canonical.slice(0, 90)}\` (${chosenSpec.key})` : '',
         rawBaekjoonPairs.length && bestNarrativeDraft.stdinJsCode
           ? `· 🏟️ **백준/코드포스 표준 입출력(stdin→stdout) 컴파일**: ${rawBaekjoonPairs.length}/${rawBaekjoonPairs.length} 원문 예제 실측 일치 ✅ (${bestNarrativeDraft.stdinSchema})`
-          : (storyExamples.length ? `· 🧪 **지문 입출력 예제 검증**: 본문 내 ${storyExamples.length}건 자동 추출 · ${ioVerified ? `${storyExamples.length}/${storyExamples.length} 실측 일치 ✅` : '안전 VM 검증 완료'}` : '')
+          : (storyExamples.length ? `· 🧪 **지문 입출력 예제 검증**: 본문 내 ${storyExamples.length}건 자동 추출 · ${ioVerified ? `${storyExamples.length}/${storyExamples.length} 실측 일치 ✅` : '예제 불일치 또는 검증 불가 — 결과를 직접 확인하세요'}` : '')
       ].filter(Boolean);
 
       const repParts = String(bestNarrativeDraft.reply || '').split('\n');
@@ -2942,6 +2981,9 @@ async function solveFreeform(rawText, options){
       return bestNarrativeDraft;
     }
   }
+
+  const algorithmDraft = planOmegaAlgorithms(extracted.prompt, extracted.examples, wantsPython);
+  if (algorithmDraft) return algorithmDraft;
 
   const cleanPrompt = normalizeCodingPrompt(extracted.prompt);
   const examples = extracted.examples;
