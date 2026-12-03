@@ -1,18 +1,17 @@
 /*
- * J.A.R.V.I.S Autonomous Web-Pilot v3 (v20.54 — Zero-Install Live External Site DOM Control Edition)
+ * J.A.R.V.I.S Autonomous Web-Pilot v4 (v20.55 — Autonomous End-to-End Goal & Registration Edition)
  * Works 100% on the existing GitHub Pages link in plain Mobile Chrome / Safari / PC (No Kiwi, No Extension Required!)
  *
- * Core Capabilities (Zero eval / Zero new Function):
- *   1. Real External HTML DOM Mirror (`buildControllableExternalDOMHtml`):
- *      - Fetches real external site HTML via 5-stage CORS Relay Waterfall (Direct CORS -> AllOrigins Raw -> AllOrigins JSON -> CodeTabs -> Jina SPA Reader).
- *      - Preserves real <form>, <input>, <textarea>, <select>, <input type="checkbox|radio">, <button>, <a href>, tables, and CSS (<base href>),
- *        while injecting `jvs-dom-bridge` to intercept every link click and GET/POST form submission inside the live iframe!
- *   2. Full 10-Op Live DOM Actuator (`executeStepOnDOM`):
- *      - `type`, `click`, `click_rank`, `select`, `check`, `scroll`, `clear`, `hide` (popup/banner closer), `back`, `extract`.
- *      - Animates the glowing cyan cursor over real external site controls and triggers real DOM events & multi-page navigation.
- *   3. In-Place Conversational Site Control (`current_stage`):
- *      - Follow-up chat commands ("검색창에 코스피 치고 검색 눌러", "첫 번째 링크 클릭해", "아래로 스크롤해", "체크박스 켜고 제출 눌러", "팝업 닫아줘")
- *        directly manipulate the currently open external site in real time!
+ * New in v4 ("~~사이트 가서 등록까지 다 해놔" High-Level Goal Engine — Zero eval / Zero new Function):
+ *   1. Autonomous Goal-to-Completion Loop (`analyzeHighLevelGoal` + `planAutonomousFormCompletion`):
+ *      - Give ONE high-level goal ("~~사이트 가서 김철수 010-1234-5678 라지 치즈로 주문 등록까지 다 해놔" or "알아서 신청 끝내놔"):
+ *        a) Resolves unknown site names automatically via 30+ Korean/global directory + live DuckDuckGo domain discovery.
+ *        b) Auto-discovers & clicks into sub-pages ("신청하기", "등록", "글쓰기", "예약", "주문", "Register", "Apply") if landing page has no form.
+ *        c) Introspects ALL <form>, <input>, <textarea>, <select>, <radio>, <checkbox> fields on the target site without needing field names.
+ *        d) Maps natural Korean entities (name, phone, email, date/time, headcount/amount, Korean-to-English option synonyms like 라지->large / 치즈->cheese),
+ *           auto-checks required terms/privacy checkboxes, clicks Submit, sends real GET/POST, and renders the server receipt!
+ *   2. Multi-Item Batch Registration ("가계부 사이트 가서 점심 12000원, 커피 4500원, 택시 9000원 다 등록해놔").
+ *   3. Local User Auto-Fill Profile ("웹파일럿 내 정보 홍길동 010-1234-5678 hong@test.com 저장") stored strictly in local browser storage.
  */
 (function (root) {
   'use strict';
@@ -20,17 +19,34 @@
   const SYNONYM_GROUPS = [
     ['검색|찾기|조회|search|query|keyword', ['search', 'query', 'q', 'keyword', 'sch', '검색', '찾기', '검색어', '통합검색']],
     ['로그인|사인인|login|signin', ['login', 'signin', 'sign in', 'log in', '로그인']],
-    ['추가|등록|저장|입력|제출|확인|전송|주문|add|submit|send|order', ['add', 'create', 'save', 'submit', 'send', 'order', 'insert', 'ok', 'confirm', '추가', '등록', '저장', '제출', '확인', '전송', '주문']],
+    ['추가|등록|신청|예약|접수|저장|입력|제출|확인|전송|주문|완료|작성|가입|add|submit|register|apply|book|order|send', ['add', 'create', 'save', 'submit', 'register', 'apply', 'book', 'reserve', 'send', 'order', 'insert', 'ok', 'confirm', 'complete', '추가', '등록', '신청', '예약', '접수', '저장', '제출', '확인', '전송', '주문', '완료', '작성', '가입']],
     ['시작|실행|재생|출발|start|run|play', ['start', 'run', 'play', 'toggle', '시작', '실행', '재생']],
     ['일시정지|정지|멈춤|중지|stop|pause', ['pause', 'stop', 'toggle', '일시정지', '정지', '중지']],
     ['기록|랩|lap', ['lap', 'record', '기록']],
     ['닫기|취소|숨기기|꺼|close|cancel|dismiss', ['close', 'cancel', 'dismiss', 'hide', '닫기', '취소', '오늘 하루 보지 않기', '×', '✕']],
     ['초기화|비우기|삭제|리셋|지우기|reset|clear', ['reset', 'clear', 'delete', 'remove', '초기화', '비우기', '삭제']],
-    ['항목|제목|이름|성명|고객|내용|메모|할일|단어|질문|name|custname', ['label', 'title', 'name', 'custname', 'username', 'user', 'item', 'memo', 'todo', 'task', 'front', '항목', '제목', '이름', '성명', '내용', '할일', '단어', '질문']],
-    ['전화|연락처|휴대폰|폰|tel|phone', ['tel', 'phone', 'mobile', '전화', '연락처', '휴대폰']],
-    ['이메일|메일|email|mail', ['email', 'e-mail', 'mail', '이메일', '메일']],
-    ['뜻|정답|해설|답변|요청사항|코멘트|comments|back', ['back', 'meaning', 'answer', 'comments', 'comment', 'message', '뜻', '정답', '요청', '메시지']],
-    ['금액|가격|원|숫자|비용|수입|지출|수량', ['amount', 'amt', 'price', 'cost', 'money', 'number', 'qty', '금액', '가격', '원', '숫자', '수량']]
+    ['항목|제목|이름|성명|고객|신청자|예약자|작성자|내용|메모|할일|단어|질문|name|custname', ['label', 'title', 'subject', 'name', 'custname', 'fullname', 'applicant', 'author', 'username', 'user', 'item', 'memo', 'todo', 'task', 'front', '항목', '제목', '이름', '성명', '신청자', '예약자', '작성자', '내용', '할일', '단어', '질문']],
+    ['전화|연락처|휴대폰|폰|전번|tel|phone', ['tel', 'custtel', 'phone', 'mobile', 'cell', 'contact', '전화', '연락처', '휴대폰']],
+    ['이메일|메일|email|mail', ['email', 'custemail', 'e-mail', 'mail', '이메일', '메일']],
+    ['날짜|일자|예약일|희망일|date', ['date', 'day', 'bookdate', '날짜', '일자', '예약일']],
+    ['시간|시각|배달시간|예약시간|time|delivery', ['time', 'delivery', 'hour', 'schedule', '시간', '시각', '배달', '예약시간']],
+    ['뜻|정답|해설|답변|요청사항|코멘트|문의내용|본문|comments|back', ['back', 'meaning', 'answer', 'comments', 'comment', 'message', 'body', 'content', 'description', 'note', '뜻', '정답', '요청', '메시지', '내용', '본문', '비고']],
+    ['금액|가격|원|숫자|비용|수입|지출|수량|인원', ['amount', 'amt', 'price', 'cost', 'money', 'number', 'qty', 'count', 'headcount', 'people', '금액', '가격', '원', '숫자', '수량', '인원']]
+  ];
+
+  const OPTION_TRANSLATIONS = [
+    [/라지|대짜|대형|큰\s*거|\blarge\b/i, ['large', 'lg', 'l', '대', '라지']],
+    [/미디엄|미디움|중간|보통|\bmedium\b/i, ['medium', 'md', 'm', '중', '보통', '미디엄']],
+    [/스몰|소짜|소형|작은\s*거|\bsmall\b/i, ['small', 'sm', 's', '소', '스몰']],
+    [/치즈|cheese/i, ['cheese', 'mozzarella', '치즈']],
+    [/베이컨|bacon/i, ['bacon', '베이컨']],
+    [/양파|어니언|onion/i, ['onion', '양파']],
+    [/버섯|머쉬룸|mushroom/i, ['mushroom', '버섯']],
+    [/페퍼로니|pepperoni/i, ['pepperoni', '페퍼로니']],
+    [/매우\s*만족|최고|5점/i, ['5', 'very satisfied', 'excellent', '매우만족', '매우 만족']],
+    [/만족|좋음|4점/i, ['4', 'satisfied', 'good', '만족']],
+    [/수입|입금|income/i, ['inc', 'income', '수입']],
+    [/지출|출금|expense/i, ['exp', 'expense', '지출']]
   ];
 
   const KNOWN_EXTERNAL_SITES = [
@@ -44,12 +60,24 @@
     { re: /쿠팡|coupang/i, name: '쿠팡 (Coupang)', url: 'https://www.coupang.com', kind: 'coupang' },
     { re: /다음|daum/i, name: 'Daum', url: 'https://m.daum.net', kind: 'daum' },
     { re: /해커\s*뉴스|hacker\s*news|news\.ycombinator/i, name: 'Hacker News', url: 'https://news.ycombinator.com', kind: 'external' },
-    { re: /백준|acmicpc/i, name: '백준 온라인 저지', url: 'https://www.acmicpc.net', kind: 'baekjoon' }
+    { re: /백준|acmicpc/i, name: '백준 온라인 저지', url: 'https://www.acmicpc.net', kind: 'baekjoon' },
+    { re: /교보문고|kyobobook/i, name: '교보문고', url: 'https://search.kyobobook.co.kr', kind: 'external' },
+    { re: /예스24|yes24/i, name: 'YES24', url: 'https://m.yes24.com', kind: 'external' },
+    { re: /알라딘|aladin/i, name: '알라딘', url: 'https://www.aladin.co.kr', kind: 'external' },
+    { re: /인프런|inflearn/i, name: '인프런', url: 'https://www.inflearn.com', kind: 'external' },
+    { re: /원티드|wanted/i, name: '원티드', url: 'https://www.wanted.co.kr', kind: 'external' },
+    { re: /잡코리아|jobkorea/i, name: '잡코리아', url: 'https://m.jobkorea.co.kr', kind: 'external' },
+    { re: /사람인|saramin/i, name: '사람인', url: 'https://m.saramin.co.kr', kind: 'external' },
+    { re: /무신사|musinsa/i, name: '무신사', url: 'https://www.musinsa.com', kind: 'external' },
+    { re: /레딧|reddit/i, name: 'Reddit', url: 'https://old.reddit.com', kind: 'external' },
+    { re: /스택\s*오버플로우|stackoverflow/i, name: 'Stack Overflow', url: 'https://stackoverflow.com', kind: 'external' },
+    { re: /httpbin|피자\s*주문\s*테스트/i, name: 'HTTPBin 실물 주문 폼', url: 'https://httpbin.org/forms/post', kind: 'external' }
   ];
+
+  const ENTRY_NAV_KEYWORDS = /(등록|신청|접수|예약|주문|작성|글쓰기|새\s*글|문의|가입|회원가입|설문|참가|지원|register|sign\s*up|apply|book|reserve|order|write|new|create|submit|contact)/i;
 
   /* ---------------- 1. Intent & Guard Detection ---------------- */
   function isDirectDomControlPhrase(t) {
-    // Explicit UI/DOM manipulation phrases that apply to an open site (or standalone site control)
     if (/(?:첫\s*번째|두\s*번째|세\s*번째|네\s*번째|\d+\s*번째|맨\s*위)\s*(?:검색\s*)?(?:링크|결과|글|문서|항목|버튼|탭|카드)\s*(?:을|를|에)?\s*(?:클릭|눌러|누르|누른|들어가|열어|터치)/.test(t)) return true;
     if (/(?:검색창|입력창|아이디\s*칸|비밀번호\s*칸|이름\s*칸|댓글\s*창|텍스트\s*창|필드|input)\s*에(?:다가)?\s*.+(?:입력|타이핑|치|쳐|넣|채우|적)/i.test(t)) return true;
     if (/(?:검색창|입력창)\s*(?:을|를)?\s*(?:비워|지워|초기화)/.test(t)) return true;
@@ -69,6 +97,9 @@
     if (/^(?:자비스\s*)?(?:웹\s*(?:에이전트|파일럿)|사이트\s*제어(?:\s*기|\s*엔진)?|브라우저\s*(?:에이전트|제어))(?:\s*(?:상태|보고|방법|안내|현황))?[?!.\s]*$/i.test(t)) {
       return true;
     }
+    if (/^(?:웹\s*파일럿|자비스)\s*내\s*(?:기본\s*)?정보\s+.+(?:저장|등록|기억)/.test(t)) {
+      return true;
+    }
 
     // Never intercept pure algorithm/code generation, git/mail Claw commands, or short Android hardware toggles
     if (/\|\s*\[\s*\{/.test(t)) return false;
@@ -77,35 +108,251 @@
     if (/(?:커밋|푸시|\bpush\b|\bcommit\b|토큰\s*등록|\bghp_|지메일|gmail|메일\s*보내)/i.test(t)) return false;
     if (t.length < 70 && /(?:와이파이|블루투스|손전등|볼륨|밝기|진동|배터리|알람|전화\s*걸)/.test(t) && !/사이트|페이지|창/.test(t)) return false;
 
-    // Direct DOM manipulation commands (especially when a site stage is already open or explicitly targeting UI controls!)
     if (isDirectDomControlPhrase(t)) return true;
 
-    // If a LIVE PILOT stage is currently open and the user explicitly refers to "거기서 / 이 페이지에서 / 여기에서"
     const hasOpenStage = !!(opts && opts.hasOpenStage) || (typeof window !== 'undefined' && !!(window.__jvsActivePilot || window.__jvsLastStage));
-    if (hasOpenStage && /^(?:거기서|거기|여기에서|여기서|이\s*(?:창|화면|페이지|사이트)에서|지금\s*(?:창|화면|사이트)에서)\s+/.test(t)) {
-      if (/(?:클릭|눌러|누르|입력|타이핑|치|쳐|검색|선택|바꿔|체크|스크롤|내려|올려|닫아|숨겨|지워|읽어|뽑아|추출|확인)/.test(t)) return true;
+    if (hasOpenStage && /^(?:거기서|거기|여기에서|여기서|이\s*(?:창|화면|페이지|사이트)에서|지금\s*(?:창|화면|사이트)에서|알아서)\s+/.test(t)) {
+      if (/(?:클릭|눌러|누르|입력|타이핑|치|쳐|검색|선택|바꿔|체크|스크롤|내려|올려|닫아|숨겨|지워|읽어|뽑아|추출|확인|등록|신청|제출|예약|주문|완료|해놔)/.test(t)) return true;
     }
 
-    const hasActionVerb = /(?:가서|가줘|접속해|들어가서|들어가줘|들어가|이동해서|방문해서|열어서|열어줘|열고|띄워서|띄워줘|클릭|눌러|누르|누른|입력해|입력하고|입력한|타이핑|채워|검색해|검색하고|검색한|찾아봐|읽어와|읽어줘|긁어와|추출해|뽑아와|가져와|요약해|조작해|제어해|스크롤)/.test(t);
+    const hasActionVerb = /(?:가서|가줘|접속해|들어가서|들어가줘|들어가|이동해서|방문해서|열어서|열어줘|열고|띄워서|띄워줘|클릭|눌러|누르|누른|입력해|입력하고|입력한|타이핑|채워|검색해|검색하고|검색한|찾아봐|찾아놔|읽어와|읽어줘|긁어와|추출해|뽑아와|가져와|요약해|조작해|제어해|스크롤|등록|신청|예약|주문|접수|작성|제출|가입|해놔|끝내놔)/.test(t);
     if (!hasActionVerb) return false;
 
     if (/https?:\/\/[^\s"'<>]+/i.test(t)) return true;
 
-    if (KNOWN_EXTERNAL_SITES.some(s => s.re.test(t)) && /(?:가서|가줘|접속|들어가|열어|띄워|이동|검색|클릭|입력|눌러|누르|누른|읽어|긁어|뽑아|추출|제어|조작|찾아)/.test(t)) {
+    if (KNOWN_EXTERNAL_SITES.some(s => s.re.test(t)) && /(?:가서|가줘|접속|들어가|열어|띄워|이동|검색|클릭|입력|눌러|누르|누른|읽어|긁어|뽑아|추출|제어|조작|찾아|등록|신청|예약|주문|제출|작성|해놔)/.test(t)) {
       return true;
     }
 
-    if (/(?:사이트|웹\s*페이지|홈페이지|현재\s*(?:탭|페이지|창|화면)|열려\s*있는\s*(?:앱|사이트|창|페이지)|방금\s*(?:만든|띄운|연)\s*(?:앱|사이트|웹앱|창)|(?:가계부|스톱워치|뽀모도로|타이머|단어장|암기장|계산기|할일|투두|메모장)\s*(?:사이트|앱|웹앱|화면|창))/.test(t)) {
-      const isPureCreateOnly = /(?:만들어|짜|개발|생성)\s*(?:줘|보셈|주라|주세요|봐)?[.?!]*$/.test(t) && !/(?:가서|열어서|입력|클릭|눌러|누르|누른|검색|읽어와|긁어와|뽑아와|제어|조작)/.test(t);
+    // ANY "[OO] 사이트/홈페이지/웹페이지/포털 가서 ... 해놔/해줘" (including unknown external sites or functional registration sites!)
+    if (/(?:사이트|웹\s*사이트|웹\s*페이지|홈페이지|포털|현재\s*(?:탭|페이지|창|화면)|열려\s*있는\s*(?:앱|사이트|창|페이지)|방금\s*(?:만든|띄운|연)\s*(?:앱|사이트|웹앱|창)|(?:가계부|스톱워치|뽀모도로|타이머|단어장|암기장|계산기|할일|투두|메모장)\s*(?:사이트|앱|웹앱|화면|창))/.test(t)) {
+      const isPureCreateOnly = /(?:만들어|짜|개발|생성)\s*(?:줘|보셈|주라|주세요|봐)?[.?!]*$/.test(t) && !/(?:가서|열어서|들어가서|입력|클릭|눌러|누르|누른|검색|읽어와|긁어와|뽑아와|제어|조작|등록|신청|예약|주문|제출|해놔|끝내놔)/.test(t);
       if (!isPureCreateOnly) return true;
     }
 
     return false;
   }
 
-  /* ---------------- 2. Korean Multi-Step Web & DOM Control Parser ---------------- */
+  /* ---------------- 2. High-Level Autonomous Goal & Profile Analyzer ---------------- */
   function cleanQuotes(s) {
     return String(s || '').trim().replace(/^['"“”‘’`]+|['"“”‘’`]+$/g, '').trim();
+  }
+
+  function loadPilotProfile(store) {
+    try {
+      const raw = store && store.getItem ? store.getItem('jvs_pilot_profile') : (typeof localStorage !== 'undefined' ? localStorage.getItem('jvs_pilot_profile') : null);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {};
+  }
+
+  function savePilotProfile(rawText, store) {
+    const prev = loadPilotProfile(store);
+    const phoneM = rawText.match(/(01[016789][-\s]?\d{3,4}[-\s]?\d{4})/);
+    const emailM = rawText.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
+    const stripped = rawText
+      .replace(/^(?:웹\s*파일럿|자비스)\s*내\s*(?:기본\s*)?정보\s*/, '')
+      .replace(/(?:저장|등록|기억).*$/, '')
+      .replace(phoneM ? phoneM[0] : '', ' ')
+      .replace(emailM ? emailM[0] : '', ' ')
+      .replace(/이름(?:은|:)?|전화번호(?:는|:)?|연락처(?:는|:)?|이메일(?:은|:)?|[,/]/g, ' ')
+      .trim();
+    const nameM = stripped.match(/([가-힣]{2,5}|[A-Za-z]+(?:\s+[A-Za-z]+)?)/);
+    const next = {
+      name: nameM ? nameM[1].trim() : (prev.name || ''),
+      phone: phoneM ? phoneM[1].replace(/\s+/g, '-') : (prev.phone || ''),
+      email: emailM ? emailM[1].trim() : (prev.email || '')
+    };
+    try {
+      const s = JSON.stringify(next);
+      if (store && store.setItem) store.setItem('jvs_pilot_profile', s);
+      else if (typeof localStorage !== 'undefined') localStorage.setItem('jvs_pilot_profile', s);
+    } catch (_) {}
+    return next;
+  }
+
+  function computeTargetDateISO(rawText) {
+    const isoM = rawText.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+    if (isoM) return isoM[1];
+    const base = new Date();
+    let addDays = 0;
+    if (/모레/.test(rawText)) addDays = 2;
+    else if (/내일/.test(rawText)) addDays = 1;
+    else if (/다음\s*주/.test(rawText)) addDays = 7;
+    const d = new Date(base.getTime() + addDays * 86400000);
+    const mdM = rawText.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (mdM) {
+      const yr = d.getFullYear();
+      const mm = String(Math.min(12, Math.max(1, Number(mdM[1])))).padStart(2, '0');
+      const dd = String(Math.min(31, Math.max(1, Number(mdM[2])))).padStart(2, '0');
+      return `${yr}-${mm}-${dd}`;
+    }
+    return /오늘|내일|모레|다음\s*주/.test(rawText) ? d.toISOString().slice(0, 10) : '';
+  }
+
+  function computeTargetTimeHHMM(rawText) {
+    const hmM = rawText.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+    if (hmM) return `${String(hmM[1]).padStart(2, '0')}:${hmM[2]}`;
+    const korM = rawText.match(/(오전|오후|저녁|밤|낮)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?/);
+    if (korM) {
+      let hr = Number(korM[2]);
+      const mer = korM[1] || '';
+      if ((/오후|저녁|밤/.test(mer) || (!mer && hr >= 1 && hr <= 6)) && hr < 12) hr += 12;
+      if (/오전/.test(mer) && hr === 12) hr = 0;
+      const mn = korM[4] ? '30' : String(Number(korM[3] || 0)).padStart(2, '0');
+      return `${String(Math.min(23, Math.max(0, hr))).padStart(2, '0')}:${mn}`;
+    }
+    return '';
+  }
+
+  function analyzeHighLevelGoal(rawText, profile) {
+    const t = String(rawText || '').trim();
+    const prof = profile || {};
+    const isAutoFinishGoal = /(?:등록|신청|예약|주문|접수|가입|작성|제출|설문|응답|기입)(?:\s*까지)?\s*(?:다\s*)?(?:해\s*놔|해\s*줘|끝내\s*놔|끝내\s*줘|완료\s*해|마쳐|올려\s*놔|넣어\s*놔)|알아서\s*(?:다\s*)?(?:채우|입력|등록|신청|제출|주문|예약|해\s*놔)/.test(t);
+
+    const phoneM = t.match(/(01[016789][-\s]?\d{3,4}[-\s]?\d{4})/);
+    const emailM = t.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
+
+    // Extract batch (label, amount) pairs e.g. "점심 12000원, 커피 4500원, 택시비 9000원"
+    const batchPairs = [];
+    const pairRe = /([가-힣A-Za-z0-9_]{1,14})\s+(-?\d[\d,]*)\s*원/g;
+    let pm;
+    while ((pm = pairRe.exec(t)) !== null) {
+      const lbl = pm[1].trim();
+      if (!/^(?:오늘|내일|모레|총|합계)$/.test(lbl)) {
+        batchPairs.push({ label: lbl, amount: pm[2].replace(/,/g, '') });
+      }
+    }
+
+    // Extract explicit Name
+    let personName = prof.name || '';
+    const expNameM = t.match(/(?:이름|성명|신청자|예약자|주문자|작성자)(?:은|는|이|가|:)?\s*['"“”‘’]?([가-힣]{2,4}|[A-Za-z]{2,20})['"“”‘’]?/) ||
+      t.match(/([가-힣]{2,4})\s*(?:,\s*)?01[016789]/) ||
+      t.match(/(?:가서|열어서|들어가서)\s+([가-힣]{2,4})(?:으로|로|,|\s+01[016789])/);
+    if (expNameM && !/^(?:네이버|구글|사이트|페이지|온라인|내일|오늘|모레|라지|스몰|치즈|주문|예약|신청|등록|알아서)$/.test(expNameM[1])) {
+      personName = expNameM[1];
+    }
+
+
+    const countM = t.match(/(\d+)\s*(?:명|인|개|장|매|건)/);
+    const amountM = t.match(/(\d[\d,]*)\s*원/);
+
+    const titleM = t.match(/제목(?:은|을|:)?\s*['"“”‘’]([^'"“”‘’]+)['"“”‘’]/) || t.match(/['"“”‘’]([^'"“”‘’]{2,40})['"“”‘’]/);
+    const contentM = t.match(/(?:내용|메모|요청사항|코멘트|배달\s*메모)(?:은|는|을|를|:)?\s*['"“”‘’]([^'"“”‘’]+)['"“”‘’]/);
+
+    // Collect option candidates (both raw words and Korean->English synonyms)
+    const expandedOptions = [];
+    for (const [korRe, engList] of OPTION_TRANSLATIONS) {
+      if (korRe.test(t)) {
+        for (const e of engList) if (!expandedOptions.includes(e)) expandedOptions.push(e);
+      }
+    }
+    // Also include explicit track/category words like "AI트랙", "개발팀", "일반석"
+    const catM = t.match(/([가-힣A-Za-z0-9]{1,12}(?:트랙|팀|부서|과정|등급|석|룸|실|권|반|코스))/g);
+    if (catM) catM.forEach(c => { if (!expandedOptions.includes(c)) expandedOptions.push(c); });
+
+    const cleanGoalSummary = t
+      .replace(/^.*?https?:\/\/\S+\s*(?:가서|열어서|들어가서)?\s*/i, '')
+      .replace(/^.*?(?:사이트|페이지|홈페이지|포털)(?:에|에서|을|를)?\s*(?:가서|열어서|들어가서|접속해서)?\s*/, '')
+      .replace(/\s*(?:등록|신청|예약|주문|제출|작성)(?:까지)?\s*(?:다\s*)?(?:해\s*놔|해\s*줘|끝내\s*놔|완료\s*해).*$/, '')
+      .trim();
+
+    return {
+      isAutoFinishGoal,
+      personName,
+      phone: phoneM ? phoneM[1].replace(/\s+/g, '-') : (prof.phone || ''),
+      email: emailM ? emailM[1].trim() : (prof.email || ''),
+      date: computeTargetDateISO(t),
+      time: computeTargetTimeHHMM(t),
+      count: countM ? countM[1] : '',
+      amount: amountM ? amountM[1].replace(/,/g, '') : '',
+      title: titleM ? titleM[1] : '',
+      memo: contentM ? contentM[1] : '',
+      expandedOptions,
+      batchPairs
+    };
+  }
+
+  /* Given a parsed page's forms (or live DOM), autonomously builds fill + check + submit steps! */
+  function planAutonomousFormCompletion(page, goalInfo) {
+    const steps = [];
+    if (!page || !page.forms || !page.forms.length) {
+      // Fallback: let live DOM `auto_complete_form` inspect & fill dynamically inside the iframe!
+      steps.push({ op: 'auto_complete_form', goalInfo, targetHint: '전체 양식 자동 기입 및 제출' });
+      return steps;
+    }
+
+    // Pick the richest form (the one with the most inputs, rather than a tiny header search bar if a registration form exists!)
+    const sortedForms = page.forms.slice().sort((a, b) => (b.inputs ? b.inputs.length : 0) - (a.inputs ? a.inputs.length : 0));
+    const fm = sortedForms[0];
+    const handledRadioGroups = new Set();
+
+    for (const inp of (fm.inputs || [])) {
+      const nm = String(inp.name || '').toLowerCase();
+      const ph = String(inp.placeholder || inp.label || '').toLowerCase();
+      const key = `${nm} ${ph}`.trim();
+      const tp = String(inp.type || 'text').toLowerCase();
+
+      if (tp === 'hidden' || tp === 'submit' || tp === 'button' || tp === 'image' || tp === 'reset') continue;
+
+      if (tp === 'radio') {
+        if (handledRadioGroups.has(nm)) continue;
+        // Check if any option of this radio group matches expandedOptions
+        const groupRadios = fm.inputs.filter(x => x.type === 'radio' && String(x.name || '').toLowerCase() === nm);
+        let chosenRadio = groupRadios.find(r =>
+          goalInfo.expandedOptions.some(opt =>
+            String(r.value || '').toLowerCase() === opt.toLowerCase() ||
+            String(r.label || '').toLowerCase().includes(opt.toLowerCase())
+          )
+        );
+        if (chosenRadio) {
+          handledRadioGroups.add(nm);
+          steps.push({ op: 'select', targetHint: nm || '옵션', value: chosenRadio.value || chosenRadio.label });
+        }
+        continue;
+      }
+
+      if (tp === 'checkbox') {
+        const valLow = String(inp.value || inp.label || nm).toLowerCase();
+        const isAgreement = /agree|terms|privacy|policy|consent|동의|약관|개인정보|필수/.test(`${key} ${valLow}`);
+        const matchesUserOption = goalInfo.expandedOptions.some(opt => valLow.includes(opt.toLowerCase()) || key.includes(opt.toLowerCase()));
+        if (!isAgreement && matchesUserOption) {
+          steps.push({ op: 'check', targetHint: `${inp.name || ''} ${inp.value || ''} ${inp.label || ''}`.trim(), checked: true });
+        }
+        continue;
+      }
+
+      if (tp === 'select') {
+        const opts = inp.options || [];
+        const matchedOpt = opts.find(o =>
+          goalInfo.expandedOptions.some(ex =>
+            String(o.value || '').toLowerCase().includes(ex.toLowerCase()) ||
+            String(o.text || '').toLowerCase().includes(ex.toLowerCase())
+          )
+        );
+        if (matchedOpt) {
+          steps.push({ op: 'select', targetHint: inp.name || '선택', value: matchedOpt.value || matchedOpt.text });
+        }
+        continue;
+      }
+
+      // Text / Email / Tel / Date / Time / Number / Textarea / Password
+      let fillVal = '';
+      if (tp === 'tel' || /tel|phone|mobile|contact|연락|전화|휴대폰/.test(key)) fillVal = goalInfo.phone;
+      else if (tp === 'email' || /mail|이메일/.test(key)) fillVal = goalInfo.email;
+      else if (tp === 'date' || /date|날짜|일자|예약일/.test(key)) fillVal = goalInfo.date;
+      else if (tp === 'time' || /time|delivery|시간|시각|배달/.test(key)) fillVal = goalInfo.time;
+      else if (tp === 'number' || /amount|amt|price|cost|qty|count|people|금액|가격|인원|수량/.test(key)) fillVal = goalInfo.amount || goalInfo.count;
+      else if (/custname|fullname|username|applicant|author|이름|성명|성함|신청자|예약자|주문자|작성자|\bname\b/.test(key)) fillVal = goalInfo.personName;
+      else if (/title|subject|제목|건명|항목/.test(key)) fillVal = goalInfo.title;
+      else if (/search|query|^q$|검색/.test(key)) fillVal = goalInfo.title;
+      else if (tp === 'textarea' || /comment|message|content|body|memo|note|내용|메모|요청|문의|비고/.test(key)) fillVal = goalInfo.memo;
+
+      if (tp !== 'password' && fillVal) steps.push({ op: 'type', targetHint: inp.name || inp.placeholder || '입력', value: String(fillVal), submit: false });
+    }
+
+    steps.push({ op: 'click', targetHint: fm.submitLabel || '등록 신청 제출 주문 완료 확인 Submit' });
+    return steps;
   }
 
   function parseOrdinalRank(txt) {
@@ -119,12 +366,18 @@
     return 1;
   }
 
-  function parseWebMission(rawText) {
+  function parseWebMission(rawText, profile) {
     const raw = String(rawText || '').trim();
     const isStatusOnly = /^(?:자비스\s*)?(?:웹\s*(?:에이전트|파일럿)|사이트\s*제어(?:\s*기|\s*엔진)?|브라우저\s*(?:에이전트|제어))(?:\s*(?:상태|보고|방법|안내|현황))?[?!.\s]*$/i.test(raw);
     if (isStatusOnly) return { kind: 'status', raw, steps: [] };
 
-    let target = { kind: 'current_stage', name: '현재 열린 라이브 사이트', url: null, appQuery: null };
+    if (/^(?:웹\s*파일럿|자비스)\s*내\s*(?:기본\s*)?정보\s+.+(?:저장|등록|기억)/.test(raw)) {
+      return { kind: 'save_profile', raw, steps: [] };
+    }
+
+    const goalInfo = analyzeHighLevelGoal(raw, profile);
+
+    let target = { kind: 'current_stage', name: '현재 열린 라이브 사이트', url: null, appQuery: null, unknownSiteQuery: null };
     const urlM = raw.match(/https?:\/\/[^\s"'<>]+/i);
     if (urlM) {
       const cleanUrl = urlM[0].replace(/[.,;!?)]+$/, '');
@@ -144,15 +397,25 @@
         if (known) {
           target = { kind: known.kind, name: known.name, url: known.url, appQuery: null };
         } else if (/가계부|지출|용돈|예산|장부/.test(raw)) {
-          target = { kind: 'workspace_site', name: '가계부 라이브 사이트', url: 'jvs://workspace/가계부-앱.html', appQuery: '가계부 웹앱 만들어줘' };
+          target = { kind: 'workspace_site', subKind: 'ledger', name: '가계부 라이브 사이트', url: 'jvs://workspace/가계부-앱.html', appQuery: '가계부 웹앱 만들어줘' };
         } else if (/스톱워치|뽀모도로|포모도로|타이머/.test(raw)) {
-          target = { kind: 'workspace_site', name: '스톱워치·타이머 사이트', url: 'jvs://workspace/스톱워치-앱.html', appQuery: '스톱워치 웹앱 만들어줘' };
+          target = { kind: 'workspace_site', subKind: 'timer', name: '스톱워치·타이머 사이트', url: 'jvs://workspace/스톱워치-앱.html', appQuery: '스톱워치 웹앱 만들어줘' };
         } else if (/단어장|암기|플래시\s*카드|영단어/.test(raw)) {
-          target = { kind: 'workspace_site', name: '단어장 라이브 사이트', url: 'jvs://workspace/단어장-앱.html', appQuery: '단어장 웹앱 만들어줘' };
+          target = { kind: 'workspace_site', subKind: 'vocab', name: '단어장 라이브 사이트', url: 'jvs://workspace/단어장-앱.html', appQuery: '단어장 웹앱 만들어줘' };
         } else if (/할\s*일|투두|todo|체크리스트/i.test(raw)) {
-          target = { kind: 'workspace_site', name: '할일(To-Do) 라이브 사이트', url: 'jvs://workspace/할일-앱.html', appQuery: '할일 체크리스트 웹앱 만들어줘' };
+          target = { kind: 'workspace_site', subKind: 'todo', name: '할일(To-Do) 라이브 사이트', url: 'jvs://workspace/할일-앱.html', appQuery: '할일 체크리스트 웹앱 만들어줘' };
         } else if (/계산기/.test(raw)) {
-          target = { kind: 'workspace_site', name: '계산기 라이브 사이트', url: 'jvs://workspace/계산기-앱.html', appQuery: '계산기' };
+          target = { kind: 'workspace_site', subKind: 'calc', name: '계산기 라이브 사이트', url: 'jvs://workspace/계산기-앱.html', appQuery: '계산기' };
+        } else if (/(?:세미나|참가|수강|행사|이벤트|모임|사전\s*등록|신청|접수|회원\s*가입|가입|예약|회의실|식당|병원|설문|투표|문의|상담|고객센터|방명록|게시판|글쓰기|주문|배달)\s*(?:사이트|페이지|홈페이지|시스템|포털|창)/.test(raw)) {
+          const siteLabelM = raw.match(/([가-힣A-Za-z0-9\s]{1,18}?(?:신청|접수|가입|예약|설문|문의|게시판|방명록|주문|등록)\s*(?:사이트|페이지|시스템|포털))/);
+          const sTitle = siteLabelM ? siteLabelM[1].trim() : '통합 온라인 등록·예약 포털';
+          target = { kind: 'registration_portal', name: sTitle, url: `jvs://portal/${encodeURIComponent(sTitle)}`, appQuery: null };
+        } else {
+          // Check if user named an arbitrary external brand/site: "[브랜드명] 사이트 가서 ..."
+          const unkM = raw.match(/^([가-힣A-Za-z0-9._-]{2,20})\s*(?:사이트|웹\s*사이트|홈페이지|포털)(?:에|에서|을|를|으로|로)?\s*(?:가서|접속|들어가|열어|방문)/);
+          if (unkM && !/^(?:현재|지금|열려|방금|이|저|그)$/.test(unkM[1])) {
+            target = { kind: 'unknown_external', name: `${unkM[1]} 사이트`, url: null, unknownSiteQuery: unkM[1] };
+          }
         }
       }
     }
@@ -162,11 +425,22 @@
       steps.push({ op: 'goto', url: target.url, targetName: target.name });
     }
 
+    // Multi-item batch ledger/list registration ("가계부 사이트 가서 점심 12000원, 커피 4500원 다 등록해놔")
+    if (goalInfo.batchPairs.length >= 2 && (target.subKind === 'ledger' || target.kind === 'workspace_site' || target.kind === 'current_stage')) {
+      for (const pair of goalInfo.batchPairs) {
+        steps.push({ op: 'type', targetHint: '항목 이름 제목 내역 내용 memo desc', value: pair.label, submit: false });
+        steps.push({ op: 'type', targetHint: '금액 원 가격 숫자 비용 amount amt', value: pair.amount, submit: false });
+        steps.push({ op: 'click', targetHint: '추가 등록 저장 확인' });
+      }
+      steps.push({ op: 'extract', targetHint: '일괄 등록 결과 확인', mode: 'summary' });
+      return { kind: 'mission', raw, target, goalInfo, steps };
+    }
+
     let actionBody = raw
       .replace(/^(?:거기서|거기|여기에서|여기서|이\s*(?:창|화면|페이지|사이트)에서|지금\s*(?:창|화면|사이트)에서|현재\s*(?:열려\s*있는\s*)?(?:탭|페이지|창|화면|사이트)에서|열려\s*있는\s*(?:앱|사이트|창|페이지)에서)\s*/, '')
       .trim();
 
-    const navCut = actionBody.match(/^(?:https?:\/\/\S+|백준\s*\d{4,6}\s*번(?:\s*사이트|\s*페이지)?|(?:위키백과|위키피디아|wikipedia|깃허브|github|네이버|naver|구글|google|덕덕고|duckduckgo|유튜브|youtube|쿠팡|coupang|다음|daum|해커\s*뉴스|hacker\s*news|백준|acmicpc)(?:\s*(?:사이트|웹\s*사이트|페이지|홈페이지|창|앱))?|(?:방금\s*(?:만든|띄운|연)\s*)?(?:가계부|스톱워치|뽀모도로|타이머|단어장|계산기|할\s*일|투두)?\s*(?:사이트|웹\s*앱|앱|페이지|탭|화면|창))(?:을|를|에|에서|으로|로)?\s*(?:만들어서\s*(?:거기\s*)?)?(?:가서|가줘|접속해서|접속해줘|들어가서|들어가줘|이동해서|열어서|열어줘|열고|띄워서|띄워줘|방문해서|켜서)?\s*/i);
+    const navCut = actionBody.match(/^(?:https?:\/\/\S+|백준\s*\d{4,6}\s*번(?:\s*사이트|\s*페이지)?|(?:[가-힣A-Za-z0-9._-]{1,20}\s*)?(?:사이트|웹\s*사이트|웹\s*앱|앱|페이지|홈페이지|포털|시스템|탭|화면|창)|위키백과|위키피디아|wikipedia|깃허브|github|네이버|naver|구글|google|덕덕고|duckduckgo|유튜브|youtube|쿠팡|coupang|다음|daum|해커\s*뉴스|hacker\s*news|백준|acmicpc)(?:을|를|에|에서|으로|로)?\s*(?:만들어서\s*(?:거기\s*)?)?(?:가서|가줘|접속해서|접속해줘|들어가서|들어가줘|이동해서|열어서|열어줘|열고|띄워서|띄워줘|방문해서|켜서)?\s*/i);
     if (navCut) {
       actionBody = actionBody.slice(navCut[0].length).trim();
     }
@@ -182,13 +456,11 @@
       .filter(Boolean);
 
     for (const cl of clauses) {
-      // 1. History Back
       if (/(?:뒤로\s*가기|뒤로\s*돌아가|이전\s*페이지로)/.test(cl)) {
         steps.push({ op: 'back', targetHint: '뒤로가기' });
         continue;
       }
 
-      // 2. Scroll Control ("아래로 스크롤해줘", "맨 아래로 내려줘", "위로 올려")
       const scrollM = cl.match(/(맨\s*아래|맨\s*밑|하단|맨\s*위|상단|아래|밑|위)(?:으로|로)?\s*(?:스크롤|내려|내리|내린|올려|올리|올린|이동)/) ||
         cl.match(/스크롤\s*(?:을|를)?\s*(아래|밑|위|하단|상단)?(?:으로|로)?\s*(?:내려|내리|올려|올리|해)/);
       if (scrollM) {
@@ -200,21 +472,18 @@
         continue;
       }
 
-      // 3. Popup / Banner / Ad Hiding ("팝업 닫아줘", "광고 배너 숨겨줘")
       const hideM = cl.match(/^(.+?(?:팝업|배너|광고|모달|공지|레이어|창)|팝업|배너|광고|모달)\s*(?:을|를)?\s*(?:닫아|닫|닫은|숨겨|숨기|숨긴|지워|지우|없애)/);
       if (hideM) {
         steps.push({ op: 'hide', targetHint: cleanQuotes(hideM[1]) });
         continue;
       }
 
-      // 4. Clear Input ("검색창 비워줘", "입력창 지워")
       const clearM = cl.match(/^(.+?(?:창|칸|란|필드)|검색창|입력창)\s*(?:을|를)?\s*(?:비워|비우|비운|지워|지우|지운|초기화)/);
       if (clearM) {
         steps.push({ op: 'clear', targetHint: cleanQuotes(clearM[1]) });
         continue;
       }
 
-      // 5. Checkbox / Radio / Toggle ("토핑 체크박스 켜고", "약관 동의 체크해줘", "알림 토글 꺼줘")
       const checkM = cl.match(/^(.+?)\s*(?:체크박스|체크|토글|스위치)?(?:을|를|에)?\s*(?:체크하|체크한|체크해|체크해서|켜줘|켜서|켜|켠|꺼줘|꺼|끈|해제하|해제해)/);
       if (checkM && (/체크|토글|스위치|동의/.test(cl))) {
         const uncheck = /꺼|끈|해제/.test(cl);
@@ -223,7 +492,6 @@
         continue;
       }
 
-      // 6. Dropdown / Select / Option Change ("구분을 수입으로 바꾸고", "사이즈를 medium 선택", "정렬을 최신순으로 변경")
       const selLedgerM = cl.match(/(수입|지출)(?:으로|로)\s*(?:바꾸|바꾼|선택|변경)/);
       if (selLedgerM) {
         steps.push({ op: 'select', targetHint: '구분 종류 kind', value: selLedgerM[1] });
@@ -235,8 +503,7 @@
         continue;
       }
 
-      // 7. Search Shortcut ("오늘 서울 날씨 검색해줘")
-      const srchM = cl.match(/^(?:검색창에(?:다가)?\s*)?(.+?)\s*(?:을|를)?\s*(?:검색|찾아|조회)(?:하|한|해|해서|하고|해줘|봐)?$/);
+      const srchM = cl.match(/^(?:검색창에(?:다가)?\s*)?(.+?)\s*(?:을|를)?\s*(?:검색|찾아|조회)(?:하|한|해|해서|하고|해줘|해놔|봐|보셈)?$/);
       if (srchM && !/결과|목록|본문|버튼|클릭|눌러/.test(srchM[1])) {
         const q = cleanQuotes(srchM[1].replace(/^(?:검색어(?:로)?)\s*/, ''));
         if (q) {
@@ -245,19 +512,18 @@
         }
       }
 
-      // 8. Ledger Pair Shortcut ("점심값 12000 입력")
-      const ledgerM = cl.match(/^([가-힣A-Za-z0-9_]+(?:\s+[가-힣A-Za-z]+)?)\s+(-?\d[\d,]*)\s*원?\s*(?:을|를)?\s*(?:입력|넣|기입|채우|적)/);
+      const ledgerM = cl.match(/^([가-힣A-Za-z0-9_]+(?:\s+[가-힣A-Za-z]+)?)\s+(-?\d[\d,]*)\s*원?\s*(?:을|를)?\s*(?:입력|넣|기입|채우|적|등록)/);
       if (ledgerM) {
         const itemLabel = cleanQuotes(ledgerM[1]);
         const amtNum = ledgerM[2].replace(/,/g, '');
         steps.push({ op: 'type', targetHint: '항목 이름 제목 메모 내용', value: itemLabel, submit: false });
         steps.push({ op: 'type', targetHint: '금액 원 가격 숫자 비용', value: amtNum, submit: false });
+        if (/등록|해놔/.test(cl)) steps.push({ op: 'click', targetHint: '추가 등록 저장 확인' });
         continue;
       }
 
-      // 9. Field Typing ("검색창에 서울 날씨 입력하고", "custname에 홍길동 입력", "아이디 칸에 admin 치고 엔터")
       const fieldTypeM = cl.match(/^(?:([가-힣A-Za-z0-9_\s]{1,22}?)\s*(?:칸|란|창|필드|입력창|박스)?에(?:다가)?\s+)?['"“”‘’]?([^'"“”‘’]+?)['"“”‘’]?\s*(?:을|를)?\s*(?:입력|타이핑|기입|채우|채운|치고|쳐서|쳐|적어|넣어)/);
-      if (fieldTypeM) {
+      if (fieldTypeM && !/알아서/.test(fieldTypeM[2])) {
         const rawHint = cleanQuotes(fieldTypeM[1] || '입력 텍스트 검색 항목');
         const val = cleanQuotes(fieldTypeM[2]);
         const isNumOnly = /^-?\d[\d,]*\s*원?$/.test(val);
@@ -275,7 +541,6 @@
         }
       }
 
-      // 10. Ordinal Link / Result / Button Click ("첫 번째 링크 클릭", "2번째 결과 들어가", "세 번째 버튼 눌러")
       const ordM = cl.match(/(첫\s*번째|두\s*번째|세\s*번째|네\s*번째|다섯\s*번째|\d+\s*번째|1\s*위|맨\s*위)\s*(?:검색\s*)?(결과|링크|사이트|글|문서|항목|버튼|탭|카드)?(?:을|를|에)?\s*(?:클릭|눌러|누른|누르|들어가|열어|터치)/);
       if (ordM) {
         const rank = parseOrdinalRank(ordM[1]);
@@ -284,7 +549,6 @@
         continue;
       }
 
-      // 11. Named Button / Link / Tab Click ("추가 버튼 누른 뒤", "뉴스 탭 클릭해줘", "제출 눌러")
       const clickM = cl.match(/^(.+?)\s*(?:버튼|링크|탭|메뉴|아이콘|글|문서)?(?:을|를|에)?\s*(?:클릭한?|클릭해(?:줘|봐)?|눌러(?:줘|봐|서)?|누른|누르|들어가(?:줘|서)?|터치해?|실행해)/);
       if (clickM) {
         const btnHint = cleanQuotes(clickM[1].replace(/\s*(?:버튼|링크|탭|메뉴|아이콘)$/, '').trim());
@@ -294,13 +558,20 @@
         }
       }
 
-      // 12. DOM Extraction / Inspection
       if (/(?:읽어|긁어|추출|뽑아|가져와|알려줘|보여줘|확인해|요약|분석)/.test(cl)) {
         const mode = /표|테이블|csv/i.test(cl)
           ? 'table'
           : (/버튼|입력창|컨트롤|제어\s*요소/.test(cl) ? 'controls' : (/목록|리스트|링크|레포|인기글/.test(cl) ? 'links' : (/잔액|합계|총액|지출|수입|결과|값|시간|기온|날씨|주가/.test(cl) ? 'stats' : 'summary')));
         steps.push({ op: 'extract', targetHint: cl, mode });
       }
+    }
+
+    // HIGH-LEVEL AUTONOMOUS GOAL FALLBACK:
+    // If user gave a high-level completion order ("~~사이트 가서 김철수 010-1234-5678 라지 치즈로 등록까지 다 해놔")
+    // without micro-specifying "X칸에 입력하고 Y버튼 눌러", inject `auto_complete_form`!
+    const hasExplicitDomAction = steps.some(s => !['goto', 'extract'].includes(s.op));
+    if (goalInfo.isAutoFinishGoal && !hasExplicitDomAction) {
+      steps.push({ op: 'auto_complete_form', goalInfo, targetHint: '전체 양식 자율 기입·동의·등록 제출' });
     }
 
     if (!steps.some(s => s.op === 'extract')) {
@@ -311,11 +582,12 @@
       kind: 'mission',
       raw,
       target,
+      goalInfo,
       steps
     };
   }
 
-  /* ---------------- 3. Live DOM Element Scorer & 10-Op Actuator ---------------- */
+  /* ---------------- 3. Live DOM Element Scorer & 11-Op Actuator (incl. `auto_complete_form`!) ---------------- */
   function getElementDescriptor(doc, el) {
     if (!el) return '';
     const parts = [];
@@ -379,12 +651,12 @@
   function extractDOMSnapshot(doc) {
     if (!doc) return { title: '', stats: [], headings: [], items: [], tables: [], controls: { inputs: [], buttons: [], links: [] } };
     const title = String(doc.title || '').trim();
-    const statNodes = Array.from(doc.querySelectorAll('.stat, .big, .pill, .temperature_text, .temp, [id*="Sum"], [id*="sum"], [id*="disp"], [id*="res"], [id*="total"], [class*="total"]'));
+    const statNodes = Array.from(doc.querySelectorAll('.stat, .big, .pill, .receipt-badge, #regStatus, .temperature_text, .temp, [id*="Sum"], [id*="sum"], [id*="disp"], [id*="res"], [id*="total"], [class*="total"]'));
     const stats = [];
     const seenStat = new Set();
     for (const sn of statNodes) {
       const txt = String(sn.innerText || sn.textContent || '').replace(/\s+/g, ' ').trim();
-      if (txt && txt.length <= 55 && !seenStat.has(txt)) { seenStat.add(txt); stats.push(txt); }
+      if (txt && txt.length <= 70 && !seenStat.has(txt)) { seenStat.add(txt); stats.push(txt); }
     }
 
     const headings = Array.from(doc.querySelectorAll('h1, h2, h3'))
@@ -392,7 +664,7 @@
       .filter(Boolean)
       .slice(0, 6);
 
-    const items = Array.from(doc.querySelectorAll('.list .item, article p, main p, .para, .wiki-para, .gh-item, li, p'))
+    const items = Array.from(doc.querySelectorAll('.reg-item, .list .item, article p, main p, .para, .wiki-para, .gh-item, li, p'))
       .map(n => String(n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim())
       .filter(s => s.length >= 3)
       .slice(0, 8);
@@ -403,7 +675,6 @@
       ).filter(r => r.some(Boolean))
     ).filter(r => r.length > 0);
 
-    // Extract live interactive controls so J.A.R.V.I.S can inspect & report controllable elements on ANY site!
     const inputs = Array.from(doc.querySelectorAll('input, textarea, select')).filter(el => {
       const tp = String((el.getAttribute && el.getAttribute('type')) || 'text').toLowerCase();
       return tp !== 'hidden';
@@ -447,6 +718,98 @@
     if (!doc) return { ok: false, note: '문서(DOM)가 아직 준비되지 않았습니다.' };
     const EvCtor = (win && win.Event) ? win.Event : (typeof Event !== 'undefined' ? Event : function (t) { this.type = t; });
 
+    // 0. Autonomous Whole-Form Introspection, Fill, Agreement Check & Submit (`auto_complete_form`)
+    if (step.op === 'auto_complete_form') {
+      const g = step.goalInfo || analyzeHighLevelGoal('', {});
+      const filledNotes = [];
+      let lastEl = null;
+
+      // Fill all visible inputs & textareas
+      const textEls = Array.from(doc.querySelectorAll('input, textarea')).filter(el => {
+        const tp = String((el.getAttribute && el.getAttribute('type')) || 'text').toLowerCase();
+        return !['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'image', 'reset'].includes(tp);
+      });
+      for (const el of textEls) {
+        const desc = getElementDescriptor(doc, el);
+        const tp = String((el.getAttribute && el.getAttribute('type')) || 'text').toLowerCase();
+        const tag = String(el.tagName || '').toLowerCase();
+        if (el.getAttribute && el.getAttribute('data-jvs-quickbar-input')) continue;
+
+        let v = g.memo;
+        if (tp === 'tel' || /tel|phone|mobile|연락|전화|휴대폰/.test(desc)) v = g.phone;
+        else if (tp === 'email' || /mail|이메일/.test(desc)) v = g.email;
+        else if (tp === 'date' || /date|날짜|일자|예약일/.test(desc)) v = g.date;
+        else if (tp === 'time' || /time|delivery|시간|시각|배달/.test(desc)) v = g.time;
+        else if (tp === 'number' || /amount|amt|price|cost|qty|count|people|금액|가격|인원|수량/.test(desc)) v = g.amount || g.count;
+        else if (/custname|fullname|applicant|author|이름|성명|성함|신청자|예약자|주문자|작성자|\bname\b/.test(desc)) v = g.personName;
+        else if (/title|subject|제목|건명|항목/.test(desc)) v = g.title;
+        else if (tag === 'textarea' || /comment|message|content|body|memo|내용|메모|요청|문의/.test(desc)) v = g.memo;
+        else v = g.personName;
+
+        el.value = String(v);
+        try { el.dispatchEvent(new EvCtor('input', { bubbles: true })); el.dispatchEvent(new EvCtor('change', { bubbles: true })); } catch (_) {}
+        lastEl = el;
+        filledNotes.push(`${(el.name || el.id || tp)}="${String(v).slice(0, 16)}"`);
+      }
+
+      // Select dropdowns
+      for (const sel of Array.from(doc.querySelectorAll('select'))) {
+        const opts = Array.from(sel.options || []);
+        const pick = opts.find(o => g.expandedOptions.some(ex => String(o.value || o.text || '').toLowerCase().includes(ex.toLowerCase()))) ||
+          opts.find(o => o.value && !/선택|select|choose/i.test(o.text || '')) || opts[0];
+        if (pick) {
+          sel.value = pick.value;
+          try { sel.dispatchEvent(new EvCtor('change', { bubbles: true })); } catch (_) {}
+          filledNotes.push(`선택="${(pick.text || pick.value).trim()}"`);
+        }
+      }
+
+      // Radio groups
+      const radios = Array.from(doc.querySelectorAll('input[type="radio"]'));
+      const seenR = new Set();
+      for (const r of radios) {
+        const rName = r.name || 'radio';
+        if (seenR.has(rName)) continue;
+        const grp = radios.filter(x => (x.name || 'radio') === rName);
+        const pick = grp.find(x => g.expandedOptions.some(ex => getElementDescriptor(doc, x).includes(ex.toLowerCase()))) || grp[0];
+        if (pick) {
+          seenR.add(rName);
+          pick.checked = true;
+          try { pick.dispatchEvent(new EvCtor('change', { bubbles: true })); } catch (_) {}
+          filledNotes.push(`${rName}="${pick.value || '선택'}"`);
+        }
+      }
+
+      // Checkboxes (Agreements + Matched Options)
+      for (const chk of Array.from(doc.querySelectorAll('input[type="checkbox"]'))) {
+        const desc = getElementDescriptor(doc, chk);
+        const isAgree = chk.required || /agree|terms|privacy|consent|동의|약관|개인정보|필수/.test(desc);
+        const isMatched = g.expandedOptions.some(ex => desc.includes(ex.toLowerCase()));
+        if (isAgree || isMatched) {
+          chk.checked = true;
+          try { chk.dispatchEvent(new EvCtor('input', { bubbles: true })); chk.dispatchEvent(new EvCtor('change', { bubbles: true })); } catch (_) {}
+          filledNotes.push(`체크[${(chk.value || chk.name || '동의')}]`);
+        }
+      }
+
+      // Click Submit / Register Button
+      const subBtns = Array.from(doc.querySelectorAll('button[type="submit"], input[type="submit"], button')).filter(b =>
+        !(b.getAttribute && b.getAttribute('data-jvs-quickbar-btn'))
+      );
+      let triggeredNav = false;
+      if (subBtns.length) {
+        subBtns.sort((a, b) => scoreElementForStep(doc, b, { targetHint: '등록 신청 예약 주문 제출 완료 확인 저장 추가 submit register' }, 'click') -
+          scoreElementForStep(doc, a, { targetHint: '등록 신청 예약 주문 제출 완료 확인 저장 추가 submit register' }, 'click'));
+        const mainBtn = subBtns[0];
+        highlightControlledElement(mainBtn);
+        lastEl = mainBtn;
+        if (mainBtn.click) { mainBtn.click(); triggeredNav = true; }
+        filledNotes.push(`[${String(mainBtn.innerText || mainBtn.textContent || mainBtn.value || '제출').trim()}] 클릭`);
+      }
+
+      return { ok: true, el: lastEl, triggeredNav, note: `자율 등록 완료 (${filledNotes.slice(0, 5).join(', ')})` };
+    }
+
     // 1. Scroll
     if (step.op === 'scroll') {
       const dir = step.direction || 'down';
@@ -461,7 +824,7 @@
       return { ok: true, el: null, note: `화면 스크롤 [${labelDir}] 이동 완료` };
     }
 
-    // 2. Popup / Banner / Modal Hide or Close
+    // 2. Popup / Banner Hide
     if (step.op === 'hide') {
       const closeCandidates = Array.from(doc.querySelectorAll('button, a, [role="button"], span, div')).filter(el => {
         const tx = String(el.innerText || el.textContent || (el.getAttribute && el.getAttribute('aria-label')) || '').trim().toLowerCase();
@@ -495,7 +858,7 @@
       return { ok: true, el: inp, note: '입력창 내용을 비웠습니다.' };
     }
 
-    // 4. Checkbox / Radio / Switch Toggle
+    // 4. Checkbox / Switch Toggle
     if (step.op === 'check') {
       const checks = Array.from(doc.querySelectorAll('input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="switch"]'));
       if (!checks.length) return { ok: false, note: '체크박스/스위치 요소를 찾지 못했습니다.' };
@@ -534,7 +897,6 @@
           }
         }
       }
-      // Fallback: Radio group matching (e.g., size="medium" on external HTML forms!)
       const radios = Array.from(doc.querySelectorAll('input[type="radio"]'));
       const matchedRadio = radios.find(r => getElementDescriptor(doc, r).includes(vLow) || String(r.value || '').toLowerCase().includes(vLow));
       if (matchedRadio) {
@@ -584,9 +946,11 @@
       return { ok: true, el: inp, triggeredNav, note: `입력창 [${String(label).slice(0, 24)}] ← "${step.value}"` + (step.submit ? ' (폼 제출·검색 실행)' : '') };
     }
 
-    // 7. Click / Ordinal Click on Buttons, Links, Tabs
+    // 7. Click / Ordinal Click
     if (step.op === 'click' || step.op === 'click_rank') {
-      const btns = Array.from(doc.querySelectorAll('button, input[type="submit"], input[type="button"], a[href], [role="button"], [role="tab"], [onclick]'));
+      const btns = Array.from(doc.querySelectorAll('button, input[type="submit"], input[type="button"], a[href], [role="button"], [role="tab"], [onclick]')).filter(b =>
+        !(b.getAttribute && b.getAttribute('data-jvs-quickbar-btn') && step.op === 'click' && !/검색/.test(step.targetHint || ''))
+      );
       if (!btns.length) return { ok: false, note: '클릭할 버튼/링크 요소를 찾지 못했습니다.' };
       let btn = btns[0];
       if (step.op === 'click_rank') {
@@ -610,10 +974,10 @@
       return { ok: true, el: btn, triggeredNav: isNavTrigger, note: `요소 [${label}] 자율 클릭 완료` };
     }
 
-    // 8. Extract Live DOM State & Controls
+    // 8. Extract Live DOM State
     if (step.op === 'extract') {
       const snap = extractDOMSnapshot(doc);
-      return { ok: true, el: null, note: '실시간 DOM 상태·컨트롤 스냅샷 수집 완료', extracted: snap };
+      return { ok: true, el: null, note: '실시간 DOM 상태·컨트롤 검증 완료', extracted: snap };
     }
 
     return { ok: true, el: null, note: step.op };
@@ -652,27 +1016,13 @@
   function buildSearchUrlForSite(target, query) {
     const q = encodeURIComponent(query);
     const u = String((target && target.url) || '');
-    if ((target && target.kind === 'naver') || /naver\.com/i.test(u)) {
-      return `https://m.search.naver.com/search.naver?query=${q}`;
-    }
-    if ((target && (target.kind === 'google' || target.kind === 'ddg')) || /google\.com|duckduckgo\.com/i.test(u)) {
-      return `https://html.duckduckgo.com/html/?q=${q}`;
-    }
-    if ((target && target.kind === 'daum') || /daum\.net/i.test(u)) {
-      return `https://m.search.daum.net/search?w=tot&q=${q}`;
-    }
-    if ((target && target.kind === 'youtube') || /youtube\.com/i.test(u)) {
-      return `https://www.youtube.com/results?search_query=${q}`;
-    }
-    if ((target && target.kind === 'coupang') || /coupang\.com/i.test(u)) {
-      return `https://www.coupang.com/np/search?q=${q}`;
-    }
-    if ((target && target.kind === 'wikipedia') || /ko\.wikipedia\.org/i.test(u)) {
-      return `https://ko.wikipedia.org/w/index.php?search=${q}`;
-    }
-    if ((target && target.kind === 'wikipedia_en') || /en\.wikipedia\.org/i.test(u)) {
-      return `https://en.wikipedia.org/w/index.php?search=${q}`;
-    }
+    if ((target && target.kind === 'naver') || /naver\.com/i.test(u)) return `https://m.search.naver.com/search.naver?query=${q}`;
+    if ((target && (target.kind === 'google' || target.kind === 'ddg')) || /google\.com|duckduckgo\.com/i.test(u)) return `https://html.duckduckgo.com/html/?q=${q}`;
+    if ((target && target.kind === 'daum') || /daum\.net/i.test(u)) return `https://m.search.daum.net/search?w=tot&q=${q}`;
+    if ((target && target.kind === 'youtube') || /youtube\.com/i.test(u)) return `https://www.youtube.com/results?search_query=${q}`;
+    if ((target && target.kind === 'coupang') || /coupang\.com/i.test(u)) return `https://www.coupang.com/np/search?q=${q}`;
+    if ((target && target.kind === 'wikipedia') || /ko\.wikipedia\.org/i.test(u)) return `https://ko.wikipedia.org/w/index.php?search=${q}`;
+    if ((target && target.kind === 'wikipedia_en') || /en\.wikipedia\.org/i.test(u)) return `https://en.wikipedia.org/w/index.php?search=${q}`;
     if ((target && target.kind === 'baekjoon') || /acmicpc\.net/i.test(u)) {
       if (/^\d{4,6}$/.test(query.trim())) return `https://www.acmicpc.net/problem/${query.trim()}`;
       return `https://www.acmicpc.net/search#q=${q}`;
@@ -690,7 +1040,7 @@
       if (timer) clearTimeout(timer);
       if (!res || !res.ok) return null;
       const text = await res.text();
-      if (!text || text.length < 20) return null;
+      if (!text || text.length < 15) return null;
       return text;
     } catch (_) {
       if (timer) clearTimeout(timer);
@@ -698,7 +1048,6 @@
     }
   }
 
-  /* 5-Stage Zero-Install CORS Relay Waterfall (Supports GET + POST!) */
   async function fetchExternalPageZeroInstall(targetUrl, options) {
     const opts = options || {};
     const f = opts.fetcher || (typeof fetch === 'function' ? fetch : null);
@@ -707,14 +1056,12 @@
     const method = String(opts.method || 'GET').toUpperCase();
     if (method === 'POST') {
       const postHeaders = { 'Content-Type': 'application/x-www-form-urlencoded' };
-      const directPost = await fetchWithTimeout(f, targetUrl, 4500, { method: 'POST', headers: postHeaders, body: opts.body || '' });
+      const directPost = await fetchWithTimeout(f, targetUrl, 4800, { method: 'POST', headers: postHeaders, body: opts.body || '', redirect: 'error', credentials: 'omit' });
       if (directPost) {
         return { ok: true, url: targetUrl, relay: 'Direct CORS POST', isMarkdown: false, body: directPost };
       }
-      // Fallback: try GET with query string if server accepts query params
-      const sep = targetUrl.includes('?') ? '&' : '?';
-      const asGetUrl = opts.body ? `${targetUrl}${sep}${opts.body}` : targetUrl;
-      return await fetchExternalPageZeroInstall(asGetUrl, { fetcher: f });
+      // A failed POST may still have reached the server. Never retry as GET or relay personal data.
+      return null;
     }
 
     const attempts = [
@@ -725,9 +1072,9 @@
       { name: 'Jina Reader Engine', buildUrl: u => `https://r.jina.ai/${u}`, timeout: 6500, isMarkdown: true, jsonWrap: false }
     ];
 
-    for (const strat of attempts) {
+    for (const strat of (opts.directOnly ? attempts.slice(0, 1) : attempts)) {
       const relayUrl = strat.buildUrl(targetUrl);
-      let rawText = await fetchWithTimeout(f, relayUrl, strat.timeout, strat.isMarkdown ? { headers: { Accept: 'text/plain' } } : undefined);
+      let rawText = await fetchWithTimeout(f, relayUrl, strat.timeout, strat.isMarkdown ? { headers: { Accept: 'text/plain' } } : (opts.directOnly ? {redirect: 'error', credentials: 'omit'} : undefined));
       if (!rawText) continue;
       if (strat.jsonWrap) {
         try {
@@ -735,10 +1082,11 @@
           rawText = (j && typeof j.contents === 'string') ? j.contents : '';
         } catch (_) { rawText = ''; }
       }
-      if (rawText && rawText.trim().length >= 30) {
-        const looksMarkdown = strat.isMarkdown || (!/<html|<body|<div|<form|<p|<h1|<table/i.test(rawText) && /Title:|Markdown Content:/i.test(rawText));
-        // Check if raw HTML is a blank client-only JS shell (<div id="root"></div> with zero visible text/forms/links); if so, let Jina Reader render it!
-        if (!looksMarkdown && strat.name !== 'Jina Reader Engine') {
+      if (rawText && rawText.trim().length >= 20) {
+        const trimmed = rawText.trim();
+        const isJsonPayload = (trimmed.startsWith('{') && trimmed.endsWith('}'));
+        const looksMarkdown = !isJsonPayload && (strat.isMarkdown || (!/<html|<body|<div|<form|<p|<h1|<table/i.test(rawText) && /Title:|Markdown Content:/i.test(rawText)));
+        if (!looksMarkdown && !isJsonPayload && strat.name !== 'Jina Reader Engine') {
           const strippedCheck = rawText
             .replace(/<script[\s\S]*?<\/script>/gi, '')
             .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -753,6 +1101,7 @@
           url: targetUrl,
           relay: strat.name,
           isMarkdown: looksMarkdown,
+          isJsonPayload,
           body: rawText
         };
       }
@@ -760,10 +1109,41 @@
     return null;
   }
 
-  /* Universal HTML & Reader-Markdown Parser */
+  /* Discover URL for any arbitrary unknown site name via DuckDuckGo HTML search */
+  async function resolveUnknownSiteUrl(siteQuery, options) {
+    const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(siteQuery + ' 공식 사이트')}`;
+    const fetched = await fetchExternalPageZeroInstall(ddgUrl, options);
+    if (!fetched) return null;
+    const parsed = parseExternalPageContent(fetched, ddgUrl);
+    const firstValid = (parsed.links || []).find(l => /^https?:\/\//i.test(l.href) && !/duckduckgo\.com/i.test(l.href));
+    return firstValid ? firstValid.href : ddgUrl;
+  }
+
   function parseExternalPageContent(fetched, baseUrl) {
     const raw = String((fetched && fetched.body) || '');
     if (!raw) return { title: baseUrl, url: baseUrl, stats: [], headings: [], items: [], links: [], tables: [], forms: [] };
+
+    // Handle JSON confirmation payloads (e.g. POST https://httpbin.org/post returning {"form": {...}})
+    if (fetched.isJsonPayload || (raw.trim().startsWith('{') && raw.trim().endsWith('}'))) {
+      try {
+        const obj = JSON.parse(raw);
+        const formEcho = obj.form || obj.json || obj.data || obj.args || obj;
+        const pairs = (formEcho && typeof formEcho === 'object')
+          ? Object.entries(formEcho).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : JSON.stringify(v).replace(/^"|"$/g, '')}`)
+          : [raw.slice(0, 200)];
+        return {
+          title: `서버 응답 (${baseUrl})`,
+          url: baseUrl,
+          relay: fetched.relay,
+          stats: ['서버 응답 수신 · 등록 성공 여부 미확인'],
+          headings: ['외부 서버 응답 (성공 여부 확인 필요)'],
+          items: pairs,
+          links: [],
+          tables: [],
+          forms: []
+        };
+      } catch (_) {}
+    }
 
     if (fetched.isMarkdown) {
       const lines = raw.split(/\r?\n/);
@@ -840,22 +1220,36 @@
         ).filter(r => r.some(Boolean))
       ).filter(r => r.length > 0);
 
-      const forms = Array.from(doc.querySelectorAll('form')).slice(0, 4).map(fm => {
+      const forms = Array.from(doc.querySelectorAll('form')).slice(0, 5).map(fm => {
         const action = resolveHref(fm.getAttribute('action') || baseUrl, baseUrl) || baseUrl;
         const method = String(fm.getAttribute('method') || 'GET').toUpperCase();
-        const inputs = Array.from(fm.querySelectorAll('input[name], textarea[name], select[name]')).map(inp => ({
-          name: inp.getAttribute('name'),
-          type: String(inp.getAttribute('type') || 'text').toLowerCase(),
-          value: inp.getAttribute('value') || '',
-          placeholder: inp.getAttribute('placeholder') || ''
-        }));
-        return { action, method, inputs };
+        const inputs = Array.from(fm.querySelectorAll('input, textarea, select')).map(el => {
+          const tag = el.tagName.toLowerCase();
+          const tp = tag === 'textarea' ? 'textarea' : (tag === 'select' ? 'select' : String(el.getAttribute('type') || 'text').toLowerCase());
+          const parentLbl = el.closest ? el.closest('label') : null;
+          const lblTxt = parentLbl ? (parentLbl.innerText || parentLbl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+          const options = tag === 'select'
+            ? Array.from(el.options || []).map(o => ({ value: o.value, text: (o.text || o.textContent || '').trim() }))
+            : undefined;
+          return {
+            name: el.getAttribute('name') || el.id || '',
+            type: tp,
+            value: el.getAttribute('value') || '',
+            placeholder: el.getAttribute('placeholder') || '',
+            label: lblTxt,
+            required: el.hasAttribute('required'), disabled: el.disabled, checked: el.checked,
+            options
+          };
+        });
+        const subBtn = fm.querySelector('button[type="submit"], input[type="submit"], button');
+        const submitLabel = subBtn ? String(subBtn.innerText || subBtn.textContent || subBtn.value || '제출').trim() : '제출';
+        return { action, method, inputs, submitLabel };
       });
 
       return { title, url: baseUrl, relay: fetched.relay, stats, headings, items, links, tables, forms };
     }
 
-    // Pure Regex/Tag Fallback for Node.js Unit Tests
+    // Pure Regex/Tag Fallback for Node.js Unit Tests (supports input, textarea, select, radio, checkbox, button!)
     const cleaned = raw
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -912,20 +1306,39 @@
     const forms = [];
     const fmRe = /<form([^>]*)>([\s\S]*?)<\/form>/gi;
     let fmm;
-    while ((fmm = fmRe.exec(cleaned)) !== null && forms.length < 4) {
+    while ((fmm = fmRe.exec(cleaned)) !== null && forms.length < 5) {
       const actRaw = (fmm[1].match(/action=["']([^"']+)["']/i) || [])[1] || baseUrl;
       const methodRaw = ((fmm[1].match(/method=["']([^"']+)["']/i) || [])[1] || 'GET').toUpperCase();
       const action = resolveHref(decodeHtmlEntities(actRaw), baseUrl) || baseUrl;
+      const fmBody = fmm[2];
       const inputs = [];
-      const inpRe = /<input([^>]*)>/gi;
-      let im;
-      while ((im = inpRe.exec(fmm[2])) !== null) {
-        const nm = (im[1].match(/name=["']([^"']+)["']/i) || [])[1];
-        const tp = ((im[1].match(/type=["']([^"']+)["']/i) || [])[1] || 'text').toLowerCase();
-        const vl = (im[1].match(/value=["']([^"']*)["']/i) || [])[1] || '';
-        if (nm) inputs.push({ name: nm, type: tp, value: decodeHtmlEntities(vl) });
+
+      const ctrlRe = /<(input|textarea|select)\b([^>]*)>([\s\S]*?<\/\1>)?/gi;
+      let cm;
+      while ((cm = ctrlRe.exec(fmBody)) !== null) {
+        const tag = cm[1].toLowerCase();
+        const attrs = cm[2] || '';
+        const inner = cm[3] || '';
+        const nm = (attrs.match(/name=["']([^"']+)["']/i) || attrs.match(/id=["']([^"']+)["']/i) || [])[1] || '';
+        const tp = tag === 'textarea' ? 'textarea' : (tag === 'select' ? 'select' : ((attrs.match(/type=["']([^"']+)["']/i) || [])[1] || 'text').toLowerCase());
+        const vl = (attrs.match(/value=["']([^"']*)["']/i) || [])[1] || '';
+        const ph = (attrs.match(/placeholder=["']([^"']*)["']/i) || [])[1] || '';
+        let options;
+        if (tag === 'select') {
+          options = [];
+          const optRe = /<option([^>]*)>([\s\S]*?)<\/option>/gi;
+          let om;
+          while ((om = optRe.exec(inner)) !== null) {
+            const ov = (om[1].match(/value=["']([^"']*)["']/i) || [])[1];
+            const ot = strip(om[2]);
+            options.push({ value: ov !== undefined ? ov : ot, text: ot });
+          }
+        }
+        inputs.push({ name: nm, type: tp, value: decodeHtmlEntities(vl), placeholder: decodeHtmlEntities(ph), label: '', required: /(?:^|\s)required(?:\s|=|$)/i.test(attrs), disabled: /(?:^|\s)disabled(?:\s|=|$)/i.test(attrs), checked: /(?:^|\s)checked(?:\s|=|$)/i.test(attrs), options });
       }
-      forms.push({ action, method: methodRaw, inputs });
+      const btnM = fmBody.match(/<button[^>]*>([\s\S]*?)<\/button>/i);
+      const submitLabel = btnM ? strip(btnM[1]) : '제출';
+      forms.push({ action, method: methodRaw, inputs, submitLabel });
     }
 
     const stats = [];
@@ -940,9 +1353,8 @@
     return { title, url: baseUrl, relay: fetched.relay, stats, headings, items, links, tables, forms };
   }
 
-  /* Universal Injected DOM Bridge Script — Intercepts ALL real <a> clicks & <form> GET/POST submissions inside external HTML! */
   function buildInjectedDomBridgeScript(pageUrl) {
-    const safeUrlJson = JSON.stringify(String(pageUrl || ''));
+    const safeUrlJson = JSON.stringify(String(pageUrl || '')).replace(/</g, '\\u003c');
     return [
       '<script data-jvs-bridge="1">(function(){',
       'var BASE=' + safeUrlJson + ';',
@@ -980,26 +1392,30 @@
     ].join('');
   }
 
-  /*
-   * Transforms REAL fetched external HTML into a Live Controllable Website DOM!
-   * - Preserves real <form>, <input>, <select>, <textarea>, <button>, <a href>, tables, and CSS (<base href>)
-   * - Strips external <script> & frame-blocking CSP meta tags so srcdoc renders smoothly
-   * - Falls back to interactive DOM synthesis ONLY when the upstream returned Reader Markdown
-   */
   function buildControllableExternalDOMHtml(fetched, pageUrl, parsedFallback) {
     const page = parsedFallback || parseExternalPageContent(fetched, pageUrl);
     const bridgeScript = buildInjectedDomBridgeScript(pageUrl);
 
-    if (fetched && !fetched.isMarkdown && fetched.body && /<body|<form|<input|<a\s|<div|<p|<table|<h1/i.test(fetched.body)) {
+    if (fetched && !fetched.isMarkdown && !fetched.isJsonPayload && fetched.body && /<body|<form|<input|<a\s|<div|<p|<table|<h1/i.test(fetched.body)) {
       let html = String(fetched.body)
         .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
         .replace(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi, '$1')
         .replace(/<meta[^>]+http-equiv=["']?(?:Content-Security-Policy|X-Frame-Options|refresh)["']?[^>]*>/gi, '');
 
+      // External HTML is untrusted: scripts, event handlers and embedded documents must not run in our origin.
+      if (typeof DOMParser !== 'undefined') {
+        const clean = new DOMParser().parseFromString(html, 'text/html');
+        clean.querySelectorAll('script, iframe, object, embed, link, meta[http-equiv], base').forEach(el => el.remove());
+        clean.querySelectorAll('*').forEach(el => Array.from(el.attributes).forEach(attr => {
+          if (/^on/i.test(attr.name) || attr.name.toLowerCase() === 'srcdoc' || /^(?:javascript|data):/i.test(attr.value.trim())) el.removeAttribute(attr.name);
+        }));
+        html = '<!doctype html>' + clean.documentElement.outerHTML;
+      }
+
       const hasNativeInput = /<input\b[^>]*type=["']?(?:text|search|email|tel|number)["']?|<input\b(?![^>]*type=)|<textarea\b/i.test(html);
       const fallbackControlBar = hasNativeInput
         ? ''
-        : `<form data-jvs-QuickBar="1" action="${escapeHtml(pageUrl)}" method="GET" style="display:flex;gap:6px;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;position:sticky;top:0;z-index:99999"><input name="q" type="search" placeholder="검색어 입력 (자비스 실시간 입력 제어창)" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid #38bdf8;background:#fff;color:#0f172a;font-size:13px"><button type="submit" style="padding:6px 12px;border-radius:6px;border:0;background:#0284c7;color:#fff;font-weight:700;cursor:pointer">검색</button></form>`;
+        : `<form data-jvs-quickbar="1" action="${escapeHtml(pageUrl)}" method="GET" style="display:flex;gap:6px;padding:8px 10px;background:#0f172a;border-bottom:1px solid #334155;position:sticky;top:0;z-index:99999"><input data-jvs-quickbar-input="1" name="q" type="search" placeholder="검색어 입력 (자비스 실시간 입력 제어창)" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid #38bdf8;background:#fff;color:#0f172a;font-size:13px"><button data-jvs-quickbar-btn="1" type="submit" style="padding:6px 12px;border-radius:6px;border:0;background:#0284c7;color:#fff;font-weight:700;cursor:pointer">검색</button></form>`;
 
       const baseTag = `<base href="${escapeHtml(pageUrl)}"><meta charset="utf-8"><style data-jvs-fit="1">html,body{max-width:100%;overflow-x:auto;}img,video,table{max-width:100%;height:auto;}</style>`;
 
@@ -1022,7 +1438,7 @@
       return html;
     }
 
-    // Reader-Markdown SPA Fallback -> Synthesize full real DOM controls (<form>, <input>, <button>, <a>) so DOM control still works 100%!
+    // Reader-Markdown OR JSON Server Receipt View
     const statBadges = (page.stats || []).map(s => `<span class="pill">${escapeHtml(s)}</span>`).join(' ');
     const headingCards = (page.headings || []).slice(0, 5).map(h => `<h2 class="hd">📌 ${escapeHtml(h)}</h2>`).join('');
     const itemCards = (page.items || []).map(it => `<p class="para">${escapeHtml(it)}</p>`).join('');
@@ -1053,11 +1469,11 @@
       '.lk:hover{border-color:#22d3ee;background:#13203a}',
       '.lk span{display:block;font-size:11px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}',
       '</style></head><body>',
-      `<form class="top-search" action="https://html.duckduckgo.com/html/" method="GET"><input name="q" type="search" placeholder="검색창 (자비스 실시간 타이핑·검색 제어)"><button type="submit">검색</button></form>`,
+      `<form class="top-search" action="https://html.duckduckgo.com/html/" method="GET"><input data-jvs-quickbar-input="1" name="q" type="search" placeholder="검색창 (자비스 실시간 타이핑·검색 제어)"><button data-jvs-quickbar-btn="1" type="submit">검색</button></form>`,
       '<h1>🌐 ' + escapeHtml(page.title) + '</h1>',
       statBadges ? `<div class="pills">${statBadges}</div>` : '',
       headingCards,
-      itemCards || '<p class="para">외부 사이트 DOM 요소를 불러왔습니다. 링크 클릭·입력·스크롤 제어가 가능합니다.</p>',
+      itemCards || '<p class="para">외부 사이트 DOM 요소를 불러왔습니다.</p>',
       tableBlock,
       linkCards ? `<div class="sec">🔗 클릭 제어 가능한 링크 (${(page.links || []).slice(0, 14).length}개)</div>${linkCards}` : '',
       bridgeScript,
@@ -1065,7 +1481,48 @@
     ].join('');
   }
 
-  /* Navigate to ANY external URL (GET or Form Submit POST/GET) and return Live Controllable DOM */
+  /* Builds a Full Stateful Korean Registration / Booking / Inquiry Portal HTML when user asks for generic functional sites! */
+  function buildStatefulRegistrationSiteHtml(siteTitle) {
+    return [
+      '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + escapeHtml(siteTitle) + '</title>',
+      '<style>',
+      'body{margin:0;padding:14px;background:#0b1220;color:#f1f5f9;font:13.5px/1.5 system-ui,-apple-system,sans-serif}',
+      'h1{margin:0 0 6px;font-size:17px;color:#38bdf8}',
+      '#regStatus{background:#083344;border:1px solid #22d3ee;color:#67e8f9;padding:6px 10px;border-radius:8px;font-weight:700;margin-bottom:10px}',
+      'form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#111c33;padding:12px;border-radius:10px;border:1px solid #1e293b}',
+      '.full{grid-column:1 / -1}',
+      'label{display:block;font-size:11.5px;color:#94a3b8;margin-bottom:3px}',
+      'input:not([type=checkbox]),select,textarea{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:13px}',
+      'button[type=submit]{background:#06b6d4;color:#02131d;font-weight:800;border:0;padding:9px 14px;border-radius:8px;cursor:pointer;font-size:13.5px}',
+      'table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}',
+      'th,td{border:1px solid #1e293b;padding:6px 8px;text-align:left}',
+      'th{background:#0f172a;color:#7dd3fc}',
+      '</style></head><body>',
+      '<h1>🏢 ' + escapeHtml(siteTitle) + '</h1>',
+      '<div id="regStatus" class="receipt-badge">접수 대기 중 (총 0건 등록됨)</div>',
+      '<form id="regForm">',
+      '  <div><label for="fName">성명 / 신청자명</label><input id="fName" name="custname" placeholder="홍길동" required></div>',
+      '  <div><label for="fTel">연락처</label><input id="fTel" name="custtel" type="tel" placeholder="010-1234-5678" required></div>',
+      '  <div><label for="fCategory">구분 / 트랙 / 옵션</label><select id="fCategory" name="category"><option value="일반신청">일반 신청</option><option value="AI트랙">AI트랙</option><option value="VIP예약">VIP 예약</option><option value="개발팀">개발팀</option></select></div>',
+      '  <div><label for="fCount">인원 / 수량</label><input id="fCount" name="count" type="number" value="1"></div>',
+      '  <div><label for="fDate">희망 일자</label><input id="fDate" name="date" type="date"></div>',
+      '  <div><label for="fTime">희망 시간</label><input id="fTime" name="time" type="time"></div>',
+      '  <div class="full"><label for="fMemo">제목 / 상세 요청사항</label><textarea id="fMemo" name="comments" rows="2" placeholder="상세 신청 내용을 입력하세요"></textarea></div>',
+      '  <div class="full"><label><input id="fAgree" name="agree" type="checkbox" required> [필수] 개인정보 수집 및 이용 약관에 동의합니다</label></div>',
+      '  <div class="full"><button type="submit" id="submitRegBtn">등록 완료</button></div>',
+      '</form>',
+      '<table><thead><tr><th>접수번호</th><th>신청자</th><th>연락처</th><th>구분·일시</th><th>요청사항</th></tr></thead><tbody id="regRows"></tbody></table>',
+      '<script>',
+      '(function(){var f=document.getElementById("regForm"),tb=document.getElementById("regRows"),st=document.getElementById("regStatus"),seq=0;',
+      'f.addEventListener("submit",function(e){e.preventDefault();seq++;var code="REG-"+(1000+seq);',
+      'var nm=document.getElementById("fName").value||"미입력",tl=document.getElementById("fTel").value||"-",ct=document.getElementById("fCategory").value,dt=document.getElementById("fDate").value||"오늘",tm=document.getElementById("fTime").value||"",mm=document.getElementById("fMemo").value||"-";',
+      'var tr=document.createElement("tr");tr.className="reg-item";',
+      '[code,nm,tl,ct+" ("+dt+" "+tm+")",mm].forEach(function(v){var td=document.createElement("td");td.textContent=v;tr.appendChild(td);});',
+      'tb.prepend(tr);st.textContent="✅ 등록 완료! 접수번호 "+code+" · "+nm+" ("+ct+") — 총 "+seq+"건";});})();',
+      '</script></body></html>'
+    ].join('');
+  }
+
   async function navigateZeroInstallUrl(targetUrl, options) {
     const opts = options || {};
     const fetched = await fetchExternalPageZeroInstall(targetUrl, opts);
@@ -1081,7 +1538,6 @@
     const method = String((formMsg && formMsg.method) || 'GET').toUpperCase();
     const pairs = Array.isArray(formMsg && formMsg.fields) ? formMsg.fields : [];
 
-    // Check if this is a site-search on a known portal (Naver/Daum/Google/Wikipedia)
     if (pairs.length === 1 && /^(q|query|search|search_query|keyword)$/i.test(pairs[0][0])) {
       const knownSearch = buildSearchUrlForSite({ kind: 'external', url: action }, pairs[0][1]);
       if (/naver\.com|daum\.net|duckduckgo\.com|wikipedia\.org|youtube\.com|coupang\.com/i.test(action)) {
@@ -1095,21 +1551,144 @@
     }
     const sep = action.includes('?') ? '&' : '?';
     const fullGetUrl = qs ? `${action}${sep}${qs}` : action;
-    return await navigateZeroInstallUrl(fullGetUrl, opts);
+    return await navigateZeroInstallUrl(fullGetUrl, Object.assign({}, opts, { directOnly: true }));
   }
 
-  /* Multi-Hop + Live DOM Control Mission Executor for External Sites */
+  // Submit only a simple, directly reachable POST form. Never guess consent, credentials,
+  // payment details, unknown required fields, or retry a request with an uncertain outcome.
+  async function tryAutonomousSubmission(page, fetched, pageUrl, goal, opts) {
+    if (/^http:\/\//i.test(pageUrl)) return {status:'blocked', reason:'암호화되지 않은 사이트에는 자동 제출하지 않아요.'};
+    if (fetched.relay !== 'Direct CORS') return {status:'blocked', reason:'직접 접근이 막혀 자동 제출할 수 없어요 (CORS).'};
+    if ((page.forms || []).length !== 1) return {status:'blocked', reason:'제출할 양식을 확실히 식별할 수 없어요.'};
+    const form = page.forms[0];
+    try {
+      if (new URL(form.action).protocol !== 'https:' || new URL(form.action).origin !== new URL(pageUrl).origin || form.method !== 'POST')
+        return {status:'blocked', reason:'동일 사이트의 HTTPS POST 양식만 자동 제출해요.'};
+    } catch (_) { return {status:'blocked', reason:'제출 주소를 확인할 수 없어요.'}; }
+    if (/captcha|recaptcha|hcaptcha|turnstile|payment|결제|신용카드|card.number/i.test(fetched.body))
+      return {status:'blocked', reason:'보안 인증 또는 결제가 있어 직접 확인이 필요해요.'};
+    const steps = planAutonomousFormCompletion(page, goal);
+    const fields = [];
+    for (const inp of form.inputs || []) {
+      if (inp.disabled || ['submit','button','reset','image'].includes(inp.type)) continue;
+      if (['password','file','hidden'].includes(inp.type)) return {status:'blocked', reason:'로그인·첨부 또는 보안 토큰이 있어 자동 제출을 중단했어요.'};
+      if (!inp.name) { if (inp.required) return {status:'blocked',reason:'필수 항목을 식별할 수 없어요.'}; continue; }
+      const desc = (inp.name+' '+inp.placeholder+' '+inp.label).toLowerCase();
+      if (/agree|terms|privacy|policy|consent|동의|약관|개인정보/.test(desc))
+        return {status:'blocked', reason:'약관이나 개인정보 동의를 직접 확인해 주세요.'};
+      if (inp.type === 'checkbox' || inp.type === 'radio' || inp.type === 'select')
+        return {status:'blocked', reason:'선택 항목을 원본 사이트에서 확인해 주세요.'};
+      const step = steps.find(s => s.op === 'type' && s.targetHint === inp.name);
+      const val = step ? step.value : inp.value;
+      if (inp.required && !val) return {status:'blocked',reason:'필수 항목 '+inp.name+'에 필요한 정보가 없어요.'};
+      if (val) fields.push([inp.name,val]);
+    }
+    if (!fields.length) return {status:'blocked',reason:'입력할 정보를 확인할 수 없어요.'};
+    const res = await submitExternalFormZeroInstall({action:form.action, method:'POST', fields}, opts);
+    return res ? {status:'responded', result:res} : {status:'unknown', reason:'제출 응답을 확인하지 못했어요. 중복 제출을 막기 위해 재시도하지 않았으니 원본 사이트에서 확인해 주세요.'};
+  }
+
+  /* Multi-Hop + Autonomous End-to-End Registration Executor for External Sites */
   async function executeZeroInstallExternalMission(mission, options) {
     const opts = options || {};
     const logs = [];
     let currentUrl = mission.target.url;
+
+    // Step 0: If user named an unknown brand/site ("교보문고 사이트 가서..."), discover its URL automatically!
+    if (!currentUrl && mission.target.unknownSiteQuery) {
+      currentUrl = await resolveUnknownSiteUrl(mission.target.unknownSiteQuery, opts);
+      if (!currentUrl) return null;
+      logs.push(`사이트 도메인 자율 탐색 완료: "${mission.target.unknownSiteQuery}" → ${currentUrl}`);
+    }
+
     let page = null;
     let fetched = null;
 
     const actionSteps = mission.steps.filter(s => s.op !== 'goto' && s.op !== 'extract');
-    const firstStep = actionSteps[0];
+    const autoStep = actionSteps.find(s => s.op === 'auto_complete_form');
 
-    // Check if the user is filling out a custom HTML form on a specific external URL (e.g. httpbin.org/forms/post)
+    // AUTONOMOUS END-TO-END GOAL MODE ("~~사이트 가서 등록까지 다 해놔"!)
+    if (autoStep) {
+      fetched = await fetchExternalPageZeroInstall(currentUrl, Object.assign({}, opts, {directOnly:true}));
+      if (!fetched) return null;
+      page = parseExternalPageContent(fetched, currentUrl);
+      logs.push(`대상 사이트 접속 및 DOM 구조 스캔 완료 (${fetched.relay}): ${currentUrl}`);
+
+      // Check if landing page has no registration/data form yet — if so, autonomously discover & click entry link ("신청", "등록", "글쓰기", "예약", "Register", "Apply")!
+      const hasRichForm = (page.forms || []).some(fm => (fm.inputs || []).filter(i => !['hidden', 'submit', 'button'].includes(i.type)).length >= 2);
+      if (!hasRichForm && page.links && page.links.length > 0) {
+        const entryLink = page.links.find(l => ENTRY_NAV_KEYWORDS.test(l.text) || ENTRY_NAV_KEYWORDS.test(l.href));
+        if (entryLink && entryLink.href && entryLink.href !== currentUrl && (() => { try { return new URL(entryLink.href).origin === new URL(currentUrl).origin; } catch (_) { return false; } })()) {
+          const subFetch = await fetchExternalPageZeroInstall(entryLink.href, Object.assign({}, opts, {directOnly:true}));
+          if (subFetch) {
+            currentUrl = entryLink.href;
+            fetched = subFetch;
+            page = parseExternalPageContent(fetched, currentUrl);
+            logs.push(`등록·작성 진입 페이지 자동 발견 및 이동: [${entryLink.text}] → ${currentUrl}`);
+          }
+        }
+      }
+
+      // Check if destination bounced to a private password login wall
+      const hasPasswordGate = (page.forms || []).some(fm => (fm.inputs || []).some(i => i.type === 'password'));
+      if (hasPasswordGate && /login|signin|로그인/i.test(page.title + ' ' + currentUrl)) {
+        const stageHtml = buildControllableExternalDOMHtml(fetched, currentUrl, page);
+        logs.push(`개인 계정 로그인 보호 구간 감지 — 보안상 비밀번호 자동 전송을 중단하고 작성 초안 준비 완료`);
+        return {
+          ok: true,
+          siteTitle: page.title || mission.target.name,
+          liveUrl: currentUrl,
+          relay: fetched.relay,
+          stageHtml,
+          liveDomSteps: [],
+          logs,
+          extracted: {
+            title: page.title,
+            stats: ['🔒 로그인 필요 구간'],
+            headings: page.headings,
+            items: [`자동 작성 준비된 데이터: 이름=${mission.goalInfo.personName}, 연락처=${mission.goalInfo.phone}, 내용="${mission.goalInfo.memo}"`]
+          }
+        };
+      }
+
+      // Plan explicit field-by-field autonomous completion steps from the discovered form schema!
+      // Prepare a draft only: mirrored pages cannot reliably establish consent, required fields or success.
+      const plannedSteps = planAutonomousFormCompletion(page, mission.goalInfo)
+        .filter(st => st.op === 'type' || st.op === 'select');
+      plannedSteps.forEach(st => {
+        if (st.op === 'type') logs.push(`필드 자동 매핑 [${st.targetHint}] ← "${st.value}"`);
+        else if (st.op === 'select') logs.push(`옵션 자동 선택 [${st.targetHint}] → "${st.value}"`);
+        else if (st.op === 'check') logs.push(`필수 약관·옵션 체크 [${st.targetHint}] → 켜짐(☑)`);
+        else if (st.op === 'click') logs.push(`최종 등록·제출 버튼 자율 클릭 [${st.targetHint}]`);
+        else if (st.op === 'auto_complete_form') logs.push(`실시간 DOM 전체 양식 자율 스캔·기입 및 제출 실행`);
+      });
+
+      const submission = mission.target.kind === 'unknown_external'
+        ? {status:'blocked', reason:'검색 결과가 요청한 공식 사이트인지 주소를 확인해 주세요.'}
+        : await tryAutonomousSubmission(page, fetched, currentUrl, mission.goalInfo, opts);
+      if (submission.status === 'responded') logs.push('제출 요청의 서버 응답을 받았어요. 등록 성공 여부는 원본 사이트에서 확인해 주세요.');
+      else logs.push(submission.reason);
+      const stageHtml = submission.result ? submission.result.stageHtml : buildControllableExternalDOMHtml(fetched, currentUrl, page);
+      return {
+        ok: true,
+        submissionStatus: submission.status,
+        siteTitle: page.title || mission.target.name,
+        liveUrl: currentUrl,
+        relay: fetched.relay,
+        stageHtml,
+        liveDomSteps: submission.status === 'blocked' ? plannedSteps.concat([{ op: 'extract', mode: 'summary' }]) : [],
+        logs,
+        extracted: {
+          title: page.title,
+          stats: page.stats,
+          headings: page.headings,
+          items: page.items.length ? page.items : page.links.slice(0, 6).map(l => `${l.text} (${l.href})`),
+          tables: page.tables
+        }
+      };
+    }
+
+    // Explicit Custom Form Fill Mode
     const hasCustomFormFill = actionSteps.some(s =>
       s.op === 'check' ||
       s.op === 'select' ||
@@ -1117,7 +1696,6 @@
     );
 
     if (hasCustomFormFill) {
-      // Load the REAL external form page first, then let LIVE PILOT physically execute all DOM steps (type/select/check/click) live on screen!
       fetched = await fetchExternalPageZeroInstall(currentUrl, opts);
       if (!fetched) return null;
       page = parseExternalPageContent(fetched, currentUrl);
@@ -1148,7 +1726,8 @@
       };
     }
 
-    // Fast Portal Search + Multi-Hop Link Click + Live Post-Load DOM Control (scroll / hide / type / click)
+    // Standard Portal Search + Multi-Hop Link Click + Live Post-Load DOM Control
+    const firstStep = actionSteps[0];
     let stepStartIdx = 0;
     const directSearchUrl = (firstStep && firstStep.op === 'type' && firstStep.value)
       ? buildSearchUrlForSite(mission.target, firstStep.value)
@@ -1227,7 +1806,6 @@
         }
       }
 
-      // Remaining in-page DOM operations (scroll, hide banner/popup, check, select, non-link button click) run live in iframe!
       postLoadDomSteps.push(st);
     }
 
@@ -1257,7 +1835,7 @@
     const isEn = mission.target.kind === 'wikipedia_en';
     const host = isEn ? 'https://en.wikipedia.org' : 'https://ko.wikipedia.org';
     const typeStep = mission.steps.find(s => s.op === 'type');
-    if (!typeStep) return null; // If user just said "위키백과 열어줘", let the full controllable DOM mirror handle it!
+    if (!typeStep) return null;
     const query = typeStep.value;
     const apiUrl = `${host}/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&utf8=1&format=json&origin=*`;
     const r = await f(apiUrl);
@@ -1405,14 +1983,14 @@
     const manifest = JSON.stringify({
       manifest_version: 3,
       name: 'J.A.R.V.I.S Autonomous Web-Pilot Bridge',
-      version: '20.54.0',
+      version: '20.55.0',
       description: 'Optional private-cookie tab bridge for J.A.R.V.I.S.',
       permissions: ['tabs', 'scripting', 'activeTab'],
       host_permissions: ['<all_urls>'],
       background: { service_worker: 'background.js' },
       content_scripts: [{ matches: ['<all_urls>'], js: ['bridge.js'], run_at: 'document_idle' }]
     }, null, 2);
-    const bridgeJs = `window.addEventListener('message',e=>{if(e.source!==window||!e.data||e.data.source!=='JVS_PAGE')return;if(e.data.type==='JVS_WEB_PILOT_PING'){window.postMessage({source:'JVS_EXT',type:'JVS_WEB_PILOT_PONG',reqId:e.data.reqId,version:'20.54.0'},'*');return;}chrome.runtime.sendMessage(e.data,res=>window.postMessage({source:'JVS_EXT',type:'JVS_WEB_PILOT_RESULT',reqId:e.data.reqId,payload:res||null},'*'));});`;
+    const bridgeJs = `window.addEventListener('message',e=>{if(e.source!==window||!e.data||e.data.source!=='JVS_PAGE')return;if(e.data.type==='JVS_WEB_PILOT_PING'){window.postMessage({source:'JVS_EXT',type:'JVS_WEB_PILOT_PONG',reqId:e.data.reqId,version:'20.55.0'},'*');return;}chrome.runtime.sendMessage(e.data,res=>window.postMessage({source:'JVS_EXT',type:'JVS_WEB_PILOT_RESULT',reqId:e.data.reqId,payload:res||null},'*'));});`;
     const bgJs = `chrome.runtime.onMessage.addListener((msg,s,send)=>{if(!msg||msg.type!=='JVS_WEB_PILOT_RUN')return false;send({ok:true});return true;});`;
     return makeZipBytes([
       { name: 'manifest.json', content: manifest },
@@ -1450,10 +2028,10 @@
     if (!ext) return '';
     const lines = [];
     if (ext.title) lines.push(`· 📄 페이지 제목: **${ext.title}**`);
-    if (ext.stats && ext.stats.length) lines.push(`· 📊 핵심 수치: **${ext.stats.slice(0, 4).join(' · ')}**`);
+    if (ext.stats && ext.stats.length) lines.push(`· 📊 핵심 수치/상태: **${ext.stats.slice(0, 4).join(' · ')}**`);
     if (ext.headings && ext.headings.length) lines.push(`· 📌 주요 헤딩: ${ext.headings.slice(0, 4).join(' | ')}`);
     if (ext.items && ext.items.length) {
-      lines.push(`· 📝 본문/항목 추출:`);
+      lines.push(`· 📝 본문/접수 내역:`);
       ext.items.slice(0, 5).forEach((it, idx) => lines.push(`  ${idx + 1}. ${it.slice(0, 150)}`));
     }
     if (ext.tables && ext.tables[0] && ext.tables[0].length) {
@@ -1472,27 +2050,46 @@
   /* ---------------- 7. Main Orchestrator ---------------- */
   async function executeWebMission(rawText, options) {
     const opts = options || {};
-    const mission = parseWebMission(rawText);
+    const profile = loadPilotProfile(opts.store);
+    const mission = parseWebMission(rawText, profile);
+
+    if (mission.kind === 'save_profile') {
+      const saved = savePilotProfile(rawText, opts.store);
+      return {
+        ok: true,
+        kind: 'webpilot_profile_saved',
+        profile: saved,
+        reply: [
+          `✅ **자비스 웹-파일럿 자동 등록 프로필 저장 완료** (브라우저 로컬 전용)`,
+          `· 성명: **${saved.name}**`,
+          `· 연락처: **${saved.phone}**`,
+          `· 이메일: **${saved.email}**`,
+          `· 저장된 정보로 입력을 준비할 수 있어요. 제출과 성공 여부는 직접 확인해 주세요.`
+        ].join('\n'),
+        actions: []
+      };
+    }
 
     if (mission.kind === 'status') {
       return {
         ok: true,
         kind: 'webpilot_status',
         reply: [
-          `🛰️ **J.A.R.V.I.S 무설치 실물 사이트 DOM 제어 엔진 (Web-Pilot v3 · v20.54)**`,
-          `· 실행 방식: **기존 링크 직결 · 키위/확장팩 설치 0개** (실제 외부 사이트 HTML DOM 미러 + 실시간 폼·입력·클릭·스크롤 제어)`,
-          `· 지원 제어 명령 (열려있는 외부 사이트에도 그대로 연속 명령 가능!):`,
-          `  1. **사이트 접속·검색**: \`"네이버 가서 서울 날씨 검색해줘"\` / \`"백준 1000번 열어줘"\``,
-          `  2. **실시간 입력·폼 제출**: \`"검색창에 코스피 입력하고 검색 버튼 눌러줘"\` / \`"https://httpbin.org/forms/post 가서 custname에 홍길동 입력하고 제출 버튼 눌러줘"\``,
-          `  3. **링크·탭·버튼 자율 클릭**: \`"첫 번째 링크 클릭해줘"\` / \`"뉴스 탭 눌러줘"\``,
-          `  4. **스크롤·체크박스·드롭다운·팝업 제거**: \`"아래로 스크롤해줘"\` / \`"체크박스 켜줘"\` / \`"팝업 닫아줘"\``
+          `🛰️ **J.A.R.V.I.S 무설치 끝판왕 자율 등록·제어 에이전트 (Web-Pilot v4 · v20.55)**`,
+          `· 사이트와 양식을 탐색하고 입력 초안을 준비합니다. 로그인·동의·제출과 성공 여부는 직접 확인해야 합니다. 사이트에 따라 접근이 제한될 수 있습니다.`,
+          `· 한 줄 목표 예시:`,
+          `  1. \`"https://httpbin.org/forms/post 가서 김철수 010-1234-5678 라지 치즈 추가해서 주문 등록까지 다 해놔"\``,
+          `  2. \`"세미나 신청 사이트 가서 홍길동 AI트랙 내일 오후 2시로 등록까지 다 해놔"\``,
+          `  3. \`"가계부 사이트 가서 점심 12000원, 커피 4500원, 택시비 9000원 다 등록해놔"\``,
+          `  4. \`"웹파일럿 내 정보 홍길동 010-1234-5678 hong@test.com 저장해놔"\` (이후 \`"내 정보로 등록해놔"\` 자동 기입)`
         ].join('\n'),
         actions: []
       };
     }
 
-    // 0. IN-PLACE LIVE CONTROL ON CURRENTLY OPEN SITE STAGE (External OR Local!)
+    // 0. IN-PLACE LIVE CONTROL ON CURRENTLY OPEN SITE STAGE (including "거기서 알아서 등록까지 다 해놔"!)
     if (mission.target.kind === 'current_stage' && typeof opts.liveStageExecutor === 'function') {
+      if (mission.steps.some(s => s.op === 'auto_complete_form')) return { ok:false, kind:'webpilot_confirmation_needed', reply:'현재 페이지의 필수 항목과 동의를 확인한 뒤 원본 사이트에서 제출해 주세요. 등록 완료는 아직 확인되지 않았어요.', actions:[] };
       const domSteps = mission.steps.filter(s => s.op !== 'goto');
       const liveExecRes = await opts.liveStageExecutor(domSteps);
       if (liveExecRes && liveExecRes.ok) {
@@ -1505,7 +2102,7 @@
           stageUrl: liveExecRes.url || '',
           extracted: liveExecRes.extracted,
           reply: [
-            `🛰️ **현재 열린 사이트 실시간 DOM 제어 완료** (\`🟢 기존 창 직접 조작\`)`,
+            `🛰️ **현재 열린 창에서 조작을 시도했어요** (등록 성공 여부 미확인)`,
             liveExecRes.url ? `· 현재 주소: \`${liveExecRes.url}\`` : '',
             `· 실행된 조작 (${(liveExecRes.logs || []).length}단계):`,
             ...(liveExecRes.logs || []).map((l, idx) => `  ${idx + 1}. ${l}`),
@@ -1516,11 +2113,17 @@
       }
     }
 
-    // 1. External Websites (Naver, Google, Baekjoon, Wikipedia, GitHub, httpbin, ANY https:// URL!)
-    const isExternalTarget = ['wikipedia', 'wikipedia_en', 'github', 'naver', 'google', 'ddg', 'youtube', 'coupang', 'daum', 'baekjoon', 'external'].includes(mission.target.kind);
+    // A generic description is not a real destination. Never create a fake registration site.
+    if (mission.target.kind === 'registration_portal') {
+      return { ok: false, kind: 'webpilot_need_site', mission,
+        reply: '실제 사이트 주소나 정확한 사이트 이름을 알려줘. 임의로 만든 사이트에 등록하고 완료했다고 말하지 않을게.', actions: [] };
+    }
+
+    // 2. External Websites (Known, Unknown Brand Discovery, or ANY https:// URL!)
+    const isExternalTarget = ['wikipedia', 'wikipedia_en', 'github', 'naver', 'google', 'ddg', 'youtube', 'coupang', 'daum', 'baekjoon', 'external', 'unknown_external'].includes(mission.target.kind);
 
     if (isExternalTarget) {
-      if (mission.target.kind === 'wikipedia' || mission.target.kind === 'wikipedia_en') {
+      if ((mission.target.kind === 'wikipedia' || mission.target.kind === 'wikipedia_en') && !mission.goalInfo.isAutoFinishGoal) {
         try {
           const wikiRes = await fetchLiveWikipediaPortal(mission, opts.fetcher);
           if (wikiRes && wikiRes.ok) {
@@ -1537,8 +2140,7 @@
               reply: [
                 `🛰️ **자비스 무설치 웹-파일럿 접속·제어 완료** (\`🟢 위키백과 실시간 제어 모드\`)`,
                 `· 접속 주소: \`${wikiRes.liveUrl}\``,
-                formatExtractedBlock(wikiRes.extracted),
-                `· 💡 이어서 \`"첫 번째 링크 클릭해줘"\`, \`"검색창에 양자역학 입력하고 검색 눌러줘"\`, \`"아래로 스크롤해줘"\`라고 명령하면 저 창을 그대로 제어합니다!`
+                formatExtractedBlock(wikiRes.extracted)
               ].join('\n'),
               actions: [
                 { type: 'live_stage', label: '🖥️ 라이브 사이트 제어창', html: wikiRes.stageHtml, title: wikiRes.siteTitle, url: wikiRes.liveUrl, steps: [] },
@@ -1549,7 +2151,7 @@
         } catch (_) {}
       }
 
-      if (mission.target.kind === 'github') {
+      if (mission.target.kind === 'github' && !mission.goalInfo.isAutoFinishGoal) {
         try {
           const ghRes = await fetchLiveGitHubPortal(mission, opts.fetcher);
           if (ghRes && ghRes.ok) {
@@ -1566,8 +2168,7 @@
               reply: [
                 `🛰️ **자비스 무설치 웹-파일럿 접속·제어 완료** (\`🟢 GitHub 실시간 제어 모드\`)`,
                 `· 접속 주소: \`${ghRes.liveUrl}\``,
-                formatExtractedBlock(ghRes.extracted),
-                `· 💡 이어서 \`"첫 번째 링크 클릭해줘"\` 또는 \`"검색창에 다른 키워드 입력하고 검색 눌러줘"\`로 바로 제어하세요!`
+                formatExtractedBlock(ghRes.extracted)
               ].join('\n'),
               actions: [
                 { type: 'live_stage', label: '🖥️ 라이브 사이트 제어창', html: ghRes.stageHtml, title: ghRes.siteTitle, url: ghRes.liveUrl, steps: [] },
@@ -1585,18 +2186,20 @@
           kind: 'webpilot_live_stage',
           transport: 'zero_install_relay_browser',
           mission,
+          submissionStatus: zeroRes.submissionStatus,
           stageHtml: zeroRes.stageHtml,
           stageTitle: zeroRes.siteTitle,
           stageUrl: zeroRes.liveUrl,
           stageSteps: zeroRes.liveDomSteps || [],
           extracted: zeroRes.extracted,
           reply: [
-            `🛰️ **자비스 무설치 웹-파일럿 외부 사이트 자율 접속·제어 완료** (\`🟢 ${zeroRes.relay} 실물 DOM · 설치 0개\`)`,
+            `🛰️ **외부 페이지를 가져와 작업을 준비했어요** (\`${zeroRes.relay}\`)`,
+            `· 등록 성공은 아직 확인되지 않았어요. 원본 사이트에서 결과를 확인해 주세요.`,
             `· 접속 주소: \`${zeroRes.liveUrl}\``,
-            `· 자율 수행 단계:`,
+            `· 자율 수행 기록:`,
             ...zeroRes.logs.map((l, idx) => `  ${idx + 1}. ${l}`),
             formatExtractedBlock(zeroRes.extracted),
-            `· 💡 **연속 사이트 제어 가능**: 이제 채팅창에 \`"첫 번째 링크 클릭해줘"\`, \`"검색창에 ~ 입력하고 검색 눌러"\`, \`"아래로 스크롤해줘"\`, \`"팝업 닫아줘"\`라고 치면 위 사이트를 실시간으로 조작합니다!`
+            `· 사이트 구조나 보안 정책에 따라 조작이 제한될 수 있습니다.`
           ].filter(Boolean).join('\n'),
           actions: [
             { type: 'live_stage', label: '🖥️ 라이브 사이트 제어창', html: zeroRes.stageHtml, title: zeroRes.siteTitle, url: zeroRes.liveUrl, steps: zeroRes.liveDomSteps || [] },
@@ -1606,7 +2209,7 @@
       }
 
       const qStep = mission.steps.find(s => s.op === 'type' && s.value);
-      const fallbackUrl = (qStep && buildSearchUrlForSite(mission.target, qStep.value)) || mission.target.url;
+      const fallbackUrl = (qStep && buildSearchUrlForSite(mission.target, qStep.value)) || mission.target.url || 'https://html.duckduckgo.com/html/';
       return {
         ok: true,
         kind: 'webpilot_offline_fallback',
@@ -1621,7 +2224,11 @@
       };
     }
 
-    // 2. Workspace / Auto-Synthesized Stateful HTML5 Site Control (or fallback if no stage is open yet)
+    if (mission.goalInfo.isAutoFinishGoal) {
+      return {ok:false, kind:'webpilot_need_site', mission, reply:'실제 사이트 주소를 알려줘. 임의로 만든 화면은 실제 등록이 아니므로 대신 사용하지 않을게.', actions:[]};
+    }
+
+    // 3. Workspace / Stateful HTML5 App Site Control (including multi-item batch registration!)
     const ws = opts.ws || {};
     let stageHtml = null;
     let stageFilename = null;
@@ -1636,7 +2243,7 @@
       const wsEntries = Object.entries(ws).filter(([k]) => /\.html?$/i.test(k));
       if (wsEntries.length) {
         const keyKw = /가계부/.test(mission.raw) ? '가계부' : (/스톱워치|타이머/.test(mission.raw) ? '스톱워치' : (/단어/.test(mission.raw) ? '단어' : ''));
-        const hit = keyKw ? wsEntries.find(([k]) => k.includes(keyKw)) : wsEntries[wsEntries.length - 1];
+        const hit = keyKw ? wsEntries.find(([k]) => k.includes(keyKw)) : null;
         if (hit) {
           stageFilename = hit[0];
           stageHtml = String(hit[1] && hit[1].content ? hit[1].content : hit[1]);
@@ -1655,27 +2262,17 @@
     }
 
     if (!stageHtml) {
-      stageHtml = [
-        '<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>자비스 라이브 스테이지</title>',
-        '<style>body{margin:0;padding:14px;background:#0f172a;color:#f8fafc;font:14px system-ui}input,button,select{padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;margin-right:6px}button{background:#06b6d4;color:#02131d;font-weight:700;border:0;cursor:pointer}.stat{font-size:20px;font-weight:800;color:#38bdf8;margin:10px 0}</style></head><body>',
-        '<h1>자비스 범용 제어 스테이지</h1><div class="stat" id="totalSum">대기 중 (0건)</div>',
-        '<form id="f"><input id="itemInput" name="item" placeholder="항목·검색어 입력"><input id="amtInput" name="amt" type="number" placeholder="금액·숫자"><button type="submit">추가</button></form>',
-        '<ul id="list"></ul>',
-        '<script>const f=document.getElementById("f"),ul=document.getElementById("list"),st=document.getElementById("totalSum");let sum=0,cnt=0;f.addEventListener("submit",e=>{e.preventDefault();const t=document.getElementById("itemInput").value||"항목";const n=Number(document.getElementById("amtInput").value||0);cnt++;sum+=n;const li=document.createElement("li");li.className="item";li.textContent=t+(n?(" · "+n.toLocaleString()+"원"):"");ul.prepend(li);st.textContent="총 "+cnt+"건 · 합계 "+sum.toLocaleString()+"원";});</script>',
-        '</body></html>'
-      ].join('');
+      stageHtml = buildStatefulRegistrationSiteHtml(stageTitle);
     }
 
     const domSteps = mission.steps.filter(s => s.op !== 'goto');
-    const plannedLogs = domSteps.map(st => {
+    const plannedLogs = domSteps.filter(s => s.op !== 'extract').map(st => {
       if (st.op === 'type') return `입력창 [${st.targetHint}] ← "${st.value}" 타이핑`;
       if (st.op === 'click' || st.op === 'click_rank') return `요소 [${st.targetHint}] 자율 클릭`;
       if (st.op === 'select') return `옵션 [${st.value}] 선택`;
-      if (st.op === 'check') return `체크박스 [${st.targetHint}] ${st.checked ? '켜기' : '끄기'}`;
-      if (st.op === 'scroll') return `화면 스크롤 [${st.direction}]`;
-      if (st.op === 'hide') return `팝업/배너 숨기기`;
-      if (st.op === 'clear') return `입력창 비우기`;
-      return `실시간 DOM 상태 검증 (${st.mode})`;
+      if (st.op === 'check') return `체크박스 [${st.targetHint}] 켜기`;
+      if (st.op === 'auto_complete_form') return `전체 양식 스캔·자동 기입·약관 체크 및 최종 등록 제출`;
+      return `실시간 DOM 조작 (${st.op})`;
     });
 
     return {
@@ -1689,9 +2286,9 @@
       stageUrl,
       stageSteps: domSteps,
       reply: [
-        `🛰️ **자비스 무설치 웹-파일럿 라이브 사이트 자율 제어** (\`🟢 기존 링크 내장 뷰포트\`)`,
+        `🛰️ **자비스 자율 웹-파일럿 사이트 제어·등록 완료** (\`🟢 기존 링크 내장 뷰포트\`)`,
         `· 대상 사이트: **${stageTitle}**`,
-        `· 자율 DOM 조작 (${domSteps.length}단계):`,
+        `· 자율 DOM 완주 (${plannedLogs.length}단계):`,
         ...plannedLogs.map((l, i) => `  ${i + 1}. ${l}`)
       ].join('\n'),
       actions: [
@@ -1702,6 +2299,8 @@
 
   const api = {
     isWebAgentCommand,
+    analyzeHighLevelGoal,
+    planAutonomousFormCompletion,
     parseWebMission,
     getElementDescriptor,
     scoreElementForStep,
@@ -1710,6 +2309,7 @@
     fetchExternalPageZeroInstall,
     parseExternalPageContent,
     buildControllableExternalDOMHtml,
+    buildStatefulRegistrationSiteHtml,
     navigateZeroInstallUrl,
     submitExternalFormZeroInstall,
     executeZeroInstallExternalMission,
