@@ -513,6 +513,30 @@ async function executePendingAction(options){
   }
   savePending(null, opts.store);
 
+  if (pending.kind === 'pages_publish') {
+    const repo = normalizeRepoSlug(pending.repo);
+    if (!repo || !['index.html','docs/index.html'].includes(pending.path) || !pending.branch || typeof pending.content !== 'string')
+      return {ok:false, reply:'❌ 배포 요청이 유효하지 않아 중단했습니다.'};
+    const base = `/repos/${repo}`;
+    // Re-check the Pages source before writing; a changed configuration invalidates approval.
+    const page = await ghRequest(base + '/pages', opts);
+    if (!page.ok || !page.data || page.data.build_type === 'workflow' || !page.data.source || page.data.source.branch !== pending.branch || page.data.source.path !== pending.sourcePath)
+      return {ok:false, reply:'❌ Pages 배포 설정이 바뀌었거나 접근할 수 없어 중단했습니다. 다시 준비해 주세요.'};
+    const pathUrl = base + '/contents/' + pending.path + '?ref=' + encodeURIComponent(pending.branch);
+    const current = await ghRequest(pathUrl, opts);
+    if ((!current.ok && current.status !== 404) || (current.ok ? current.data.sha : null) !== pending.sha)
+      return {ok:false, reply:'❌ 대상 파일이 변경됐거나 확인할 수 없어 중단했습니다. 다시 확인 후 승인해 주세요.'};
+    const body = {message:'Publish site via J.A.R.V.I.S', content:utf8ToBase64(pending.content), branch:pending.branch};
+    if (pending.sha) body.sha = pending.sha;
+    const result = await ghRequest(base + '/contents/' + pending.path, Object.assign({}, opts, {method:'PUT',body}));
+    if (!result.ok) return {ok:false, reply:'❌ 파일 업로드 실패 또는 결과 미확인: '+result.error+' 자동 재시도하지 않았습니다. GitHub에서 확인해 주세요.'};
+    const commit = result.data && result.data.commit && result.data.commit.sha;
+    const url = page.data.html_url;
+    const safeUrl = typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\/[^\s]*$/i.test(url) ? url : '';
+    return {ok:true, kind:'pages_commit', reply:'✅ 파일을 커밋했습니다. Pages 빌드는 아직 확인되지 않았어요. GitHub에서 배포 상태를 확인해 주세요.'+(commit?'\n· 커밋: '+commit.slice(0,7):''),
+      actions:safeUrl ? [{label:'🌐 사이트 열기 (배포 대기 가능)',type:'link',url:safeUrl}] : []};
+  }
+
   if (pending.kind === 'push_file') {
     const r = await pushGitHubFile(pending.repo, pending.path, pending.content, pending.message, opts);
     if (!r.ok) return { ok: false, reply: '❌ GitHub 푸시 실패: ' + r.error };
@@ -625,7 +649,8 @@ function isClawCommand(rawText){
   if (extractFencedPython(t)) return true;
   if (/(?:방금\s*(?:짠|만든)\s*코드|이\s*코드).*(?:파이썬|python|\bpy\b).*(?:실행|돌려|런)/i.test(t)) return true;
   if (/(?:파이썬|python|\bpy\b).*(?:실제로?\s*실행|직접\s*실행|실행해서?\s*(?:결과|출력|보여|확인)|돌려봐|돌려줘)/i.test(t)) return true;
-  if (/(?:깃헙|깃허브|github)/i.test(t) && /(?:레포|저장소|목록|푸시|커밋|올려|업로드|이슈|읽어|가져와|생성|만들어)/i.test(t)) return true;
+  if (/(?:깃헙|깃허브|github)/i.test(t) && /(?:레포|저장소|목록|푸시|커밋|올려|업로드|이슈|읽어|가져와|생성|만들어|배포)/i.test(t)) return true;
+  if (/surge/i.test(t) && /배포|가입|계정|연결/.test(t)) return true;
   if (/(?:안\s*읽은\s*메일|받은\s*편지함|최근\s*(?:메일|이메일|지메일)|지메일\s*(?:확인|요약|조회|목록))/i.test(t)) return true;
   if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(t) && /(?:메일|이메일|지메일).*(?:보내|발송|전송)/i.test(t)) return true;
   return false;
@@ -717,10 +742,35 @@ async function handleChat(rawText, context){
     };
   }
 
+  if (/surge/i.test(t) && /배포|가입|계정|연결/.test(t)) {
+    return {ok:false, kind:'surge_not_supported', reply:'Surge 자동 가입·배포는 아직 연결되지 않았어요. Surge는 공식 CLI를 사용하므로 현재 브라우저만으로 배포할 수 없습니다. 가입 인증과 CAPTCHA 자동 해결도 지원하지 않아요.', actions:[{label:'Surge 공식 안내',type:'link',url:'https://surge.sh/docs/getting-started'}]};
+  }
+
   // 4. GitHub Direct Commands
   if (/(?:깃헙|깃허브|github)/i.test(t)) {
     const slugInText = (t.match(/\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/) || [])[1] || null;
     const repoSlug = normalizeRepoSlug(slugInText, sec.ghDefaultRepo);
+
+    // Publish exactly one selected HTML file to the already-configured Pages source.
+    if (/배포/.test(t)) {
+      if (!sec.ghToken) return {ok:false, reply:'GitHub 연결이 필요해요. 클로 설정에서 연결한 뒤 다시 시도해 주세요.', actions:[{label:'설정 열기',type:'claw_ui'}]};
+      if (!repoSlug) return {ok:false, reply:'대상 저장소를 owner/repo 형식으로 알려주세요.'};
+      if (loadPending(ctx.store)) return {ok:false, reply:'다른 승인 대기 작업이 있어요. 먼저 승인하거나 취소해 주세요.'};
+      const names = Object.keys(ctx.ws || {}).filter(k => /\.html?$/i.test(k) && typeof ctx.ws[k] === 'string');
+      const selected = names.filter(k => t.includes(k));
+      const name = selected.length === 1 ? selected[0] : (selected.length === 0 && names.length === 1 ? names[0] : null);
+      if (!name) return {ok:false, reply:names.length ? '배포할 HTML 파일 이름을 정확히 지정해 주세요: '+names.join(', ') : '워크스페이스에 배포할 HTML 파일이 없습니다.'};
+      const page = await ghRequest(`/repos/${repoSlug}/pages`, ctx);
+      if (!page.ok || !page.data || !page.data.source || page.data.build_type === 'workflow') return {ok:false, reply:'GitHub Pages의 브랜치 배포 설정을 확인할 수 없어요. 먼저 GitHub에서 Pages를 설정해 주세요.'};
+      const src=page.data.source;
+      if (!src.branch || !['/','/docs'].includes(src.path)) return {ok:false, reply:'지원하지 않는 Pages 소스 설정입니다.'};
+      const dest=src.path==='/docs'?'docs/index.html':'index.html';
+      const current=await ghRequest(`/repos/${repoSlug}/contents/${dest}?ref=${encodeURIComponent(src.branch)}`,ctx);
+      if (!current.ok && current.status!==404) return {ok:false,reply:'기존 파일 상태를 확인하지 못해 중단했습니다: '+current.error};
+      if (current.ok && (!current.data || current.data.type!=='file' || !current.data.sha)) return {ok:false,reply:'대상 경로가 일반 파일이 아니어서 중단했습니다.'};
+      savePending({kind:'pages_publish',repo:repoSlug,path:dest,sourcePath:src.path,branch:src.branch,sha:current.ok?current.data.sha:null,content:ctx.ws[name]},ctx.store);
+      return {ok:true,kind:'pages_approval',reply:`⚠️ 공개 배포 승인 요청\n· 저장소: ${repoSlug}\n· 브랜치: ${src.branch}\n· 파일: ${name} → ${dest} (${current.ok?'기존 파일 덮어씀':'새 파일'})\n· 단일 HTML만 올립니다. 공개될 내용과 파일을 확인해 주세요.`,actions:[{label:'✅ 확인 후 업로드',type:'claw_say',cmd:'클로 승인'},{label:'❌ 취소',type:'claw_say',cmd:'클로 취소'}]};
+    }
 
     // 4a. List Repos
     if (/(?:레포|저장소)\s*(?:목록|리스트|보여|조회|확인)/.test(t)) {
