@@ -2536,10 +2536,24 @@ input,textarea{width:100%;background:#0b1222;color:var(--txt);border:1px solid r
 .item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:6px;background:#0b1222;border-radius:8px;cursor:pointer}</style></head>
 <body><main class="wrap"><h2 style="margin-top:0">⚡ ${projectTitle}</h2><div class="card">${bodyUi}</div></main><script>\n${scriptUi}\n</script></body></html>`;
 
+  // Provide a genuinely linked static site in addition to the legacy single-file preview.
+  // SQL and store below are illustrative, not a connected backend.
+  const cssMatch = indexHtml.match(/<style>([\s\S]*?)<\/style>/);
+  if (!cssMatch) return null;
+  const cssName = `${projectSlug}-style.css`;
+  const jsName = `${projectSlug}-app.js`;
+  const linkedHtml = indexHtml
+    .replace(cssMatch[0], `<link rel="stylesheet" href="./${cssName}">`)
+    .replace('<script>\n' + scriptUi + '\n</script>', `<script src="./${jsName}" defer></script>`);
+  const bundle = {'index.html':linkedHtml, [cssName]:cssMatch[1], [jsName]:scriptUi};
+
   const files = {};
   files[`${projectSlug}-schema.sql`] = schemaSql;
   files[`${projectSlug}-store.js`] = storeJs;
   files[`${projectSlug}-app.html`] = indexHtml;
+  files[`${projectSlug}-index.html`] = linkedHtml;
+  files[cssName] = cssMatch[1];
+  files[jsName] = scriptUi;
 
   return {
     ok: true,
@@ -2548,7 +2562,8 @@ input,textarea{width:100%;background:#0b1222;color:var(--txt);border:1px solid r
     slug: projectSlug,
     mainFile: `${projectSlug}-app.html`,
     html: indexHtml,
-    files
+    files,
+    bundle
   };
 }
 

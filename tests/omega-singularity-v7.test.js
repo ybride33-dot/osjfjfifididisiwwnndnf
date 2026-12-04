@@ -196,7 +196,7 @@ function localFetcher(urlStr){
   };
   const SObj = { custom: {}, ws: {}, xp: 0, perfLevel: 1, selfHacks: 0, perfMs: 1.0, facts: [], wipes: 0, destroyed: 0, restores: 0 };
   const ctx = vm.createContext({
-    JVS_VER: '20.58',
+    JVS_VER: '20.59',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
@@ -227,7 +227,7 @@ function localFetcher(urlStr){
   vm.runInContext(html.slice(bStart, bEnd), ctx);
 
   const projReply = await ctx.brain('칸반 보드 프로젝트 전체 구조 만들어줘');
-  assert.match(projReply.reply, /멀티파일 풀스택 아키텍처 합성 완료/);
+  assert.match(projReply.reply, /멀티파일 정적 프로젝트 생성/);
   assert.ok(SObj.ws['kanban-pro-schema.sql'], 'schema.sql mounted in V:\\ workspace');
   assert.ok(SObj.ws['kanban-pro-store.js'], 'store.js mounted in V:\\ workspace');
   assert.ok(SObj.ws['kanban-pro-app.html'], 'app.html mounted in V:\\ workspace');

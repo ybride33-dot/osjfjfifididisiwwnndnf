@@ -2314,6 +2314,7 @@
     submitExternalFormZeroInstall,
     executeZeroInstallExternalMission,
     buildExtensionZipBytes,
+    makeZipBytes,
     pingExtensionBridge,
     executeWebMission
   };

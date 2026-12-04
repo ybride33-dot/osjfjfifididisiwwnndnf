@@ -1571,9 +1571,11 @@ async function solveMutant(rawText, options){
       const replyLines = [
         headerBadge,
         expertReport ? `· 활성 두뇌: ${expertReport.summaryText} (총 4,028,980 파라미터 중 16.7% 희소 가동)` : '',
-        `· 🏗️ **멀티파일 풀스택 아키텍처 합성 완료**: **${proj.title}**`,
+        `· 🏗️ **멀티파일 정적 프로젝트 생성**: **${proj.title}**`,
         `· 생성된 파일 (${fNames.length}개 · \`V:\\\` 가상 드라이브 자동 마운트): ${fNames.map(n => '`' + n + '`').join(', ')}`,
-        `· 🔴 울트론 무결성 검증: \`store.js\` 및 \`app.html\` 스크립트 구문 균형 통과 ✅`,
+        `· 정적 사이트: HTML, CSS, JS를 별도 파일로 연결했습니다. 브라우저 저장만 사용하며 서버·SQL은 연결되어 있지 않습니다.`,
+        `· 칸반·마크다운·차트는 정해진 예제입니다. 그 외 요청은 기본 차트로 대체되므로 요구사항 충족 여부를 확인해 주세요.`,
+        `· ZIP은 세 파일을 함께 포함합니다. 생성된 화면과 기능은 직접 확인해 주세요.`,
         `\n**1) DB 스키마 (\`${fNames[0]}\`)**\n\`\`\`sql\n${proj.files[fNames[0]]}\n\`\`\``,
         `\n**2) 상태·도메인 스토어 (\`${fNames[1]}\`)**\n\`\`\`javascript\n${proj.files[fNames[1]]}\n\`\`\``
       ].filter(Boolean);
@@ -1583,6 +1585,7 @@ async function solveMutant(rawText, options){
         title: proj.title,
         slug: proj.slug,
         files: proj.files,
+        bundle: proj.bundle,
         appHtml: proj.files[fNames[2]],
         expertReport,
         persona,
