@@ -797,8 +797,21 @@ async function handleChat(rawText, context){
     // Publish exactly one selected HTML file to the already-configured Pages source.
     if (/배포/.test(t)) {
       if (!sec.ghToken) return {ok:false, reply:'GitHub 연결이 필요해요. 클로 설정에서 연결한 뒤 다시 시도해 주세요.', actions:[{label:'설정 열기',type:'claw_ui'}]};
-      if (!repoSlug) return {ok:false, reply:'대상 저장소를 owner/repo 형식으로 알려주세요.'};
       if (loadPending(ctx.store)) return {ok:false, reply:'다른 승인 대기 작업이 있어요. 먼저 승인하거나 취소해 주세요.'};
+      if (!repoSlug && /프로젝트|여러\s*파일|전체\s*파일/i.test(t)) {
+        if(!validSiteBundle(ctx.siteBundle))return {ok:false,reply:'최근 생성된 정적 프로젝트가 없습니다. 먼저 웹사이트 프로젝트를 생성해 주세요.'};
+        const list=await listGitHubRepos(Object.assign({},ctx,{limit:20}));
+        if(!list.ok || !Array.isArray(list.data))return {ok:false,reply:'저장소 목록을 불러오지 못했습니다. GitHub 연결과 권한을 확인해 주세요.'};
+        const seen=new Set(),repos=[];
+        for(const item of list.data){
+          const name=normalizeRepoSlug(item&&item.full_name),perm=item&&item.permissions;
+          if(!name || name!==item.full_name || !perm || !(perm.push||perm.admin||perm.maintain) || seen.has(name))continue;
+          seen.add(name);repos.push(name);
+        }
+        if(!repos.length)return {ok:false,reply:'최근 20개 저장소 중 쓰기 가능한 저장소를 찾지 못했습니다. 접근 권한이나 저장소를 확인해 주세요.'};
+        return {ok:true,kind:'pages_project_choose_repo',reply:'📂 배포할 저장소를 선택해 주세요. 최근 저장소 최대 20개 중 쓰기 권한이 확인된 것만 표시합니다. 선택 후 Pages 설정과 덮어쓰기 파일을 확인하며, 승인 전에는 업로드하지 않습니다.',actions:repos.map(name=>({label:'📂 '+name,type:'claw_say',cmd:'github '+name+' 프로젝트 배포해줘'}))};
+      }
+      if (!repoSlug) return {ok:false, reply:'대상 저장소를 owner/repo 형식으로 알려주세요.'};
       if (/프로젝트|여러\s*파일|전체\s*파일/i.test(t)) {
         const bundle=ctx.siteBundle;
         if(!validSiteBundle(bundle))return {ok:false,reply:'배포 가능한 최근 프로젝트가 없거나 파일 형식이 지원되지 않습니다. 먼저 정적 웹사이트 프로젝트를 생성해 주세요.'};
