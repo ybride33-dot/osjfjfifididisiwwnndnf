@@ -1,0 +1,130 @@
+{
+  "description": "8 fixed natural-language tasks; no examples in prompts; seed 0x84b238; 60 inputs/task",
+  "results": [
+    {
+      "id": "missing-positive",
+      "kind": "omega_neural_symbolic",
+      "ok": true,
+      "passed": 23,
+      "total": 60,
+      "status": "fail",
+      "firstFailure": {
+        "args": [
+          [
+            -1,
+            2,
+            -1,
+            1
+          ]
+        ],
+        "expected": 3,
+        "actual": 2,
+        "mutated": false
+      }
+    },
+    {
+      "id": "longest-distinct",
+      "kind": "omega_algorithm",
+      "ok": true,
+      "passed": 60,
+      "total": 60,
+      "status": "pass"
+    },
+    {
+      "id": "subarray-exact-sum",
+      "kind": "omega_array_algorithm",
+      "ok": true,
+      "passed": 60,
+      "total": 60,
+      "status": "pass"
+    },
+    {
+      "id": "balanced-parentheses",
+      "kind": "omega_neural_symbolic",
+      "ok": true,
+      "passed": 0,
+      "total": 60,
+      "status": "fail",
+      "firstFailure": {
+        "args": [
+          "}(x[x"
+        ],
+        "expected": false,
+        "actual": 30,
+        "mutated": false
+      }
+    },
+    {
+      "id": "rotate-array",
+      "kind": "omega_neural_symbolic",
+      "ok": true,
+      "passed": 17,
+      "total": 60,
+      "status": "fail",
+      "firstFailure": {
+        "args": [
+          [
+            3,
+            0
+          ],
+          18
+        ],
+        "expected": [
+          3,
+          0
+        ],
+        "actual": [
+          3,
+          3
+        ],
+        "mutated": false
+      }
+    },
+    {
+      "id": "palindrome",
+      "kind": "omega_neural_symbolic",
+      "ok": true,
+      "passed": 0,
+      "total": 60,
+      "status": "fail",
+      "firstFailure": {
+        "args": [
+          "ccddb"
+        ],
+        "expected": false,
+        "actual": 5,
+        "mutated": false
+      }
+    },
+    {
+      "id": "binary-search",
+      "kind": "omega_neural_symbolic",
+      "ok": true,
+      "passed": 6,
+      "total": 60,
+      "status": "fail",
+      "firstFailure": {
+        "args": [
+          [
+            -1,
+            -1,
+            1,
+            2
+          ],
+          2
+        ],
+        "expected": 3,
+        "actual": -1,
+        "mutated": false
+      }
+    },
+    {
+      "id": "edit-distance",
+      "kind": "poly_semantic",
+      "ok": true,
+      "passed": 60,
+      "total": 60,
+      "status": "pass"
+    }
+  ]
+}
