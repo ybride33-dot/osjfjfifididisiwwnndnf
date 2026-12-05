@@ -72,7 +72,7 @@ function realNodePyRunner(code, ws){
 }
 
 (async () => {
-  console.log('=== J.A.R.V.I.S Zero-Install Android OpenClaw (v20.62) Verification Suite ===');
+  console.log('=== J.A.R.V.I.S Zero-Install Android OpenClaw (v20.63) Verification Suite ===');
 
   // 1. Secret Exclusion in makeFullBackup() & applyBackup()
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -281,7 +281,7 @@ function realNodePyRunner(code, ws){
   const start = html.indexOf('async function brain(text){');
   const end = html.indexOf('\nfunction selfTest(){', start);
   const ctx = vm.createContext({
-    JVS_VER: '20.62',
+    JVS_VER: '20.63',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
