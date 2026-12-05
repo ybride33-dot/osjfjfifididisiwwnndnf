@@ -1746,7 +1746,7 @@ async function solveMutant(rawText, options){
     const omegaParsed = (draft.omegaTokens && AST_MOD) ? AST_MOD.parseAST(draft.omegaTokens) : null;
     const tsCode = (ARCH_MOD && draft.jsCode) ? ARCH_MOD.toTypeScript(draft.jsCode, draft.polyProgram, omegaParsed) : null;
     const cppCode = (ARCH_MOD && draft.jsCode) ? ARCH_MOD.toCpp17(draft.polyProgram, omegaParsed, draft.jsCode) : null;
-    const complexity = ARCH_MOD ? ARCH_MOD.proveComplexity(draft.jsCode, draft.ast, draft.polyProgram) : null;
+    const complexity = draft.kind === 'topo_explicit_contract' ? {time:'O(V + E)',space:'O(V + E)',note:'위상 정렬의 각 정점·간선을 한 번씩 처리'} : (ARCH_MOD ? ARCH_MOD.proveComplexity(draft.jsCode, draft.ast, draft.polyProgram) : null);
 
     if (reqLang === 'typescript' && tsCode) {
       draft.language = 'typescript';
