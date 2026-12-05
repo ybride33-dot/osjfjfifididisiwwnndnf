@@ -502,6 +502,15 @@ function parseEmailRequest(raw){
  * 5. Approval-Gated Execution & Natural Conversation Router
  * ============================================================================ */
 
+// Only user-visible generated text assets: avoid hidden files, path traversal and secrets.
+function validSiteBundle(bundle){
+  if(!bundle || typeof bundle!=='object' || Array.isArray(bundle))return false;
+  const names=Object.keys(bundle);
+  return names.length>=2 && names.length<=20 && names.includes('index.html') && names.every(name=>/^[A-Za-z0-9_-]+\.(?:html|css|js)$/i.test(name) && typeof bundle[name]==='string') && names.reduce((n,k)=>n+bundle[k].length,0)<=300000;
+}
+function refPath(base,branch){return base+'/git/ref/heads/'+encodeURIComponent(branch);}
+function updateRefPath(base,branch){return base+'/git/refs/heads/'+encodeURIComponent(branch);}
+
 async function executePendingAction(options){
   const opts = options || {};
   const pending = loadPending(opts.store);
@@ -512,6 +521,40 @@ async function executePendingAction(options){
     };
   }
   savePending(null, opts.store);
+
+  if (pending.kind === 'pages_project_publish') {
+    const repo=normalizeRepoSlug(pending.repo);
+    if(!repo || !['/','/docs'].includes(pending.sourcePath) || !pending.branch || !/^[0-9a-f]{40}$/i.test(pending.head||'') || !validSiteBundle(pending.bundle))
+      return {ok:false,reply:'❌ 프로젝트 승인 정보가 유효하지 않아 중단했습니다.'};
+    const base='/repos/'+repo;
+    const page=await ghRequest(base+'/pages',opts);
+    if(!page.ok || !page.data || page.data.build_type==='workflow' || !page.data.source || page.data.source.branch!==pending.branch || page.data.source.path!==pending.sourcePath)
+      return {ok:false,reply:'❌ Pages 설정이 변경됐거나 확인되지 않아 중단했습니다.'};
+    const head=await ghRequest(refPath(base,pending.branch),opts);
+    if(!head.ok || !head.data || !head.data.object || head.data.object.sha!==pending.head)
+      return {ok:false,reply:'❌ 승인 후 브랜치가 바뀌었거나 확인되지 않아 중단했습니다. 다시 준비해 주세요.'};
+    const parent=await ghRequest(base+'/git/commits/'+pending.head,opts);
+    if(!parent.ok || !parent.data || !parent.data.tree || !/^[0-9a-f]{40}$/i.test(parent.data.tree.sha||''))
+      return {ok:false,reply:'❌ 기존 파일 트리를 확인하지 못해 중단했습니다.'};
+    const prefix=pending.sourcePath==='/docs'?'docs/':'';
+    const tree=Object.keys(pending.bundle).sort().map(name=>({path:prefix+name,mode:'100644',type:'blob',content:pending.bundle[name]}));
+    const created=await ghRequest(base+'/git/trees',Object.assign({},opts,{method:'POST',body:{base_tree:parent.data.tree.sha,tree}}));
+    if(!created.ok || !created.data || !/^[0-9a-f]{40}$/i.test(created.data.sha||''))
+      return {ok:false,reply:'❌ 프로젝트 트리 생성 실패 또는 결과 미확인. 공개 브랜치는 아직 변경하지 않았습니다.'};
+    const commit=await ghRequest(base+'/git/commits',Object.assign({},opts,{method:'POST',body:{message:'Publish static website via J.A.R.V.I.S',tree:created.data.sha,parents:[pending.head]}}));
+    if(!commit.ok || !commit.data || !/^[0-9a-f]{40}$/i.test(commit.data.sha||''))
+      return {ok:false,reply:'❌ 프로젝트 커밋 생성 실패 또는 결과 미확인. 공개 브랜치는 아직 변경하지 않았습니다.'};
+    // Last check narrows the race; force:false rejects non-fast-forward conflicts.
+    const checkPage=await ghRequest(base+'/pages',opts);
+    const checkHead=await ghRequest(refPath(base,pending.branch),opts);
+    if(!checkPage.ok || !checkPage.data || checkPage.data.build_type==='workflow' || !checkPage.data.source || checkPage.data.source.branch!==pending.branch || checkPage.data.source.path!==pending.sourcePath || !checkHead.ok || !checkHead.data || !checkHead.data.object || checkHead.data.object.sha!==pending.head)
+      return {ok:false,reply:'❌ 업로드 중 Pages 설정이나 브랜치가 바뀌어 게시를 중단했습니다.'};
+    const updated=await ghRequest(updateRefPath(base,pending.branch),Object.assign({},opts,{method:'PATCH',body:{sha:commit.data.sha,force:false}}));
+    if(!updated.ok)return {ok:false,reply:'❌ 브랜치 업데이트 실패 또는 결과 미확인. 자동 재시도하지 않았습니다. GitHub에서 확인해 주세요.'};
+    const url=page.data.html_url;
+    const safeUrl=typeof url==='string'&&/^https:\/\/[a-z0-9.-]+\/[^\s]*$/i.test(url)?url:'';
+    return {ok:true,kind:'pages_project_commit',reply:'✅ 파일 '+tree.length+'개를 한 커밋으로 올렸습니다. Pages 빌드 및 사이트 동작은 아직 확인되지 않았어요. GitHub에서 확인해 주세요.\n· 커밋: '+commit.data.sha.slice(0,7),actions:safeUrl?[{label:'🌐 사이트 열기 (배포 대기 가능)',type:'link',url:safeUrl}]:[]};
+  }
 
   if (pending.kind === 'pages_publish') {
     const repo = normalizeRepoSlug(pending.repo);
@@ -756,6 +799,33 @@ async function handleChat(rawText, context){
       if (!sec.ghToken) return {ok:false, reply:'GitHub 연결이 필요해요. 클로 설정에서 연결한 뒤 다시 시도해 주세요.', actions:[{label:'설정 열기',type:'claw_ui'}]};
       if (!repoSlug) return {ok:false, reply:'대상 저장소를 owner/repo 형식으로 알려주세요.'};
       if (loadPending(ctx.store)) return {ok:false, reply:'다른 승인 대기 작업이 있어요. 먼저 승인하거나 취소해 주세요.'};
+      if (/프로젝트|여러\s*파일|전체\s*파일/i.test(t)) {
+        const bundle=ctx.siteBundle;
+        if(!validSiteBundle(bundle))return {ok:false,reply:'배포 가능한 최근 프로젝트가 없거나 파일 형식이 지원되지 않습니다. 먼저 정적 웹사이트 프로젝트를 생성해 주세요.'};
+        const page=await ghRequest(`/repos/${repoSlug}/pages`,ctx);
+        if(!page.ok || !page.data || page.data.build_type==='workflow' || !page.data.source || !page.data.source.branch || !['/','/docs'].includes(page.data.source.path))
+          return {ok:false,reply:'브랜치 방식의 GitHub Pages 설정을 확인할 수 없습니다.'};
+        const base='/repos/'+repoSlug,branch=page.data.source.branch,sourcePath=page.data.source.path;
+        const head=await ghRequest(refPath(base,branch),ctx);
+        if(!head.ok || !head.data || !head.data.object || !/^[0-9a-f]{40}$/i.test(head.data.object.sha||''))return {ok:false,reply:'브랜치 상태를 확인하지 못했습니다.'};
+        const parent=await ghRequest(base+'/git/commits/'+head.data.object.sha,ctx);
+        if(!parent.ok||!parent.data||!parent.data.tree||!/^[0-9a-f]{40}$/i.test(parent.data.tree.sha||''))return {ok:false,reply:'기존 프로젝트 트리를 확인하지 못했습니다.'};
+        const existing=await ghRequest(base+'/git/trees/'+parent.data.tree.sha+'?recursive=1',ctx);
+        if(!existing.ok||!existing.data||existing.data.truncated!==false||!Array.isArray(existing.data.tree))return {ok:false,reply:'기존 파일 목록이 불완전하여 중단했습니다.'};
+        const map=new Map(existing.data.tree.map(x=>[x.path,x]));
+        const prefix=sourcePath==='/docs'?'docs/':'';const paths=[];
+        if(prefix&&map.has('docs')&&(map.get('docs').type!=='tree'||map.get('docs').mode!=='040000'))return {ok:false,reply:'docs 경로가 일반 폴더가 아니어서 중단했습니다.'};
+        for(const name of Object.keys(bundle).sort()){
+          const item=map.get(prefix+name);
+          if(item&&(item.type!=='blob'||!['100644','100755'].includes(item.mode)))return {ok:false,reply:'대상 경로가 일반 파일이 아니어서 중단했습니다: '+name};
+          paths.push(prefix+name+' ('+(item?'덮어씀':'새 파일')+')');
+        }
+        const pending={kind:'pages_project_publish',repo:repoSlug,branch,sourcePath,head:head.data.object.sha,bundle:Object.assign({},bundle)};
+        savePending(pending,ctx.store);
+        const saved=loadPending(ctx.store);
+        if(!saved || JSON.stringify(saved)!==JSON.stringify(pending))return {ok:false,reply:'승인 대기 작업을 저장하지 못해 중단했습니다.'};
+        return {ok:true,kind:'pages_project_approval',reply:'⚠️ 공개 배포 승인 요청\n· 저장소: '+repoSlug+'\n· 브랜치: '+branch+'\n· 파일: '+paths.join(', ')+'\n· 최근 생성된 프로젝트의 스냅샷을 올립니다. 다른 기존 파일은 삭제하지 않습니다. 내용을 확인해 주세요.',actions:[{label:'✅ 확인 후 업로드',type:'claw_say',cmd:'클로 승인'},{label:'❌ 취소',type:'claw_say',cmd:'클로 취소'}]};
+      }
       const names = Object.keys(ctx.ws || {}).filter(k => /\.html?$/i.test(k) && typeof ctx.ws[k] === 'string');
       const selected = names.filter(k => t.includes(k));
       const name = selected.length === 1 ? selected[0] : (selected.length === 0 && names.length === 1 ? names[0] : null);

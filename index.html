@@ -1420,7 +1420,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.62'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.63'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · OMEGA v'+JVS_VER; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2607,7 +2607,7 @@ async function brain(text){
   /* 배포는 일반 웹 탐색보다 먼저 처리하고, 쓰기 전 대상 확인을 받는다. */
   if(typeof JVSClaw!=='undefined' && /(?:github|깃헙|깃허브|surge)/i.test(rawText) && /배포|가입|계정/i.test(rawText) && JVSClaw.isClawCommand(rawText)){
     const _deployStore={getItem:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},setItem:(k,v)=>{try{localStorage.setItem(k,String(v));}catch(e){}},removeItem:k=>{try{localStorage.removeItem(k);}catch(e){}}};
-    const _deployResult=await JVSClaw.handleChat(rawText,{store:_deployStore,ws:(typeof S!=='undefined'&&S&&S.ws)?S.ws:{}});
+    const _deployResult=await JVSClaw.handleChat(rawText,{store:_deployStore,ws:(typeof S!=='undefined'&&S&&S.ws)?S.ws:{},siteBundle:(typeof S!=='undefined'&&S)?S.lastSiteBundle:null});
     if(_deployResult) return {reply:_deployResult.reply,lang:en?'en':'ko',actions:_deployResult.actions||[]};
   }
   /* === 무설치 끝판왕 자율 등록·제어 에이전트 (J.A.R.V.I.S Web-Pilot v4) === */
@@ -2716,9 +2716,9 @@ async function brain(text){
     const site=typeof runMutantWorker==='function'?await trackedWorker('solve_mutant',rawText):(typeof JVSOmegaMutant!=='undefined'?await JVSOmegaMutant.solveMutant(rawText,{store:store}):null);
     if(site&&site.kind==='website_unsupported')return R(site.reply);
     if(site&&site.ok&&site.website!==false&&site.kind==='multifile_project'&&site.bundle){
-      const keys=Object.keys(site.files||{});try{for(const k of keys)S.ws[k]=site.files[k];saveS();}catch(e){}
+      const keys=Object.keys(site.files||{});try{for(const k of keys)S.ws[k]=site.files[k];S.lastSiteBundle=site.bundle;saveS();}catch(e){}
       const preview=site.appHtml;
-      return {reply:site.reply,lang:en?'en':'ko',actions:[{label:'📦 프로젝트 ZIP 다운로드',type:'project_zip',name:'website.zip',files:site.bundle},{label:'⬇️ 단일 파일 미리보기 다운로드',type:'download',name:'website-preview.html',content:preview,mime:'text/html'},{label:'📋 파일 코드 복사',type:'copy',content:keys.map(k=>'/* === '+k+' === */\n'+site.files[k]).join('\n\n')}]};
+      return {reply:site.reply,lang:en?'en':'ko',actions:[{label:'🌐 최근 프로젝트 GitHub 배포',type:'claw_say',cmd:'github 프로젝트 배포해줘'},{label:'📦 프로젝트 ZIP 다운로드',type:'project_zip',name:'website.zip',files:site.bundle},{label:'⬇️ 단일 파일 미리보기 다운로드',type:'download',name:'website-preview.html',content:preview,mime:'text/html'},{label:'📋 파일 코드 복사',type:'copy',content:keys.map(k=>'/* === '+k+' === */\n'+site.files[k]).join('\n\n')}]};
     }
     if(site&&site.reply)return R(site.reply);
     return R('웹사이트 생성 엔진을 사용할 수 없습니다. 다시 시도해 주세요.');
@@ -2732,10 +2732,10 @@ async function brain(text){
         ctxTouch(t); try{addXP(25);}catch(e){}
         if(_fr.kind==='multifile_project'&&_fr.files){
           const _fKeys=Object.keys(_fr.files);
-          try{ for(const _fn of _fKeys) S.ws[_fn]=_fr.files[_fn]; saveS(); evo('🏗️ 멀티파일 프로젝트 마운트 완료 ('+_fKeys.length+'개): '+_fr.title); }catch(e){}
+          try{ for(const _fn of _fKeys) S.ws[_fn]=_fr.files[_fn]; if(_fr.bundle)S.lastSiteBundle=_fr.bundle; saveS(); evo('🏗️ 멀티파일 프로젝트 마운트 완료 ('+_fKeys.length+'개): '+_fr.title); }catch(e){}
           const _htmlName=_fKeys.find(k=>k.endsWith('.html'))||_fKeys[0];
           const _zipAction=_fr.bundle?{label:'📦 프로젝트 ZIP 다운로드',type:'project_zip',name:(_fr.slug||'project')+'.zip',files:_fr.bundle}:null;
-          return {reply:_fr.reply,lang:en?'en':'ko',actions:[_zipAction,{label:'⬇️ 단일 파일 미리보기 다운로드',type:'download',name:_htmlName,content:_fr.files[_htmlName],mime:'text/html'},{label:'📋 파일 코드 복사',type:'copy',content:_fKeys.map(k=>'/* === '+k+' === */\n'+_fr.files[k]).join('\n\n')}].filter(Boolean)};
+          return {reply:_fr.reply,lang:en?'en':'ko',actions:[_fr.bundle?{label:'🌐 최근 프로젝트 GitHub 배포',type:'claw_say',cmd:'github 프로젝트 배포해줘'}:null,_zipAction,{label:'⬇️ 단일 파일 미리보기 다운로드',type:'download',name:_htmlName,content:_fr.files[_htmlName],mime:'text/html'},{label:'📋 파일 코드 복사',type:'copy',content:_fKeys.map(k=>'/* === '+k+' === */\n'+_fr.files[k]).join('\n\n')}].filter(Boolean)};
         }
         const _extMap={python:'py',typescript:'ts',cpp:'cpp',sql:'sql'};
         const _ext=_extMap[_fr.language]||'js',_mime=_fr.language==='python'?'text/x-python':'text/plain';

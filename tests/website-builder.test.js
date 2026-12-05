@@ -24,7 +24,7 @@ function element(){const classes=new Set(),listeners={};return {listeners,attrs:
  const source=require('node:fs').readFileSync('index.html','utf8');const start=source.indexOf('async function brain(text){'),end=source.indexOf('\nfunction selfTest(){',start);assert(start>0&&end>start);
  const brain=vm.createContext({typoFix:x=>x,detectLang:()=> 'ko',singularCore:()=>null,S:{ws:{},xp:0},store:{},customIdx:null,DOJO_CUR:null,runMutantWorker:async(action,t)=>mutant.solveMutant(t,{}),saveS(){},ctxTouch(){},addXP(){},evo(){},pickKnow:()=>null,fresh:a=>a[0],APP_KEYS:[],APPS:{},setTimeout});
  vm.runInContext(source.slice(start,end),brain);
- const routed=await brain.brain(req);assert.equal(routed.actions[0].type,'project_zip');assert.equal(routed.actions[0].files['index.html'],p.bundle['index.html']);assert.equal(brain.S.ws['website-preview.html'],p.html);
+ const routed=await brain.brain(req);assert.equal(routed.actions[0].type,'claw_say');assert.equal(routed.actions[0].cmd,'github 프로젝트 배포해줘');assert.equal(routed.actions[1].type,'project_zip');assert.equal(routed.actions[1].files['index.html'],p.bundle['index.html']);assert.equal(brain.S.lastSiteBundle['index.html'],p.bundle['index.html']);assert.equal(brain.S.ws['website-preview.html'],p.html);
  const refused=await brain.brain('결제 웹사이트 만들어줘');assert.match(refused.reply,/구현하지 않/);assert.equal(refused.actions,undefined);
  console.log('Website builder: configuration, links, ZIP, preview, menu/theme, escaping and unsupported requests passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
