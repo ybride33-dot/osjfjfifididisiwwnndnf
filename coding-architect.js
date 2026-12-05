@@ -2438,6 +2438,44 @@ function synthesizeSQL(rawText){
  * 5. Multi-File Full-Stack Project Architect (Mounts multi-file bundle in V:\)
  * ============================================================================ */
 
+// A deliberately bounded static-site builder, not a general-purpose language model.
+function synthesizeWebsite(rawText){
+  const request=String(rawText||'').trim();
+  if(!/(?:랜딩\s*페이지|landing\s*page|포트폴리오\s*(?:사이트|웹사이트|페이지)|(?:소개|홍보)\s*(?:사이트|웹사이트|페이지)|웹\s*사이트|\bwebsite\b)/i.test(request)) return null;
+  if(/(?:로그인|회원가입|결제|쇼핑몰|장바구니|서버|데이터베이스|\bdb\b|관리자|예약\s*(?:시스템|기능)|게시판|게임|채팅|기존\s*(?:웹사이트|사이트|프로젝트).*수정|login|payment|database|backend|back-end|e-?commerce)/i.test(request)) return {ok:false,kind:'website_unsupported',reply:'이 웹사이트 생성기는 정적 소개 사이트만 지원합니다. 로그인·결제·서버·DB·게임·기존 프로젝트 수정 등은 구현하지 않으므로 자동 생성하지 않았습니다.'};
+  // Values are explicit labelled lines, never guessed from prose.
+  const field=(names,limit)=>{
+    const re=new RegExp('(?:^|\\n)\\s*(?:'+names+')\\s*[:：]\\s*([^\\n\\r]{1,500})','i');
+    const m=request.match(re);return m?m[1].trim().slice(0,limit):'';
+  };
+  const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const title=field('이름|제목|name|title',60)||'나의 웹사이트';
+  const subtitle=field('소개|설명|description',160)||'이곳에 소개 문구를 채워 주세요.';
+  const colorText=field('색상|color',20).toLowerCase();
+  const colors={'파랑':'#2864e8','blue':'#2864e8','보라':'#7044d4','purple':'#7044d4','초록':'#167b54','green':'#167b54','주황':'#b84b11','orange':'#b84b11'};
+  const accent=colors[colorText]||'#2864e8';
+  const email=field('이메일|email',100);
+  const safeEmail=/^[a-zA-Z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email)?email:'';
+  const sections=field('섹션|sections',120);
+  const permitted=['소개','서비스','작업','문의'];
+  const selected=sections?sections.split(/[,，]/).map(x=>x.trim()).filter(x=>permitted.includes(x)):['소개','서비스','문의'];
+  const unique=permitted.filter(x=>selected.includes(x));
+  if(!unique.length)return {ok:false,kind:'website_unsupported',reply:'지원하는 섹션은 소개, 서비스, 작업, 문의입니다. 섹션: 소개, 서비스, 문의 형식으로 적어 주세요.'};
+  if(sections && sections.split(/[,，]/).some(x=>!permitted.includes(x.trim())))return {ok:false,kind:'website_unsupported',reply:'지원하지 않는 섹션이 있습니다. 소개, 서비스, 작업, 문의만 선택할 수 있습니다.'};
+  const descriptions={'소개':'여기에 소개 내용을 입력해 주세요.','서비스':'제공하는 서비스나 특징을 이곳에 적어 주세요.','작업':'작업물과 프로젝트를 이곳에 추가해 주세요.','문의':safeEmail?'이메일로 문의할 수 있습니다.':'문의 방법을 직접 입력해 주세요.'};
+  const ids={'소개':'about','서비스':'services','작업':'work','문의':'contact'};
+  const nav=unique.map(x=>`<a href="#${ids[x]}">${x}</a>`).join('');
+  const content=unique.map(x=>`<section id="${ids[x]}" class="section"><p class="eyebrow">${ids[x].toUpperCase()}</p><h2>${x}</h2><p>${esc(descriptions[x])}</p>${x==='문의'&&safeEmail?`<a class="contact-link" href="mailto:${esc(safeEmail)}">${esc(safeEmail)}</a>`:''}</section>`).join('\n');
+  const css=`:root{color-scheme:light;--accent:${accent};--bg:#f7f8fc;--card:#fff;--text:#172033;--muted:#536176;--border:#dce2ec}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}body.dark{color-scheme:dark;--bg:#111827;--card:#1d293a;--text:#f3f6fb;--muted:#b9c7d8;--border:#3b485b}a{color:inherit}header{border-bottom:1px solid var(--border);background:var(--card)}.top{max-width:1100px;margin:auto;padding:16px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}.brand{font-weight:800;text-decoration:none;font-size:1.1rem}.nav{display:flex;gap:18px;align-items:center;margin-left:auto}.nav a{text-decoration:none}.nav a:hover{text-decoration:underline}.actions{display:flex;gap:8px}.actions button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:8px;padding:8px 12px;cursor:pointer}.menu-button{display:none}.wrap{max-width:1100px;margin:auto;padding:0 22px}.hero{padding:clamp(70px,13vw,130px) 0}.eyebrow{color:var(--accent);font-size:.78rem;font-weight:800;letter-spacing:.16em}.hero h1{font-size:clamp(2.3rem,7vw,5rem);line-height:1.08;max-width:850px;margin:12px 0 22px}.hero p:not(.eyebrow){color:var(--muted);font-size:1.1rem;max-width:620px}.cta{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;border-radius:10px;padding:12px 18px;font-weight:700;margin-top:20px}.sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding-bottom:70px}.section{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;min-width:0}.section p:not(.eyebrow){color:var(--muted)}.contact-link{overflow-wrap:anywhere}footer{border-top:1px solid var(--border);padding:24px 0;color:var(--muted)}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}@media(max-width:640px){.top{gap:10px}.actions{margin-left:auto}.menu-button{display:block}.nav{display:none;order:3;width:100%;margin:0;padding:12px 0;flex-direction:column;align-items:flex-start}.nav.open{display:flex}.sections{grid-template-columns:1fr}}`;
+  const js=`'use strict';\nconst menu=document.getElementById('menu-button');\nconst nav=document.getElementById('navigation');\nconst theme=document.getElementById('theme-button');\ntry{if(localStorage.getItem('jvs-site-theme')==='dark')document.body.classList.add('dark');}catch(e){}\nmenu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));});\nnav.addEventListener('click',event=>{if(event.target.closest('a')){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');}});\ntheme.addEventListener('click',()=>{const dark=document.body.classList.toggle('dark');try{localStorage.setItem('jvs-site-theme',dark?'dark':'light');}catch(e){}});` .replace(/\\n/g,'\n');
+  const body=`<header><div class="top"><a class="brand" href="#top">${esc(title)}</a><nav class="nav" id="navigation" aria-label="주 메뉴">${nav}</nav><div class="actions"><button id="theme-button" type="button" aria-label="밝은 테마와 어두운 테마 전환">테마</button><button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="navigation">메뉴</button></div></div></header><main id="top" class="wrap"><section class="hero"><p class="eyebrow">WELCOME</p><h1>${esc(title)}</h1><p>${esc(subtitle)}</p><a class="cta" href="#${ids[unique[0]]}">자세히 보기</a></section><div class="sections">${content}</div></main><footer><div class="wrap">${esc(title)} · 정적 소개 사이트</div></footer>`;
+  const linked=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="./style.css"><script src="./app.js" defer></script></head><body>${body}</body></html>`;
+  const preview=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${css}</style></head><body>${body}<script>\n${js}\n</script></body></html>`;
+  const bundle={'index.html':linked,'style.css':css,'app.js':js};
+  const files={'website-preview.html':preview,'website-index.html':linked,'style.css':css,'app.js':js};
+  return {ok:true,kind:'multifile_project',website:true,title,slug:'website',mainFile:'website-preview.html',html:preview,files,bundle,invalidEmail:!!email&&!safeEmail,unknownColor:!!colorText&&!colors[colorText]};
+}
+
 function synthesizeProject(rawText){
   const t = String(rawText || '').trim();
   if (!/(?:풀스택|전체\s*구조|멀티\s*파일|프로젝트\s*(?:구조|전체|만들어|짜)|칸반\s*보드|마크다운\s*에디터|코드\s*에디터\s*ide|차트\s*대시보드)/i.test(t)) {
@@ -2577,7 +2615,8 @@ const api = {
   CLASS_BLUEPRINTS,
   synthesizeClassModule,
   synthesizeSQL,
-  synthesizeProject
+  synthesizeProject,
+  synthesizeWebsite
 };
 
 if (typeof globalThis !== 'undefined') globalThis.JVSSingularityArchitect = api;

@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),cp=require('node:child_process');
+const arch=require('../coding-architect'),mutant=require('../coding-mutant'),web=require('../jarvis-web-agent');
+function element(){const classes=new Set(),listeners={};return {listeners,attrs:{},classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c),toggle:c=>{if(classes.has(c)){classes.delete(c);return false}classes.add(c);return true}},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,fn){listeners[k]=fn}};}
+(async()=>{
+ const req='반응형 웹사이트 만들어줘\n이름: 별빛 스튜디오\n소개: 차분한 디자인 작업실\n색상: 보라\n섹션: 소개, 작업, 문의\n이메일: hello@example.com';
+ const p=arch.synthesizeWebsite(req); assert.equal(p.ok,true);assert.deepEqual(Object.keys(p.bundle),['index.html','style.css','app.js']);
+ assert.match(p.bundle['index.html'],/별빛 스튜디오/);assert.match(p.bundle['index.html'],/차분한 디자인 작업실/);assert.match(p.bundle['index.html'],/mailto:hello@example\.com/);assert.match(p.bundle['style.css'],/#7044d4/);assert.match(p.bundle['index.html'],/id="work"/);assert.doesNotMatch(p.bundle['index.html'],/id="services"/);
+ const html=p.bundle['index.html'];assert.match(html,/href="\.\/style\.css"/);assert.match(html,/src="\.\/app\.js" defer/);assert.doesNotMatch(html,/<style>|<script>/);
+ assert.doesNotThrow(()=>new vm.Script(p.bundle['app.js']));assert.doesNotThrow(()=>new vm.Script(p.html.match(/<script>([\s\S]*?)<\/script>/)[1]));
+ const node={menu:element(),nav:element(),theme:element(),body:element()};const values={};
+ const ctx=vm.createContext({document:{getElementById:id=>({'menu-button':node.menu,navigation:node.nav,'theme-button':node.theme})[id],body:node.body},localStorage:{getItem:k=>values[k]||null,setItem:(k,v)=>{values[k]=v}}});
+ vm.runInContext(p.bundle['app.js'],ctx,{timeout:1000});node.menu.listeners.click();assert(node.nav.classList.contains('open'));assert.equal(node.menu.attrs['aria-expanded'],'true');
+ node.nav.listeners.click({target:{closest:()=>true}});assert(!node.nav.classList.contains('open'));assert.equal(node.menu.attrs['aria-expanded'],'false');
+ node.theme.listeners.click();assert(node.body.classList.contains('dark'));assert.equal(values['jvs-site-theme'],'dark');node.theme.listeners.click();assert.equal(values['jvs-site-theme'],'light');
+ const xss=arch.synthesizeWebsite('웹사이트 만들어줘\n이름: <img src=x onerror=alert(1)>\n소개: </script><script>alert(2)</script>');
+ assert(!xss.html.includes('<img src=x'));assert(!xss.html.includes('</script><script>alert'));assert.match(xss.html,/&lt;img/);assert.doesNotThrow(()=>new vm.Script(xss.html.match(/<script>([\s\S]*?)<\/script>/)[1]));
+ assert.equal(arch.synthesizeWebsite('로그인 웹사이트 만들어줘').kind,'website_unsupported');assert.equal(arch.synthesizeWebsite('결제 웹사이트 만들어줘').kind,'website_unsupported');assert.equal(arch.synthesizeWebsite('웹사이트 만들어줘\n섹션: 소개, 결제').kind,'website_unsupported');
+ assert.equal(arch.synthesizeWebsite('웹사이트 만들어줘\n이메일: bad@example.com?x=1').invalidEmail,true);
+ assert.equal(arch.synthesizeWebsite('칸반 보드 만들어줘'),null);
+ const data=web.makeZipBytes(Object.entries(p.bundle).map(([name,content])=>({name,content})));
+ const py=cp.spawnSync('python3',['-c',"import base64,io,json,sys,zipfile\nz=zipfile.ZipFile(io.BytesIO(base64.b64decode(sys.stdin.read())))\nassert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()},ensure_ascii=False))"],{input:Buffer.from(data).toString('base64'),encoding:'utf8',timeout:10000});assert.equal(py.status,0,py.stderr);assert.deepEqual(JSON.parse(py.stdout),p.bundle);
+ const result=await mutant.solveMutant(req,{});assert.equal(result.kind,'multifile_project');assert.deepEqual(result.bundle,p.bundle);assert.equal(result.appHtml,p.html);assert.match(result.reply,/템플릿/);assert.equal((await mutant.solveMutant('회원가입 웹사이트 만들어줘',{})).kind,'website_unsupported');
+ const source=require('node:fs').readFileSync('index.html','utf8');const start=source.indexOf('async function brain(text){'),end=source.indexOf('\nfunction selfTest(){',start);assert(start>0&&end>start);
+ const brain=vm.createContext({typoFix:x=>x,detectLang:()=> 'ko',singularCore:()=>null,S:{ws:{},xp:0},store:{},customIdx:null,DOJO_CUR:null,runMutantWorker:async(action,t)=>mutant.solveMutant(t,{}),saveS(){},ctxTouch(){},addXP(){},evo(){},pickKnow:()=>null,fresh:a=>a[0],APP_KEYS:[],APPS:{},setTimeout});
+ vm.runInContext(source.slice(start,end),brain);
+ const routed=await brain.brain(req);assert.equal(routed.actions[0].type,'project_zip');assert.equal(routed.actions[0].files['index.html'],p.bundle['index.html']);assert.equal(brain.S.ws['website-preview.html'],p.html);
+ const refused=await brain.brain('결제 웹사이트 만들어줘');assert.match(refused.reply,/구현하지 않/);assert.equal(refused.actions,undefined);
+ console.log('Website builder: configuration, links, ZIP, preview, menu/theme, escaping and unsupported requests passed.');
+})().catch(e=>{console.error(e);process.exitCode=1});
