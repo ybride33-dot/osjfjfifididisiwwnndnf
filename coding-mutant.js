@@ -1557,6 +1557,24 @@ async function solveMutant(rawText, options){
   const topHit = ragHits.length ? ragHits[0] : null;
   const reqLang = detectRequestedLang(raw, prefs);
 
+  // Bounded website generation: distinguish a static template from backend requirements.
+  if (!raw.includes('|') && ARCH_MOD && typeof ARCH_MOD.synthesizeWebsite==='function' && /(?:만들|생성|제작|짜줘|개발|구현|build|create)/i.test(raw)) {
+    const site=ARCH_MOD.synthesizeWebsite(raw);
+    if(site && !site.ok) return site;
+    if(site && site.ok){
+      pushCanvasTurn({type:'app',title:site.title,html:site.html,files:site.files},store);
+      const notes=[
+        '🏗️ **정적 소개 웹사이트** — HTML, CSS, JS가 연결된 템플릿입니다.',
+        '이름·소개·색상·섹션은 요청의 명시된 항목을 사용하며, 미입력 콘텐츠는 직접 수정할 수 있는 안내문입니다.',
+        '로그인·결제·서버·데이터베이스는 구현하지 않습니다. 일반적인 요구사항을 자동으로 모두 이해하는 기능은 아닙니다.',
+        site.invalidEmail?'입력한 이메일 형식을 확인할 수 없어 링크를 넣지 않았습니다.':'',
+        site.unknownColor?'지원하지 않는 색상이어서 기본 파란색을 사용했습니다.':'',
+        'ZIP의 index.html을 열면 CSS와 JS가 연결됩니다. 단일 파일 미리보기도 제공합니다.'
+      ].filter(Boolean);
+      return {ok:true,kind:site.kind,title:site.title,slug:site.slug,files:site.files,bundle:site.bundle,appHtml:site.html,persona,reply:notes.join('\n')};
+    }
+  }
+
   // Route A: Multi-File Full-Stack Project Synthesis (`schema.sql` + `store.js` + `app.html`)
   if (!raw.includes('|') && ARCH_MOD && /(?:풀스택|전체\s*구조|멀티\s*파일|프로젝트\s*(?:구조|전체|만들어|짜|생성))/.test(raw)) {
     const proj = ARCH_MOD.synthesizeProject(raw);
