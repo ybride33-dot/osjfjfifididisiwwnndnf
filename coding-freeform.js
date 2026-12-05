@@ -2227,6 +2227,34 @@ function synthesizePolyFromExamples(examples, promptHint){
   return { program: matches[0], evaluated, matchesCount: matches.length };
 }
 
+/* Bounded counterexample-guided repair of PolyVM programs only. Never runs source text.
+ * Each retry re-synthesizes from accumulated examples and checks every supplied example.
+ * A match to examples is not proof that a natural-language requirement was understood. */
+function repairPolyWithExamples(initialProgram, examples, promptHint){
+  if(!initialProgram || !Array.isArray(examples) || !examples.length || examples.length>12)
+    return {ok:false,reason:'unsupported',attempts:0};
+  try {
+    const serialized=JSON.stringify(examples);
+    if(!serialized || serialized.length>4096 || examples.some(e=>!e || !Array.isArray(e.args) || e.args.length<1 || e.args.length>3 || !Object.prototype.hasOwnProperty.call(e,'output'))) return {ok:false,reason:'unsupported',attempts:0};
+  } catch (_) { return {ok:false,reason:'unsupported',attempts:0}; }
+  let candidate=initialProgram; const seen=[]; const started=Date.now();
+  for(let attempts=0;attempts<=3;attempts++){
+    if(Date.now()-started>1500)return {ok:false,reason:'time_limit',attempts};
+    let failed=-1;
+    for(let i=0;i<examples.length;i++){
+      const r=executePolyProgram(candidate,examples[i].args);
+      if(!r.ok||!polyEqual(r.value,examples[i].output)){failed=i;break;}
+    }
+    if(failed<0)return {ok:true,program:candidate,attempts,checked:examples.length};
+    if(attempts===3)return {ok:false,reason:'attempt_limit',attempts};
+    if(!seen.includes(failed))seen.push(failed);
+    const next=synthesizePolyFromExamples(seen.map(i=>examples[i]),promptHint);
+    if(!next)return {ok:false,reason:'no_candidate',attempts:attempts+1};
+    candidate=next.program;
+  }
+  return {ok:false,reason:'attempt_limit',attempts:3};
+}
+
 /* Semantic Poly-Type Planner for Example-Free Natural Prompts (str_arr, float, obj, mat2d, multi-step) */
 function planSemanticPolyProgram(prompt){
   const t = String(prompt || '').trim();
@@ -3196,6 +3224,7 @@ async function solveFreeform(rawText, options){
   const polyPlan = planSemanticPolyProgram(cleanPrompt);
   if (polyPlan) {
     let examplesPassed = true;
+    let repairReport = null;
     if (Array.isArray(examples) && examples.length > 0) {
       for (const ex of examples) {
         const r = executePolyProgram(polyPlan.program, ex.args);
@@ -3242,10 +3271,13 @@ async function solveFreeform(rawText, options){
         }
       }
       if (!examplesPassed) {
-        const fallbackPoly = synthesizePolyFromExamples(examples, cleanPrompt);
+        const repair = repairPolyWithExamples(polyPlan.program, examples, cleanPrompt);
+        // Keep the established all-example ranking when available; incremental evidence alone can overfit.
+        const fallbackPoly = synthesizePolyFromExamples(examples, cleanPrompt) || (repair.ok ? repair : null);
         if (fallbackPoly) {
           polyPlan.program = fallbackPoly.program;
           examplesPassed = true;
+          if (repair.ok) repairReport = repair;
         }
       }
     }
@@ -3264,6 +3296,7 @@ async function solveFreeform(rawText, options){
         ``,
         primaryCode
       ];
+      if (repairReport) lines.splice(3, 0, `⚠️ 원래 해석이 예제와 달라 예제에 맞는 후보로 교체했습니다. 요청의 다른 조건과 일치하는지는 확인되지 않았습니다. 후보 수정 ${repairReport.attempts}회, 제공 예제 ${repairReport.checked}개 AST 실행 확인; 생성된 코드는 별도 실행하지 않았습니다.`);
       if (wantsPython) lines.push(``, `// [동치 ES2020 JavaScript]\n${jsCode}`);
       lines.push(``, `※ 무실행(Zero-eval) 다중타입 AST VM(스텝 상한 ${MAX_VM_STEPS})에서 실측 검증되었습니다.`);
       return {
@@ -4353,6 +4386,7 @@ const api = {
   compilePolyProgramPy,
   compileOmegaToPython,
   synthesizePolyFromExamples,
+  repairPolyWithExamples,
   planSemanticPolyProgram,
   extractPromptAndExamples,
   normalizeCodingPrompt,
