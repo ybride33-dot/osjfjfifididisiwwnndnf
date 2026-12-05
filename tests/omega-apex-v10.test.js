@@ -72,7 +72,7 @@ function runStdinNode(stdinJsCode, rawStdin){
 }
 
 (async () => {
-  console.log('=== Omega-Apex v10 (v20.67) 4-Axis Intelligence & Performance Suite ===');
+  console.log('=== Omega-Apex v10 (v20.68) 4-Axis Intelligence & Performance Suite ===');
 
   // 1. Axis 1A: 1,560,572-Param OmegaApexBrainV10 Parity (< 1e-6) & 7,597,928 4-Brain Total Scale
   assert.strictEqual(apexPayload.schema, 10);

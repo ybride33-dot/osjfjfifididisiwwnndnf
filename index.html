@@ -1420,7 +1420,7 @@ function topicBridge(t,chat){
   }catch(e){ return null; }
 }
 
-const JVS_VER='20.67'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
+const JVS_VER='20.68'; /* 접속 게이트 정리 — 사장님 지시: 다음 에이전트(대체자)에게 전달할 코드 기반 접속 허용 */ /* v61 표기 수리 — 본체 주석 오타(브→비스)·사장님 3차 경고 반영 */ /* v60 전체백업(모든 jvs-* 키·ELO·두개골 래더 포함)+전체복원 — 레포 이사 대응(기존 백업은 S만 커버하는 빈틈 수리) */ /* v59 SW 강제 갱신 — 업데이트 감지 자동 리로드(구버전 캐시 감옥 탈출)+focus 시 갱신 체크 */ /* v58 브라우저 두개골 설치 즉사 수리 — pathConfig 공식 형식({default:wasm 경로·3.13 실측 404 아님})+loadModelFromHF 옵션 스펙 준수 */ /* v57 방어 수술 — out.reply 비문자열 강제 문자열화(addChat/타이핑·speak 안전)+오버레이 스택 기록(근원 추적) */ /* v56 브라우저 두개골 Promise 직렬화 수리 — async 기관 즉답+비동기 결과 evo/toast 보고(R(async) 금지 원칙 적용) */ /* v55 브라우저 두개골 — wllama WASM(q4 398MB 1회 캐시·오프라인 추론): 토큰0·왕복0·오염0, 수동 설치만(자동로드 없음=약폰 지뢰 재발 방지) */ /* v51 부팅 두뇌 자동로드 약폰 차단 — jvs-llm(0.5~1.7GB WebGPU) 자동 로드가 구형폰 탭 킬(흰화면) 유발 실측 → K.weak() 게이트(온라인 두뇌 계속·수동만 허용) */ /* v50 무한연마 부팅 안전화 — 자동재개 9초 지연·약폰 자동 감지 배치 8(구형폰 흰화면 실측 대응) */ /* v49 두개골 릴레이 — 폰 베이스(Qwen base)×도장 심판 폰 리허설(두개골 ELO 독립 래더·클립보드 릴레이·M1 심판 이식선) */ /* v48 천장철거+진짜 백그라운드 */ /* v46 탐색형 도장 — 무딕션: 9연산 후보 탐색→발견→부류별 휴리스틱 학습(시도 수 감소 실측) */ /* v45 도장 ELO 레이팅 — 문제별 배점·±180 매칭·승급/강등 + 워커 백그라운드 무한 연마 */ /* v44 도장 무한 연마 모드 — 알파제로 루프 상시화(저부하 틱 25판/0.7s) */ /* v43 자가훈련장 — 알파제로식 루프(판·심판·반복) 폰판 */ /* v42 포지 — 실급 코딩 기관: 실행증명·자가수정 6종·실적 실측 */ /* v41 보스 캘리브레이션 — 발화 실측→설명 깊이 자동 조절(렉 0) */ /* v40 메타인지 커널 — 비판자·궤적·카오스·윤회·역인과·촉매 */ /* 앱 버전 — 배포마다 갱신 (부팅·자기소개 공용) */
 try{ document.getElementById('verSub').textContent='MOBILE CORE · OMEGA v'+JVS_VER; }catch(e){}
 /* ═══ 대화 이해 엔진 (NLU v1) — 규칙이 아니라 확률로 문맥을 읽는다 ═══ */
 /* ① 토큰화 (한국어: 2~3음절 슬라이딩 + 조사 절단) */
@@ -2555,6 +2555,19 @@ async function brain(text){
   else { for(const pat in S.custom){ try{ if(new RegExp(pat,'i').test(t)) return {reply:S.custom[pat]}; }catch{} } }
   /* === 지능 코어 v4 (방정식·복리·통계·수론·진법·날짜·단위) — 전 엔진 최우선 (코딩·장문 서술형 지문 제외) === */
   if(!(typeof JVSFreeCoding!=='undefined'&&JVSFreeCoding.detectNaturalCodingIntent(rawText))){ const _sc=singularCore(t,low,en); if(_sc) return R(_sc); }
+  /* Limited follow-up editing for the latest generated static site. */
+  if(/(?:웹\s*사이트|사이트|\bwebsite\b)/i.test(rawText)&&/(?:색상|색깔|강조색)/.test(rawText)&&/(?:바꿔|바꾸|변경|수정)/.test(rawText)){
+    const match=rawText.trim().match(/^(?:자비스\s*)?(?:(?:이|최근|방금\s*만든)\s*)?(?:웹\s*사이트|사이트|website)\s*(?:의\s*)?(?:색상|색깔|강조색)(?:을|를|은|는)?\s*(#[a-f0-9]{6}|파란색|파랑|보라색|보라|초록색|초록|주황색|주황)(?:으로|로)?\s*(?:바꿔줘|변경해줘|수정해줘|바꿔|변경|수정)[.!?]?$/i);
+    if(!match)return R('색상 수정은 예: "웹사이트 색상을 보라색으로 바꿔줘"처럼 한 가지 색상만 지정해 주세요.');
+    if(typeof JVSSingularityArchitect==='undefined'||typeof JVSSingularityArchitect.editGeneratedWebsiteAccent!=='function')return R('웹사이트 수정 기능을 불러오지 못했습니다.');
+    await reportStage('edit');
+    const changed=JVSSingularityArchitect.editGeneratedWebsiteAccent(S.lastSiteBundle,S.ws,match[1]);
+    if(!changed.ok)return R(changed.reply);
+    S.ws['style.css']=changed.bundle['style.css'];S.ws['website-preview.html']=changed.preview;S.lastSiteBundle=changed.bundle;saveS();
+    return {reply:'🎨 최근 소개 웹사이트의 강조색을 '+changed.color+'로 변경했습니다. 연결된 CSS와 단일 파일 미리보기에 반영했습니다. 다른 파일은 변경하지 않았습니다.',lang:en?'en':'ko',actions:[{label:'📦 수정된 프로젝트 ZIP',type:'project_zip',name:'website.zip',files:changed.bundle},{label:'⬇️ 단일 파일 미리보기',type:'download',name:'website-preview.html',content:changed.preview,mime:'text/html'},{label:'🌐 최근 프로젝트 GitHub 배포',type:'claw_say',cmd:'github 프로젝트 배포해줘'}]};
+  }
+  if(/^(?:자비스\s*)?(?:(?:이|최근|방금\s*만든)\s*)?(?:웹\s*사이트|사이트)\s*(?:에|의)?\s*예약\s*(?:기능|시스템)(?:을|를)?\s*(?:추가해줘|만들어줘|구현해줘|추가|구현)[.!?]?$/i.test(rawText.trim()))
+    return R('예약 기능은 현재 정적 소개 사이트 수정에서 지원하지 않습니다. 프로젝트는 변경하지 않았습니다.');
   /* === 오메가-뮤턴트 v6: JARVIS↔ULTRON 인격 전환 · 수동 자율진화(시작하라@) · 멀티턴 작업기억 편집 === */
   if(typeof JVSOmegaMutant!=='undefined'){
     const _stObj=typeof store!=='undefined'?store:null;
