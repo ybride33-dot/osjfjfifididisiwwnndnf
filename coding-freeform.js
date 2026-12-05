@@ -2900,10 +2900,57 @@ function planOmegaArrayAlgorithms(prompt, examples, wantsPython){
     reply:`🧠 Omega 코딩\n· ${contract}\n· ${complexity}\n· JavaScript는 입력과 중간 계산 결과가 안전한 정수 범위라고 가정합니다.\n${examples && examples.length ? `· 제공 예제 ${examples.length}개 확인 (다른 입력의 정답은 보장하지 않음)\n` : ''}\n\`\`\`${wantsPython?'python':'javascript'}\n${code}\n\`\`\``};
 }
 
+// Explicit cycle-return contract for zero-indexed directed topological sort.
+// A valid topological order is not unique, so example validation checks the order semantically.
+function planExplicitTopo(prompt, examples, wantsPython){
+  const p=String(prompt||'');
+  if(!/(?:위상\s*정렬|topological\s*sort)/i.test(p) || !/(?:사이클|순환|cycle)/i.test(p) || !/(?:\bnull\b|\bnone\b|-1|빈\s*배열|empty\s*(?:array|list)|\[\])/i.test(p)) return null;
+  if(/타입스크립트|typescript|c\+\+|\bcpp\b|\bjava\b(?!script)/i.test(p))return {ok:false,kind:'omega_example_conflict',reply:'이 사이클 반환 조건은 JavaScript와 Python만 지원합니다.'};
+  // Only accept an explicit cycle-to-return relationship within one clause.
+  const clause='[^.\\n!?;]{0,80}';
+  const cycle='(?:사이클|순환|cycle)';
+  const value='(?:\\bnull\\b|\\bnone\\b|-1|빈\\s*배열|empty\\s*(?:array|list)|\\[\\])';
+  const returns='(?:반환|리턴|return)';
+  const linked=new RegExp(cycle+clause+value+clause+returns+'|'+cycle+clause+returns+clause+value+'|'+returns+clause+value+clause+cycle,'i');
+  if(!linked.test(p)||/(?:1\s*[- ]?\s*(?:indexed|based)|1부터|1\s*번부터|일\s*부터|not\s+return|do\s+not|반환하지|반환하면\s*안|리턴하지)/i.test(p))
+    return {ok:false,kind:'omega_example_conflict',reply:'⚠️ 사이클 반환 조건이나 정점 번호를 확실히 해석하지 못했습니다. 0부터 시작하는 정점과 사이클 시 반환값을 명확히 지정해 주세요.'};
+  const tokens=[];
+  if(/\bnull\b|\bnone\b/i.test(p))tokens.push('null');
+  if(/-1\b/.test(p))tokens.push('-1');
+  if(/빈\s*배열|empty\s*(?:array|list)|\[\]/i.test(p))tokens.push('empty');
+  if(tokens.length!==1 || /(?:사이클|순환|cycle)\s*(?:이|가)?\s*(?:없|없는|없으면|not\s+present|does\s+not)/i.test(p) || /(?:대신|말고|아닌|except|instead)/i.test(p))
+    return {ok:false,kind:'omega_example_conflict',reply:'⚠️ 사이클이 있을 때의 반환 조건을 확실히 구분하지 못했습니다. 반환값을 하나만 명시해 주세요.'};
+  const mode=tokens[0],jsFailure=mode==='null'?'null':mode==='-1'?'-1':'[]',pyFailure=mode==='null'?'None':mode==='-1'?'-1':'[]';
+  const analyze=(n,edges)=>{
+    if(!Number.isInteger(n)||n<0||n>10000||!Array.isArray(edges)||edges.length>30000)throw Error('invalid graph');
+    const adj=Array.from({length:n},()=>[]),indeg=Array(n).fill(0);
+    for(const e of edges){if(!Array.isArray(e)||e.length!==2||!e.every(Number.isInteger)||e[0]<0||e[0]>=n||e[1]<0||e[1]>=n)throw Error('invalid edge');adj[e[0]].push(e[1]);indeg[e[1]]++;}
+    const q=[];for(let i=0;i<n;i++)if(indeg[i]===0)q.push(i);
+    for(let i=0;i<q.length;i++)for(const v of adj[q[i]])if(--indeg[v]===0)q.push(v);
+    return q.length===n;
+  };
+  if(Array.isArray(examples)&&examples.length){
+    try{for(const ex of examples){
+      if(!Array.isArray(ex.args)||ex.args.length!==2)throw Error('invalid arguments');
+      const [n,edges]=ex.args,acyclic=analyze(n,edges),out=ex.output;
+      if(!acyclic){if(mode==='null'?out!==null:mode==='-1'?out!==-1:!Array.isArray(out)||out.length!==0)throw Error('cycle mismatch');}
+      else {
+        if(!Array.isArray(out)||out.length!==n||new Set(out).size!==n||!out.every(x=>Number.isInteger(x)&&x>=0&&x<n))throw Error('invalid order');
+        const pos=Array(n);out.forEach((v,i)=>{pos[v]=i;});if(!edges.every(([u,v])=>pos[u]<pos[v]))throw Error('invalid order');
+      }
+    }}catch(_){return {ok:false,kind:'omega_example_conflict',reply:'❌ 위상 정렬의 사이클 조건 또는 예제가 맞지 않습니다. 입력과 반환값을 확인해 주세요.'};}
+  }
+  const js=`function solution(n, edges) {\n  const adj = Array.from({length:n}, () => []);\n  const indeg = Array(n).fill(0);\n  for (const [u,v] of edges) { adj[u].push(v); indeg[v]++; }\n  const order = [];\n  for (let i=0;i<n;i++) if (indeg[i]===0) order.push(i);\n  for (let i=0;i<order.length;i++) for (const v of adj[order[i]]) if (--indeg[v]===0) order.push(v);\n  return order.length===n ? order : ${jsFailure};\n}`;
+  const py=`def solution(n, edges):\n    adj = [[] for _ in range(n)]\n    indeg = [0] * n\n    for u, v in edges:\n        adj[u].append(v)\n        indeg[v] += 1\n    order = [i for i in range(n) if indeg[i] == 0]\n    i = 0\n    while i < len(order):\n        for v in adj[order[i]]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                order.append(v)\n        i += 1\n    return order if len(order) == n else ${pyFailure}`;
+  const language=wantsPython?'python':'javascript',code=wantsPython?py:js;
+  return {ok:true,kind:'topo_explicit_contract',language,code,jsCode:js,pyCode:py,cleanPrompt:p,ast:'위상 정렬 · 명시된 사이클 반환값',reply:`🧠 위상 정렬\n· 정점 0부터 n-1까지, 방향 간선 [출발, 도착]을 가정합니다.\n· 사이클이 있으면 ${wantsPython?pyFailure:jsFailure}를 반환합니다.\n· 시간 O(V+E), 공간 O(V+E). 입력이 유효한 그래프라고 가정합니다.\n${examples&&examples.length?'· 제공 예제를 조건에 맞춰 확인했습니다. 다른 입력 정답을 보장하지 않습니다.\n':''}\n\`\`\`${language}\n${code}\n\`\`\``};
+}
+
 /* Small, explicitly scoped algorithms with deterministic implementations and contracts.
  * Matched only when the request specifies the essential output semantics. */
 function planOmegaAlgorithms(prompt, examples, wantsPython){
   const p = String(prompt || '');
+  const topo=planExplicitTopo(p,examples,wantsPython); if(topo)return topo;
   if (/타입스크립트|typescript|c\+\+|\bcpp\b/i.test(p)) return null;
   let spec;
   if (/(?:두\s*수|두\s*개의?\s*수|two\s*sum)/i.test(p) && /(?:합|sum)/i.test(p) && /(?:인덱스|indices|index)/i.test(p)) {
