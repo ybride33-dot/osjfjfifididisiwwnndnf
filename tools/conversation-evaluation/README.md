@@ -1,0 +1,5 @@
+# Multi-turn website test
+
+`node tools/conversation-evaluation/run.js` runs three fixed requests in sequence through the app's extracted `brain` function and actual coding solver with a shared in-memory store. Worker execution, storage, and various UI globals are substituted. The general dialogue fallback is a stub, so a fallback marker only establishes that the specific route was missed; it is not the real dialogue reply. Baseline recorded before this patch; after records the same three requests and is a development, not blind, comparison. No real browser, user site upload or deployment is involved.
+
+`tests/website-followup-conversation.test.js` tests a different site and command sequence, ZIP contents, preserved files, component behavior with DOM doubles, snapshot conflict and unsupported edits. This does not demonstrate general-purpose project editing. Only a narrowly specified color change on the latest unmodified generated static introduction site is supported. Other changes, including reservations, are not implemented.

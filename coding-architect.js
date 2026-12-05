@@ -2476,6 +2476,26 @@ function synthesizeWebsite(rawText){
   return {ok:true,kind:'multifile_project',website:true,title,slug:'website',mainFile:'website-preview.html',html:preview,files,bundle,invalidEmail:!!email&&!safeEmail,unknownColor:!!colorText&&!colors[colorText]};
 }
 
+// Edit only an unmodified snapshot produced by synthesizeWebsite; keep preview and ZIP in sync.
+function editGeneratedWebsiteAccent(bundle, workspace, color){
+  const colors={'파랑':'#2864e8','파란색':'#2864e8','보라':'#7044d4','보라색':'#7044d4','초록':'#167b54','초록색':'#167b54','주황':'#b84b11','주황색':'#b84b11'};
+  const key=String(color||'').trim().toLowerCase();
+  const next=colors[key]||(/^#[a-f0-9]{6}$/.test(key)?key:null);
+  if(!next)return {ok:false,reply:'지원하는 색상은 파랑·보라·초록·주황 또는 #RRGGBB입니다.'};
+  if(!bundle||!workspace||typeof bundle['index.html']!=='string'||typeof bundle['style.css']!=='string'||typeof bundle['app.js']!=='string'||typeof workspace['website-preview.html']!=='string')
+    return {ok:false,reply:'최근에 만든 정적 소개 웹사이트가 없습니다. 먼저 웹사이트를 만들어 주세요.'};
+  if(workspace['website-index.html']!==bundle['index.html']||workspace['style.css']!==bundle['style.css']||workspace['app.js']!==bundle['app.js'])
+    return {ok:false,reply:'작업 파일이 저장된 프로젝트와 달라 수정을 중단했습니다. 파일을 확인해 주세요.'};
+  if(!bundle['index.html'].includes('정적 소개 사이트')||!bundle['index.html'].includes('href="./style.css"'))
+    return {ok:false,reply:'이 수정은 자비스가 만든 정적 소개 사이트만 지원합니다.'};
+  const css=bundle['style.css'],matches=[...css.matchAll(/--accent:#[0-9a-f]{6};/gi)];
+  const needle='<style>'+css+'</style>',preview=workspace['website-preview.html'];
+  if(matches.length!==1||preview.indexOf(needle)<0||preview.indexOf(needle)!==preview.lastIndexOf(needle))
+    return {ok:false,reply:'미리보기나 스타일 구조가 변경되어 안전하게 수정할 수 없습니다.'};
+  const updated=css.replace(matches[0][0],'--accent:'+next+';');
+  return {ok:true,color:next,bundle:Object.assign({},bundle,{'style.css':updated}),preview:preview.replace(needle,'<style>'+updated+'</style>')};
+}
+
 function synthesizeProject(rawText){
   const t = String(rawText || '').trim();
   if (!/(?:풀스택|전체\s*구조|멀티\s*파일|프로젝트\s*(?:구조|전체|만들어|짜)|칸반\s*보드|마크다운\s*에디터|코드\s*에디터\s*ide|차트\s*대시보드)/i.test(t)) {
@@ -2616,7 +2636,8 @@ const api = {
   synthesizeClassModule,
   synthesizeSQL,
   synthesizeProject,
-  synthesizeWebsite
+  synthesizeWebsite,
+  editGeneratedWebsiteAccent
 };
 
 if (typeof globalThis !== 'undefined') globalThis.JVSSingularityArchitect = api;

@@ -1,0 +1,47 @@
+[
+  {
+    "prompt": "소개 웹사이트 만들어줘\n이름: 나무 공방\n소개: 나무로 만드는 작은 물건\n색상: 파랑\n섹션: 소개, 작업, 문의",
+    "reply": "🏗️ **정적 소개 웹사이트** — HTML, CSS, JS가 연결된 템플릿입니다.\n이름·소개·색상·섹션은 요청의 명시된 항목을 사용하며, 미입력 콘텐츠는 직접 수정할 수 있는 안내문입니다.\n로그인·결제·서버·데이터베이스는 구현하지 않습니다. 일반적인 요구사항을 자동으로 모두 이해하는 기능은 아닙니다.\nZIP의 index.html을 열면 CSS와 JS가 연결됩니다. 단일 파일 미리보기도 제공합니다.",
+    "actions": [
+      "claw_say",
+      "project_zip",
+      "download",
+      "copy"
+    ],
+    "bundleChanged": true,
+    "accent": "--accent:#2864e8",
+    "files": [
+      "index.html",
+      "style.css",
+      "app.js"
+    ]
+  },
+  {
+    "prompt": "이 웹사이트 색상을 보라색으로 바꿔줘",
+    "reply": "🎨 최근 소개 웹사이트의 강조색을 #7044d4로 변경했습니다. 연결된 CSS와 단일 파일 미리보기에 반영했습니다. 다른 파일은 변경하지 않았습니다.",
+    "actions": [
+      "project_zip",
+      "download",
+      "claw_say"
+    ],
+    "bundleChanged": true,
+    "accent": "--accent:#7044d4",
+    "files": [
+      "index.html",
+      "style.css",
+      "app.js"
+    ]
+  },
+  {
+    "prompt": "이 사이트에 예약 기능을 추가해줘",
+    "reply": "예약 기능은 현재 정적 소개 사이트 수정에서 지원하지 않습니다. 프로젝트는 변경하지 않았습니다.",
+    "actions": [],
+    "bundleChanged": false,
+    "accent": "--accent:#7044d4",
+    "files": [
+      "index.html",
+      "style.css",
+      "app.js"
+    ]
+  }
+]
