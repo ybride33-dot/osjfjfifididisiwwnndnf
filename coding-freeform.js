@@ -2872,7 +2872,7 @@ function planOmegaArrayAlgorithms(prompt, examples, wantsPython){
     py = `def solution(nums):\n    out = [1] * len(nums)\n    product = 1\n    for i, value in enumerate(nums):\n        out[i] = product\n        product *= value\n    product = 1\n    for i in range(len(nums) - 1, -1, -1):\n        out[i] *= product\n        product *= nums[i]\n    return out`;
     contract = '각 위치마다 자기 자신을 제외한 원소의 곱을 반환합니다. 빈 배열은 빈 배열, 길이 1은 [1]입니다.';
     complexity = '시간 O(n), 출력 외 공간 O(1)';
-  } else if (/(?:누락|빠진|missing)/i.test(p) && /(?:양의|양수|positive)/i.test(p) && /(?:가장\s*작은|최소|smallest|first)/i.test(p) && /(?:정수|integer)/i.test(p) && !/(?:정렬된|sorted|자연수.*\bk\b|목록|리스트|모든|합계|개수)/i.test(p)) {
+  } else if (/(?:누락|빠진|missing|존재하지\s*않는)/i.test(p) && /(?:양의|양수|positive)/i.test(p) && /(?:가장\s*작은|최소|smallest|first)/i.test(p) && /(?:정수|integer)/i.test(p) && !/(?:정렬된|sorted|자연수.*\bk\b|목록|리스트|모든|합계|개수|번째|second|third|kth|몇\s*번째)/i.test(p)) {
     run = function solution(nums) {
       const present = new Set(nums);
       for (let n = 1; n <= nums.length; n++) if (!present.has(n)) return n;
