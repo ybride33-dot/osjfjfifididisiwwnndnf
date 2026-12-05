@@ -48,7 +48,7 @@ function bootIndexBrainContext() {
   };
 
   const sandbox = vm.createContext({
-    JVS_VER: '20.65',
+    JVS_VER: '20.66',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
@@ -93,7 +93,7 @@ function bootIndexBrainContext() {
 }
 
 (async () => {
-  console.log('=== Omega-Scratch v14 (v20.65) Multi-Clause (A & B & C) Decoder, Boolean AST & Bitmask I/O Suite ===');
+  console.log('=== Omega-Scratch v14 (v20.66) Multi-Clause (A & B & C) Decoder, Boolean AST & Bitmask I/O Suite ===');
 
   // 1. Security & Zero-Template Invariants
   const scratchSrc = fs.readFileSync(path.join(ROOT, 'jarvis-scratch-coder.js'), 'utf8');
@@ -308,12 +308,12 @@ function bootIndexBrainContext() {
   assert.deepStrictEqual(runCompiledJS(pureIO3.jsCode, [[5, 191, 242, 313, 323]]), [191, 313]);
   console.log('  [PASS] 5. Multi-Clause (A & B & C / 5-Clause / (A|B)&!C / String 3-Clause / Pure-I/O Set-Cover) Verified');
 
-  // 6. End-to-End index.html brain(), SW 111, JVS_VER 20.65 & Honest OOD Boundary
+  // 6. End-to-End index.html brain(), SW 111, JVS_VER 20.66 & Honest OOD Boundary
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-126'"), 'SW CV must be jarvis-v4-single-126');
+  assert.ok(swSrc.includes("const CV='jarvis-v4-single-127'"), 'SW CV must be jarvis-v4-single-127');
   assert.ok(swSrc.includes("'./jarvis-scratch-coder.js'"), 'SW must precache jarvis-scratch-coder.js');
-  assert.ok(htmlSrc.includes("const JVS_VER='20.65'"), 'index.html JVS_VER must be 20.65');
+  assert.ok(htmlSrc.includes("const JVS_VER='20.66'"), 'index.html JVS_VER must be 20.66');
 
   const ctx = bootIndexBrainContext();
   const statusReply = await ctx.brain('자비스 오메가 스크래치 보고');
@@ -329,7 +329,7 @@ function bootIndexBrainContext() {
   const oodHonest = await ctx.brain('레드블랙트리 삭제 알고리즘 코드 짜줘');
   assert.ok(oodHonest.reply.includes('정직한 로컬 능력 경계 안내'), 'Unprogrammed OOD must honestly report capability boundary');
   assert.strictEqual(oodHonest.actions ? oodHonest.actions.length : 0, 0);
-  console.log('  [PASS] 6. End-to-End brain(), SW 111, JVS_VER 20.65 & Honest OOD Boundary Verified');
+  console.log('  [PASS] 6. End-to-End brain(), SW 111, JVS_VER 20.66 & Honest OOD Boundary Verified');
 
   console.log('ALL OMEGA-SCRATCH V14 TESTS PASSED.');
 })().catch(err => {
