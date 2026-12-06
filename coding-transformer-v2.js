@@ -998,7 +998,7 @@ async function report(fetcher){
     const lb = m.loops_benchmark || {};
     const v1b = m.v1_benchmark || {};
     return [
-      '🧬 자비스 오메가 코딩 초지능 연구 보고 (v4 · LET·FOLD 스코프 AST + 실전 JS 디버거 + 개념학습·자율 챌린저)',
+      '🧬 자비스 오메가 코딩 연구 보고 (v4 · LET·FOLD 스코프 AST + 실전 JS 디버거 + 개념학습·자율 챌린저)',
       `· 아키텍처: 양방향 인코더 ${m.enc_layers}층 + 렉시컬 스코프 교차어텐션 디코더 ${m.layers}층 + 가치헤드 + 결합 재순위화기 (차원 ${m.dimension}, 헤드 ${m.heads}, FF ${m.ff}), 가중치 ${m.parameters.toLocaleString()}개 (Int8 양자화)`,
       `· 표현 방식: ${m.vocab_tokens}종 타입·스코프 안전 전위 AST 토큰 (${AST_MOD.SIGNATURES.length}개 시그니처, LET 지역변수·FOLD/LOOP/SCAN 상태누산 루프 포함) + 문법 제약 Beam Search (문법·타입·미선언 변수 오류 0%)`,
       `· 1단계 조합·루프 문법 지도학습: 기초 ${m.supervised_tasks}종 + 조합·루프 ${m.compositional_tasks}종 = 총 ${(m.supervised_tasks + m.compositional_tasks).toLocaleString()}종 AST 과업 (${m.supervised_prompts.toLocaleString()}개 한국어 요청, 벤치마크 신유형 AST와 0% 중복)`,

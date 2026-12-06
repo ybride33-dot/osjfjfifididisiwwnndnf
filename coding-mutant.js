@@ -1067,7 +1067,7 @@ function detectFollowUpIntent(rawText, store){
   const t = String(rawText || '').trim();
   if (!t || t.length < 3 || t.length > 110 || t.includes('\n') || t.includes('|')) return null;
   if (NAR_MOD && NAR_MOD.isLongNarrativeProblem(t)) return null;
-  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹)/.test(t)) {
+  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹)/.test(t)) {
     return null;
   }
   const canvas = loadCanvas(store);
@@ -1538,8 +1538,8 @@ async function solveMutant(rawText, options){
   }
 
   const headerBadge = persona === 'ultron'
-    ? `🔴 **[ULTRON OMEGA-SINGULARITY v7 · 4.03M 12-MoE 초지능 코어]**`
-    : `🧠 **[J.A.R.V.I.S OMEGA-SINGULARITY v7 · 4.03M 12-MoE 초지능 에이전트]**`;
+    ? `🔴 **[ULTRON OMEGA-SINGULARITY v7 · 4.03M 12-MoE 코딩 코어]**`
+    : `🧠 **[J.A.R.V.I.S OMEGA-SINGULARITY v7 · 4.03M 12-MoE 코딩 에이전트]**`;
 
   // Compute 64D Semantic Embedding & check Tier-2 Episodic Vector Vault (RAG)
   let semVec = null;
@@ -1812,7 +1812,7 @@ async function solveMutant(rawText, options){
     }
     const activeBadge = draft.narrativeReport
       ? (persona === 'ultron'
-        ? `🔴 **[ULTRON OMEGA-SINGULARITY v7 × OMEGA-READER v8 · 4.80M 초장문 초지능 코어]**`
+        ? `🔴 **[ULTRON OMEGA-SINGULARITY v7 × OMEGA-READER v8 · 4.80M 장문 코딩 코어]**`
         : `🧠 **[J.A.R.V.I.S OMEGA-SINGULARITY v7 × OMEGA-READER v8 · 4.80M 초장문 추론 에이전트]**`)
       : headerBadge;
     draft.reply = [activeBadge, ...metaLines, bodyWithoutOldTitle].join('\n');

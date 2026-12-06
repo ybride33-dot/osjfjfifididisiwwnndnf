@@ -1,0 +1,840 @@
+{
+  "suite_sha256": "70908f3d932eaa594a3c09fc88ebc9cf212d1eb42a6baffdabaada76d715b302",
+  "controls": {
+    "positive": "pass in JS/Python",
+    "negative": "rejected in JS/Python"
+  },
+  "attempts": 1,
+  "debug_attempted": false,
+  "milestone_passed": false,
+  "note": "Existing data is not a blind holdout; generated code was executed in a Linux namespace with restricted rootfs. General automatic debugging was not exercised. See README.",
+  "total": 50,
+  "js_pass": 21,
+  "py_pass": 11,
+  "both_pass": 11,
+  "results": [
+    {
+      "id": "add",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 4
+        },
+        "expected": 11
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "error": "object of type 'int' has no len()"
+        },
+        "expected": 11
+      }
+    },
+    {
+      "id": "subtract",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 1
+        },
+        "expected": 7
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "multiply",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 0
+        },
+        "expected": 42
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "factorial",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 6",
+        "actual": {
+          "value": 1
+        },
+        "expected": null
+      }
+    },
+    {
+      "id": "gcd",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "lcm",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "is_prime",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 2
+        },
+        "expected": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "fib",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "digit_sum",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "sum_1_to_n",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 35
+        },
+        "expected": 15
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 35
+        },
+        "expected": 15
+      }
+    },
+    {
+      "id": "divides",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 30
+        },
+        "expected": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 30
+        },
+        "expected": true
+      }
+    },
+    {
+      "id": "abs_diff",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "error": "a.concat is not a function"
+        },
+        "expected": 7
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "array_sum",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 5
+        },
+        "expected": 10
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 5
+        },
+        "expected": 10
+      }
+    },
+    {
+      "id": "array_product",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "second_max",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "max_subarray",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": -2
+        },
+        "expected": 6
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": -2
+        },
+        "expected": 6
+      }
+    },
+    {
+      "id": "lis_len",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 8
+        },
+        "expected": 4
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 8
+        },
+        "expected": 4
+      }
+    },
+    {
+      "id": "array_mode",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": {
+            "1": 1,
+            "2": 2,
+            "3": 1
+          }
+        },
+        "expected": 2
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": {
+            "1": 1,
+            "2": 2,
+            "3": 1
+          }
+        },
+        "expected": 2
+      }
+    },
+    {
+      "id": "prefix_sum",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "two_sum",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 11
+        },
+        "expected": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "binary_search",
+      "js": {
+        "pass": false,
+        "reason": "case 2",
+        "actual": {
+          "value": 1
+        },
+        "expected": -1
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 2",
+        "actual": {
+          "value": 1
+        },
+        "expected": -1
+      }
+    },
+    {
+      "id": "prime_list",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 0
+        },
+        "expected": [
+          2,
+          3,
+          5,
+          7
+        ]
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 0
+        },
+        "expected": [
+          2,
+          3,
+          5,
+          7
+        ]
+      }
+    },
+    {
+      "id": "palindrome",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "brackets_valid",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 6
+        },
+        "expected": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 6
+        },
+        "expected": true
+      }
+    },
+    {
+      "id": "anagram",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "edit_distance",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "vowel_count",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 2
+        },
+        "expected": 3
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 2
+        },
+        "expected": 3
+      }
+    },
+    {
+      "id": "even_square_sum",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "pos_double_sum",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "unique_sort_asc",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": false
+        },
+        "expected": [
+          1,
+          2,
+          4
+        ]
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": false
+        },
+        "expected": [
+          1,
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "norm_palindrome",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": false
+        },
+        "expected": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": false
+        },
+        "expected": true
+      }
+    },
+    {
+      "id": "reverse_words_hyphen",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "sp_pos_sum",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "sp_odd_square_sum",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "sp_neg_abs_max",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 2",
+        "actual": {
+          "value": 0
+        },
+        "expected": null
+      }
+    },
+    {
+      "id": "sp_even_double_arr",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "error": "name 'null' is not defined"
+        },
+        "expected": [
+          4,
+          8
+        ]
+      }
+    },
+    {
+      "id": "sp_uniq_sort_desc",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            2,
+            5,
+            1
+          ]
+        },
+        "expected": [
+          5,
+          2,
+          1
+        ]
+      },
+      "py": {
+        "pass": false,
+        "reason": "no emitted code",
+        "kind": "omega_neural_symbolic"
+      }
+    },
+    {
+      "id": "sp_top_k_desc",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "sp_prime_filter_sum",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 150
+        },
+        "expected": 18
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 3
+        },
+        "expected": 18
+      }
+    },
+    {
+      "id": "sp_prime_count_arr",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 0
+        },
+        "expected": 3
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "error": "'<' not supported between instances of 'list' and 'int'"
+        },
+        "expected": 3
+      }
+    },
+    {
+      "id": "sp_sum_squares_2",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 25
+        },
+        "expected": 29
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 25
+        },
+        "expected": 29
+      }
+    },
+    {
+      "id": "sp_trim_upper",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            "HELLO"
+          ]
+        },
+        "expected": "HELLO"
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            "HELLO"
+          ]
+        },
+        "expected": "HELLO"
+      }
+    },
+    {
+      "id": "sp_trim_lower",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            "hello"
+          ]
+        },
+        "expected": "hello"
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            "hello"
+          ]
+        },
+        "expected": "hello"
+      }
+    },
+    {
+      "id": "sp_rev_words_space",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            "gamma",
+            "beta",
+            "alpha"
+          ]
+        },
+        "expected": "gamma beta alpha"
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            "gamma",
+            "beta",
+            "alpha"
+          ]
+        },
+        "expected": "gamma beta alpha"
+      }
+    },
+    {
+      "id": "sp_uniq_len",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 5
+        },
+        "expected": 3
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 5
+        },
+        "expected": 3
+      }
+    },
+    {
+      "id": "sp_all_pos",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "error": "name 'null' is not defined"
+        },
+        "expected": true
+      }
+    },
+    {
+      "id": "novel_odd_double_sum",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 10
+        },
+        "expected": 8
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 10
+        },
+        "expected": 8
+      }
+    },
+    {
+      "id": "novel_pos_square_max",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 64
+        },
+        "expected": 16
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "error": "name 'null' is not defined"
+        },
+        "expected": 16
+      }
+    },
+    {
+      "id": "novel_even_count",
+      "js": {
+        "pass": true
+      },
+      "py": {
+        "pass": true
+      }
+    },
+    {
+      "id": "novel_neg_filter_rev",
+      "js": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            -10,
+            -6,
+            -2
+          ]
+        },
+        "expected": [
+          -5,
+          -3,
+          -1
+        ]
+      },
+      "py": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": [
+            -10,
+            -6,
+            -2
+          ]
+        },
+        "expected": [
+          -5,
+          -3,
+          -1
+        ]
+      }
+    }
+  ]
+}

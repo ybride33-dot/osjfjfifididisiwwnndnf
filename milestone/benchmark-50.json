@@ -1,0 +1,2821 @@
+{
+  "schema": 1,
+  "source": "training/omega-benchmark-v1.json, first 50 distinct IDs in original order",
+  "note": "Pre-existing data, not held out; oracle correctness and specification ambiguity not independently audited. Treat results as provisional.",
+  "cases": [
+    {
+      "id": "add",
+      "prompt": "전달받은 두 정수를 합쳐서 결과를 내보내 줘",
+      "tests": [
+        {
+          "args": [
+            4,
+            7
+          ],
+          "output": 11
+        },
+        {
+          "args": [
+            -5,
+            2
+          ],
+          "output": -3
+        },
+        {
+          "args": [
+            0,
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            12,
+            -12
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            9,
+            8
+          ],
+          "output": 17
+        },
+        {
+          "args": [
+            -3,
+            -6
+          ],
+          "output": -9
+        }
+      ]
+    },
+    {
+      "id": "subtract",
+      "prompt": "앞 숫자에서 뒤 숫자를 차감한 값을 계산해 줘",
+      "tests": [
+        {
+          "args": [
+            10,
+            3
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            -2,
+            5
+          ],
+          "output": -7
+        },
+        {
+          "args": [
+            0,
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            7,
+            9
+          ],
+          "output": -2
+        },
+        {
+          "args": [
+            -4,
+            -4
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            15,
+            6
+          ],
+          "output": 9
+        }
+      ]
+    },
+    {
+      "id": "multiply",
+      "prompt": "두 정수를 서로 곱셈하여 반환하는 코드를 짜 줘",
+      "tests": [
+        {
+          "args": [
+            6,
+            7
+          ],
+          "output": 42
+        },
+        {
+          "args": [
+            -3,
+            4
+          ],
+          "output": -12
+        },
+        {
+          "args": [
+            0,
+            9
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            -2,
+            -5
+          ],
+          "output": 10
+        },
+        {
+          "args": [
+            8,
+            1
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            5,
+            5
+          ],
+          "output": 25
+        }
+      ]
+    },
+    {
+      "id": "factorial",
+      "prompt": "음이 아닌 정수 n이 주어질 때 n! 값을 돌려줘",
+      "tests": [
+        {
+          "args": [
+            0
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            4
+          ],
+          "output": 24
+        },
+        {
+          "args": [
+            5
+          ],
+          "output": 120
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 720
+        },
+        {
+          "args": [
+            -1
+          ],
+          "output": null
+        }
+      ]
+    },
+    {
+      "id": "gcd",
+      "prompt": "두 자연수 혹은 정수의 최대공약수를 찾아 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            24,
+            36
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            14,
+            15
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            100,
+            25
+          ],
+          "output": 25
+        },
+        {
+          "args": [
+            0,
+            7
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            18,
+            12
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            9,
+            6
+          ],
+          "output": 3
+        }
+      ]
+    },
+    {
+      "id": "lcm",
+      "prompt": "주어진 두 정수의 최소공배수를 구해 돌려줘",
+      "tests": [
+        {
+          "args": [
+            4,
+            6
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            7,
+            5
+          ],
+          "output": 35
+        },
+        {
+          "args": [
+            12,
+            18
+          ],
+          "output": 36
+        },
+        {
+          "args": [
+            0,
+            5
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            3,
+            9
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            8,
+            10
+          ],
+          "output": 40
+        }
+      ]
+    },
+    {
+      "id": "is_prime",
+      "prompt": "입력된 숫자가 소수에 해당하는지 참·거짓으로 알려줘",
+      "tests": [
+        {
+          "args": [
+            2
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            17
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            0
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            -5
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            15
+          ],
+          "output": false
+        }
+      ]
+    },
+    {
+      "id": "fib",
+      "prompt": "피보나치 수열에서 n번째 위치의 숫자를 구해 줘",
+      "tests": [
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            6
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 13
+        },
+        {
+          "args": [
+            10
+          ],
+          "output": 55
+        },
+        {
+          "args": [
+            2
+          ],
+          "output": 1
+        }
+      ]
+    },
+    {
+      "id": "digit_sum",
+      "prompt": "정수 각 자리의 숫자를 전부 합한 값을 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            123
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            -405
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            99
+          ],
+          "output": 18
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            1001
+          ],
+          "output": 2
+        }
+      ]
+    },
+    {
+      "id": "sum_1_to_n",
+      "prompt": "1부터 입력 정수 n까지 차례대로 더한 합을 구해 줘",
+      "tests": [
+        {
+          "args": [
+            5
+          ],
+          "output": 15
+        },
+        {
+          "args": [
+            10
+          ],
+          "output": 55
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            -3
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            20
+          ],
+          "output": 210
+        }
+      ]
+    },
+    {
+      "id": "divides",
+      "prompt": "첫 번째 정수가 두 번째 정수로 나머지 없이 나누어지는지 확인해 줘",
+      "tests": [
+        {
+          "args": [
+            12,
+            3
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            12,
+            5
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            0,
+            4
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            7,
+            0
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            -10,
+            2
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            9,
+            3
+          ],
+          "output": true
+        }
+      ]
+    },
+    {
+      "id": "abs_diff",
+      "prompt": "두 수 a, b가 얼마나 떨어져 있는지 절댓값 차이를 구해 줘",
+      "tests": [
+        {
+          "args": [
+            3,
+            10
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            10,
+            3
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            -2,
+            4
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            5,
+            5
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            0,
+            -7
+          ],
+          "output": 7
+        },
+        {
+          "args": [
+            -3,
+            -8
+          ],
+          "output": 5
+        }
+      ]
+    },
+    {
+      "id": "array_sum",
+      "prompt": "정수 배열 안의 숫자를 빠짐없이 더한 합계를 알려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 10
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -5,
+              5
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              10
+            ]
+          ],
+          "output": 10
+        },
+        {
+          "args": [
+            [
+              -2,
+              -3,
+              -1
+            ]
+          ],
+          "output": -6
+        },
+        {
+          "args": [
+            [
+              7,
+              0,
+              3
+            ]
+          ],
+          "output": 10
+        }
+      ]
+    },
+    {
+      "id": "array_product",
+      "prompt": "목록에 담긴 모든 정수를 곱한 결과를 돌려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 24
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            [
+              5,
+              0,
+              2
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -2,
+              3
+            ]
+          ],
+          "output": -6
+        },
+        {
+          "args": [
+            [
+              -2,
+              -3
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": 7
+        }
+      ]
+    },
+    {
+      "id": "second_max",
+      "prompt": "배열에서 중복을 제외하고 두 번째로 큰 숫자를 찾아 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              5,
+              1,
+              5,
+              3
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30
+            ]
+          ],
+          "output": 20
+        },
+        {
+          "args": [
+            [
+              4,
+              4
+            ]
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              -5,
+              -1,
+              -3
+            ]
+          ],
+          "output": -3
+        }
+      ]
+    },
+    {
+      "id": "max_subarray",
+      "prompt": "정수 배열의 연속 구간들 가운데 합이 가장 큰 값을 구해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              -2,
+              1,
+              -3,
+              4,
+              -1,
+              2,
+              1,
+              -5,
+              4
+            ]
+          ],
+          "output": 6
+        },
+        {
+          "args": [
+            [
+              -3,
+              -1,
+              -2
+            ]
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [
+              5,
+              4,
+              -1,
+              7,
+              8
+            ]
+          ],
+          "output": 23
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              3
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              -2,
+              5,
+              -1,
+              4
+            ]
+          ],
+          "output": 8
+        }
+      ]
+    },
+    {
+      "id": "lis_len",
+      "prompt": "순서를 유지하며 점차 커지는 부분수열의 최대 길이를 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              10,
+              9,
+              2,
+              5,
+              3,
+              7,
+              101,
+              18
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              0,
+              1,
+              0,
+              3,
+              2,
+              3
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              7,
+              7,
+              7
+            ]
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              5,
+              4,
+              3,
+              2
+            ]
+          ],
+          "output": 1
+        }
+      ]
+    },
+    {
+      "id": "array_mode",
+      "prompt": "숫자 목록에서 빈도가 제일 높은 최빈 원소를 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              2,
+              3
+            ]
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              4,
+              1,
+              4,
+              1,
+              4
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              -2,
+              -2,
+              3
+            ]
+          ],
+          "output": -2
+        },
+        {
+          "args": [
+            [
+              9
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            [
+              3,
+              5,
+              3,
+              5
+            ]
+          ],
+          "output": 3
+        }
+      ]
+    },
+    {
+      "id": "prefix_sum",
+      "prompt": "배열 첫 원소부터 현재 위치까지의 누적합 배열을 만들어 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": [
+            1,
+            3,
+            6,
+            10
+          ]
+        },
+        {
+          "args": [
+            [
+              -1,
+              3,
+              -2,
+              5
+            ]
+          ],
+          "output": [
+            -1,
+            2,
+            0,
+            5
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": [
+            7
+          ]
+        },
+        {
+          "args": [
+            [
+              0,
+              0,
+              2
+            ]
+          ],
+          "output": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "args": [
+            [
+              5,
+              -5,
+              5
+            ]
+          ],
+          "output": [
+            5,
+            0,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two_sum",
+      "prompt": "배열의 서로 다른 두 위치 원소를 더해 target이 되는지 알려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              7,
+              11,
+              15
+            ],
+            9
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            [
+              3,
+              2,
+              4
+            ],
+            6
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            [
+              3,
+              3
+            ],
+            6
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            [
+              3
+            ],
+            6
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            7
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            [
+              -2,
+              5,
+              8
+            ],
+            3
+          ],
+          "output": true
+        }
+      ]
+    },
+    {
+      "id": "binary_search",
+      "prompt": "오름차순 배열에서 값 k가 처음 등장하는 인덱스를 이진탐색으로 찾아 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              3,
+              5,
+              7,
+              9
+            ],
+            5
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5,
+              7
+            ],
+            2
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [],
+            1
+          ],
+          "output": -1
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              4,
+              6
+            ],
+            4
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            [
+              -5,
+              0,
+              3
+            ],
+            -5
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            3
+          ],
+          "output": 2
+        }
+      ]
+    },
+    {
+      "id": "prime_list",
+      "prompt": "입력 정수 n 이하인 소수들을 모두 배열에 담아 돌려줘",
+      "tests": [
+        {
+          "args": [
+            10
+          ],
+          "output": [
+            2,
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "args": [
+            2
+          ],
+          "output": [
+            2
+          ]
+        },
+        {
+          "args": [
+            1
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            0
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            20
+          ],
+          "output": [
+            2,
+            3,
+            5,
+            7,
+            11,
+            13,
+            17,
+            19
+          ]
+        },
+        {
+          "args": [
+            7
+          ],
+          "output": [
+            2,
+            3,
+            5,
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palindrome",
+      "prompt": "주어진 텍스트가 앞뒤 대칭인 회문인지 판별해 줘",
+      "tests": [
+        {
+          "args": [
+            "racecar"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "hello"
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "가나가"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "abba"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "ab"
+          ],
+          "output": false
+        }
+      ]
+    },
+    {
+      "id": "brackets_valid",
+      "prompt": "문자열 속 괄호들이 올바르게 열리고 닫혔는지 확인해 줘",
+      "tests": [
+        {
+          "args": [
+            "({[]})"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "([)]"
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            "((("
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "a+(b*c)-[d]"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "}{"
+          ],
+          "output": false
+        }
+      ]
+    },
+    {
+      "id": "anagram",
+      "prompt": "두 단어가 글자 구성만 바꾼 애너그램 관계인지 확인해 줘",
+      "tests": [
+        {
+          "args": [
+            "listen",
+            "silent"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "hello",
+            "world"
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            "Dormitory",
+            "Dirty room"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "",
+            ""
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "abc",
+            "ab"
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            "rat",
+            "tar"
+          ],
+          "output": true
+        }
+      ]
+    },
+    {
+      "id": "edit_distance",
+      "prompt": "첫 문자열을 두 번째 문자열로 바꾸는 최소 편집 거리를 구해 줘",
+      "tests": [
+        {
+          "args": [
+            "kitten",
+            "sitting"
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            "flaw",
+            "lawn"
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            "",
+            "abc"
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            "same",
+            "same"
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            "ab",
+            "ba"
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            "a",
+            ""
+          ],
+          "output": 1
+        }
+      ]
+    },
+    {
+      "id": "vowel_count",
+      "prompt": "영어 문장 안에 들어 있는 모음 글자의 총개수를 세어 줘",
+      "tests": [
+        {
+          "args": [
+            "Hello World"
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            "rhythm"
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            "AEIOU"
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            "Jarvis AI"
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            "banana"
+          ],
+          "output": 3
+        }
+      ]
+    },
+    {
+      "id": "even_square_sum",
+      "prompt": "정수 배열에서 짝수만 추려 제곱한 값들의 총합을 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 20
+        },
+        {
+          "args": [
+            [
+              -2,
+              3,
+              6
+            ]
+          ],
+          "output": 40
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              0,
+              2
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              -4,
+              -2,
+              1
+            ]
+          ],
+          "output": 20
+        }
+      ]
+    },
+    {
+      "id": "pos_double_sum",
+      "prompt": "배열 속 양수 원소들을 두 배로 불린 다음 모두 합쳐 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              -3,
+              2,
+              4
+            ]
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            [
+              -5,
+              0
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ]
+          ],
+          "output": 18
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              10,
+              -2
+            ]
+          ],
+          "output": 20
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": 14
+        }
+      ]
+    },
+    {
+      "id": "unique_sort_asc",
+      "prompt": "목록의 중복 숫자를 지우고 작은 값부터 차례로 정렬해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              4,
+              1,
+              4,
+              2,
+              1
+            ]
+          ],
+          "output": [
+            1,
+            2,
+            4
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              3,
+              3,
+              3
+            ]
+          ],
+          "output": [
+            3
+          ]
+        },
+        {
+          "args": [
+            [
+              -1,
+              -5,
+              0,
+              -1
+            ]
+          ],
+          "output": [
+            -5,
+            -1,
+            0
+          ]
+        },
+        {
+          "args": [
+            [
+              9,
+              2,
+              7
+            ]
+          ],
+          "output": [
+            2,
+            7,
+            9
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              2
+            ]
+          ],
+          "output": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "norm_palindrome",
+      "prompt": "띄어쓰기와 대소문자 차이를 무시했을 때 회문인지 검사해 줘",
+      "tests": [
+        {
+          "args": [
+            "Race Car"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "Was it a ca"
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            "hello world"
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            "A Santa at NASA"
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            "Ab ba"
+          ],
+          "output": true
+        }
+      ]
+    },
+    {
+      "id": "reverse_words_hyphen",
+      "prompt": "문장을 소문자 단어로 나눈 뒤 역순으로 하이픈 연결해 줘",
+      "tests": [
+        {
+          "args": [
+            "  Hello   World  "
+          ],
+          "output": "world-hello"
+        },
+        {
+          "args": [
+            "One Two Three"
+          ],
+          "output": "three-two-one"
+        },
+        {
+          "args": [
+            "Single"
+          ],
+          "output": "single"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "Alpha BETA"
+          ],
+          "output": "beta-alpha"
+        },
+        {
+          "args": [
+            "Go Jarvis"
+          ],
+          "output": "jarvis-go"
+        }
+      ]
+    },
+    {
+      "id": "sp_pos_sum",
+      "prompt": "숫자 목록에서 0보다 큰 양수 값들만 합산해 알려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              -2,
+              3,
+              7,
+              -1
+            ]
+          ],
+          "output": 10
+        },
+        {
+          "args": [
+            [
+              -5,
+              0
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              4,
+              6
+            ]
+          ],
+          "output": 10
+        },
+        {
+          "args": [
+            [
+              1,
+              -1,
+              2
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              10
+            ]
+          ],
+          "output": 10
+        }
+      ]
+    },
+    {
+      "id": "sp_odd_square_sum",
+      "prompt": "정수 목록에서 홀수 값만 골라 제곱한 뒤 합계를 내 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              5
+            ]
+          ],
+          "output": 35
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              8
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -3,
+              2,
+              1
+            ]
+          ],
+          "output": 10
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": 49
+        },
+        {
+          "args": [
+            [
+              0,
+              -5,
+              2
+            ]
+          ],
+          "output": 25
+        }
+      ]
+    },
+    {
+      "id": "sp_neg_abs_max",
+      "prompt": "배열에서 음수만 추려 절댓값으로 바꾼 뒤 가장 큰 수를 찾아 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              -8,
+              -2,
+              15
+            ]
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            [
+              3,
+              5
+            ]
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              -1,
+              -4,
+              0
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              -12
+            ]
+          ],
+          "output": 12
+        },
+        {
+          "args": [
+            [
+              0,
+              2
+            ]
+          ],
+          "output": null
+        }
+      ]
+    },
+    {
+      "id": "sp_even_double_arr",
+      "prompt": "숫자 리스트에서 짝수 원소만 남겨 두 배로 만든 배열을 돌려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              4,
+              5
+            ]
+          ],
+          "output": [
+            4,
+            8
+          ]
+        },
+        {
+          "args": [
+            [
+              3,
+              7
+            ]
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              -4,
+              0,
+              3
+            ]
+          ],
+          "output": [
+            -8,
+            0
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              6,
+              8
+            ]
+          ],
+          "output": [
+            12,
+            16
+          ]
+        },
+        {
+          "args": [
+            [
+              -2
+            ]
+          ],
+          "output": [
+            -4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sp_uniq_sort_desc",
+      "prompt": "중복된 숫자를 한 번씩만 남기고 큰 순서대로 정렬한 배열을 구해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              5,
+              2,
+              1,
+              5
+            ]
+          ],
+          "output": [
+            5,
+            2,
+            1
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              4,
+              4
+            ]
+          ],
+          "output": [
+            4
+          ]
+        },
+        {
+          "args": [
+            [
+              -3,
+              0,
+              -3,
+              2
+            ]
+          ],
+          "output": [
+            2,
+            0,
+            -3
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              9,
+              3
+            ]
+          ],
+          "output": [
+            9,
+            3,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "output": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sp_top_k_desc",
+      "prompt": "정수 배열을 큰 값부터 정렬해 앞에서 k개만 잘라 돌려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              4,
+              1,
+              9,
+              2,
+              7
+            ],
+            2
+          ],
+          "output": [
+            9,
+            7
+          ]
+        },
+        {
+          "args": [
+            [
+              5,
+              3,
+              8
+            ],
+            1
+          ],
+          "output": [
+            8
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3
+            ],
+            0
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [],
+            2
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              -2,
+              -8,
+              -1
+            ],
+            2
+          ],
+          "output": [
+            -1,
+            -2
+          ]
+        },
+        {
+          "args": [
+            [
+              6,
+              6,
+              2
+            ],
+            2
+          ],
+          "output": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sp_prime_filter_sum",
+      "prompt": "숫자 배열 속 소수(prime)들만 골라 합산한 결과를 돌려줘",
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              4,
+              5,
+              9,
+              11
+            ]
+          ],
+          "output": 18
+        },
+        {
+          "args": [
+            [
+              1,
+              6,
+              8
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              -5,
+              2,
+              3
+            ]
+          ],
+          "output": 5
+        },
+        {
+          "args": [
+            [
+              7,
+              7,
+              4
+            ]
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            [
+              13,
+              15
+            ]
+          ],
+          "output": 13
+        }
+      ]
+    },
+    {
+      "id": "sp_prime_count_arr",
+      "prompt": "배열 원소 가운데 소수가 총 몇 개인지 세어 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              3,
+              5,
+              8,
+              10
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              0,
+              1,
+              4,
+              9
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              11,
+              13,
+              17
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              -3,
+              2
+            ]
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            [
+              6,
+              7,
+              8
+            ]
+          ],
+          "output": 1
+        }
+      ]
+    },
+    {
+      "id": "sp_sum_squares_2",
+      "prompt": "입력된 두 정수 각각의 제곱을 더해 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            2,
+            5
+          ],
+          "output": 29
+        },
+        {
+          "args": [
+            3,
+            -4
+          ],
+          "output": 25
+        },
+        {
+          "args": [
+            0,
+            0
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            -3,
+            -3
+          ],
+          "output": 18
+        },
+        {
+          "args": [
+            1,
+            7
+          ],
+          "output": 50
+        },
+        {
+          "args": [
+            8,
+            0
+          ],
+          "output": 64
+        }
+      ]
+    },
+    {
+      "id": "sp_trim_upper",
+      "prompt": "문장 양끝 여백을 잘라내고 알파벳을 전부 대문자로 바꿔 줘",
+      "tests": [
+        {
+          "args": [
+            "  hello  "
+          ],
+          "output": "HELLO"
+        },
+        {
+          "args": [
+            "  Jarvis AI "
+          ],
+          "output": "JARVIS AI"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "   "
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "abc def"
+          ],
+          "output": "ABC DEF"
+        },
+        {
+          "args": [
+            "  ok! "
+          ],
+          "output": "OK!"
+        }
+      ]
+    },
+    {
+      "id": "sp_trim_lower",
+      "prompt": "문장 앞뒤 빈칸을 지우고 모든 영문자를 소문자로 만들어 줘",
+      "tests": [
+        {
+          "args": [
+            "  HELLO  "
+          ],
+          "output": "hello"
+        },
+        {
+          "args": [
+            "  Jarvis AI "
+          ],
+          "output": "jarvis ai"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "   "
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "ABC DEF"
+          ],
+          "output": "abc def"
+        },
+        {
+          "args": [
+            "  OK! "
+          ],
+          "output": "ok!"
+        }
+      ]
+    },
+    {
+      "id": "sp_rev_words_space",
+      "prompt": "공백으로 구분된 단어들의 순서를 반대로 뒤집어 띄어쓰기로 이어 줘",
+      "tests": [
+        {
+          "args": [
+            "alpha beta gamma"
+          ],
+          "output": "gamma beta alpha"
+        },
+        {
+          "args": [
+            "  hi   there "
+          ],
+          "output": "there hi"
+        },
+        {
+          "args": [
+            "solo"
+          ],
+          "output": "solo"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "output": ""
+        },
+        {
+          "args": [
+            "1 2 3"
+          ],
+          "output": "3 2 1"
+        },
+        {
+          "args": [
+            "coding super ai"
+          ],
+          "output": "ai super coding"
+        }
+      ]
+    },
+    {
+      "id": "sp_uniq_len",
+      "prompt": "정수 리스트에 서로 다른 숫자가 몇 종류 있는지 개수를 구해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              3,
+              1,
+              3,
+              2,
+              1
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              8,
+              8,
+              8
+            ]
+          ],
+          "output": 1
+        },
+        {
+          "args": [
+            [
+              -2,
+              0,
+              2
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "output": 2
+        }
+      ]
+    },
+    {
+      "id": "sp_all_pos",
+      "prompt": "리스트 안의 모든 정수가 양수인지 검사해서 참·거짓을 반환해 줘",
+      "tests": [
+        {
+          "args": [
+            [
+              2,
+              5,
+              9
+            ]
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            [
+              2,
+              0,
+              5
+            ]
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "output": false
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            [
+              1
+            ]
+          ],
+          "output": true
+        },
+        {
+          "args": [
+            [
+              4,
+              -2,
+              7
+            ]
+          ],
+          "output": false
+        }
+      ]
+    },
+    {
+      "id": "novel_odd_double_sum",
+      "prompt": "배열에서 홀수 원소만 골라 두 배로 만든 뒤 모두 더한 합계를 구해줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ],
+          "output": 8
+        },
+        {
+          "args": [
+            [
+              -3,
+              2,
+              5
+            ]
+          ],
+          "output": 4
+        },
+        {
+          "args": [
+            [
+              2,
+              4,
+              6
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              7,
+              0
+            ]
+          ],
+          "output": 14
+        },
+        {
+          "args": [
+            [
+              1,
+              1,
+              2
+            ]
+          ],
+          "output": 4
+        }
+      ]
+    },
+    {
+      "id": "novel_pos_square_max",
+      "prompt": "배열에서 양수 원소들만 골라 제곱한 값 중 최댓값을 반환해줘",
+      "tests": [
+        {
+          "args": [
+            [
+              -10,
+              2,
+              4,
+              -1
+            ]
+          ],
+          "output": 16
+        },
+        {
+          "args": [
+            [
+              -5,
+              0
+            ]
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              3
+            ]
+          ],
+          "output": 9
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": null
+        },
+        {
+          "args": [
+            [
+              1,
+              5,
+              2
+            ]
+          ],
+          "output": 25
+        },
+        {
+          "args": [
+            [
+              0,
+              7,
+              -9
+            ]
+          ],
+          "output": 49
+        }
+      ]
+    },
+    {
+      "id": "novel_even_count",
+      "prompt": "정수 배열 안에 들어 있는 짝수 원소의 개수를 세어 반환해줘",
+      "tests": [
+        {
+          "args": [
+            [
+              1,
+              2,
+              4,
+              6,
+              7
+            ]
+          ],
+          "output": 3
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5
+            ]
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              0,
+              -2,
+              3
+            ]
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": 0
+        },
+        {
+          "args": [
+            [
+              2,
+              2
+            ]
+          ],
+          "output": 2
+        },
+        {
+          "args": [
+            [
+              -4,
+              -1,
+              8
+            ]
+          ],
+          "output": 2
+        }
+      ]
+    },
+    {
+      "id": "novel_neg_filter_rev",
+      "prompt": "배열에서 음수 원소만 남긴 뒤 순서를 거꾸로 뒤집은 배열을 반환해줘",
+      "tests": [
+        {
+          "args": [
+            [
+              -1,
+              2,
+              -3,
+              4,
+              -5
+            ]
+          ],
+          "output": [
+            -5,
+            -3,
+            -1
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              0
+            ]
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            []
+          ],
+          "output": []
+        },
+        {
+          "args": [
+            [
+              -2,
+              -8
+            ]
+          ],
+          "output": [
+            -8,
+            -2
+          ]
+        },
+        {
+          "args": [
+            [
+              5,
+              -4,
+              -1
+            ]
+          ],
+          "output": [
+            -1,
+            -4
+          ]
+        },
+        {
+          "args": [
+            [
+              0,
+              -7
+            ]
+          ],
+          "output": [
+            -7
+          ]
+        }
+      ]
+    }
+  ]
+}

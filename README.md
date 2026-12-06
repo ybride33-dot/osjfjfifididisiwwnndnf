@@ -1,2 +1,5 @@
-# osjfjfifididisiwwnndnf
-disksisoo
+# J.A.R.V.I.S
+
+현재 코딩 목표와 실행 가능한 평가 기준: [MILESTONE 1](milestone/README.md). 목표는 **아직 달성하지 못했습니다**. 50문제 예비 평가·양성/음성 대조·한계와 재현 방법을 함께 기록합니다.
+
+코드를 읽기 위한 첫 학습 노트: [파서·AST·가중치](milestone/READING.md). 기존 모델 가지치기는 의존성 확인 후 진행 중이며, 아직 코딩 실행 경로 하나로 통합되지 않았습니다.
