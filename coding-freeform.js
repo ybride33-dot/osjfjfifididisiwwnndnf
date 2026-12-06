@@ -2832,7 +2832,31 @@ function planOmegaArrayAlgorithms(prompt, examples, wantsPython){
   const p = String(prompt || '');
   if (/타입스크립트|typescript|c\+\+|\bcpp\b/i.test(p)) return null;
   let run, py, contract, complexity;
-  if (/(?:부분\s*배열|subarray)/i.test(p) && /(?:연속|subarray)/i.test(p) && /(?:합|sum)/i.test(p) && /(?:목표|target|\bk\b)/i.test(p) && /(?:개수|갯수|count)/i.test(p) && !/(?:서로\s*다른|distinct|나머지|modulo|배수|multiple|보다|이상|이하|초과|미만|at\s+least|at\s+most|greater|less)/i.test(p)) {
+  // Explicit array rotation only. Reject conflicting/in-place requirements rather than silently changing the contract.
+  if (/(?:배열|array)/i.test(p) && /(?:회전|rotate|rotation)/i.test(p) && /\bk\b/i.test(p)) {
+    const right=/(?:오른쪽|우측|right)/i.test(p), left=/(?:왼쪽|좌측|left)/i.test(p);
+    if (right===left || /(?:제자리|원본을?\s*(?:수정|변경)|입력을?\s*(?:직접|수정|변경)|in[ -]?place|대신|말고|아닌|instead|행렬|matrix|90\s*도|정렬된\s*배열|sorted\s*array|검색|search|인덱스|index|부동소수|소수점|fractional|\bk\s*=\s*[-+]?\d|뒤집|역순|reverse|부분\s*배열|subarray)/i.test(p))
+      return {ok:false,kind:'omega_example_conflict',reply:'⚠️ 배열 회전 방향이나 추가 조건을 확실히 구분할 수 없습니다. 왼쪽 또는 오른쪽과 입력 변경 여부를 명확히 알려 주세요.'};
+    if(right){
+      run = function solution(nums, k) {
+        const n = nums.length;
+        if (n === 0) return [];
+        const shift = ((k % n) + n) % n;
+        return nums.slice(n - shift).concat(nums.slice(0, n - shift));
+      };
+      py = `def solution(nums, k):\n    n = len(nums)\n    if not n:\n        return []\n    shift = k % n\n    return nums[n - shift:] + nums[:n - shift]`;
+    }else{
+      run = function solution(nums, k) {
+        const n = nums.length;
+        if (n === 0) return [];
+        const shift = ((k % n) + n) % n;
+        return nums.slice(shift).concat(nums.slice(0, shift));
+      };
+      py = `def solution(nums, k):\n    n = len(nums)\n    if not n:\n        return []\n    shift = k % n\n    return nums[shift:] + nums[:shift]`;
+    }
+    contract = `배열을 ${right?'오른쪽':'왼쪽'}으로 k칸 회전한 새 배열을 반환합니다. k는 정수이며 음수는 반대 방향입니다. 입력은 수정하지 않습니다.`;
+    complexity = '시간 O(n), 공간 O(n)';
+  } else if (/(?:부분\s*배열|subarray)/i.test(p) && /(?:연속|subarray)/i.test(p) && /(?:합|sum)/i.test(p) && /(?:목표|target|\bk\b)/i.test(p) && /(?:개수|갯수|count)/i.test(p) && !/(?:서로\s*다른|distinct|나머지|modulo|배수|multiple|보다|이상|이하|초과|미만|at\s+least|at\s+most|greater|less)/i.test(p)) {
     run = function solution(nums, target) {
       const counts = new Map([[0, 1]]);
       let sum = 0, answer = 0;
