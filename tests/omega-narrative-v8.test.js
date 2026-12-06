@@ -321,7 +321,7 @@ function evalGeneratedJS(jsCode, args){
   assert.ok(!/\beval\s*\(/.test(narSrc) && !/\bnew\s+Function\b/.test(narSrc), 'coding-narrative.js must be 100% Zero-eval');
 
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(swSrc.includes("const CV='jarvis-v4-single-131'"), 'sw.js CV must be jarvis-v4-single-131');
+  assert.ok(swSrc.includes("const CV='jarvis-v4-single-132'"), 'sw.js CV must be jarvis-v4-single-132');
   assert.ok(swSrc.includes("'./coding-narrative.js'"), 'sw.js must precache coding-narrative.js');
   assert.ok(!swSrc.includes('coding-narrative-weights.json'), 'sw.js must NEVER precache weights json');
 
@@ -330,7 +330,7 @@ function evalGeneratedJS(jsCode, args){
   assert.ok(workerSrc.indexOf('coding-mutant.js') > workerSrc.indexOf('coding-narrative.js'));
 
   const indexSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(indexSrc.includes("const JVS_VER='20.70'"), 'index.html JVS_VER must be 20.43');
+  assert.ok(indexSrc.includes("const JVS_VER='20.71'"), 'index.html JVS_VER must be 20.43');
   assert.ok(indexSrc.includes('<script src="coding-narrative.js"></script>'), 'index.html must load coding-narrative.js');
   console.log('  [PASS] 5. 4.80M Combined Brain Status, Zero-eval Audit, Worker & PWA Wiring Verified');
 
@@ -340,7 +340,7 @@ function evalGeneratedJS(jsCode, args){
   assert.ok(bStart > 0 && bEnd > bStart, 'index.html brain() boundary must remain intact');
   const brainStore = createMemStore();
   const brainCtx = vm.createContext({
-    JVS_VER: '20.70',
+    JVS_VER: '20.71',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: s => /평균|29/.test(s) ? 'TRAP_CALCULATOR_HIJACK' : null,

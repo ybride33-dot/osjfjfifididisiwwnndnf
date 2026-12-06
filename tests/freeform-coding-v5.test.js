@@ -167,7 +167,7 @@ function runCompiledJS(jsCode, args){
   const ctxFull = vm.createContext({
     console, Math, Date, JSON, Array, Object, Number, String, Boolean, RegExp, Set, Map, Promise,
     setTimeout, clearTimeout,
-    JVS_VER: '20.70',
+    JVS_VER: '20.71',
     S: { xp:100, perfLevel:1, selfHacks:0, facts:[], custom:{}, ws, wipes:0, restores:0, destroyed:0, evoLog:[], autonomy:true, hackLoop:false, perfMs:1.0, tickN:1, papersRead:0 },
     CTX: { topics:[], turn:1 },
     DOJO_CUR: null,

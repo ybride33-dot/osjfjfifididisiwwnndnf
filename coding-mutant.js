@@ -16,6 +16,9 @@ const AST_MOD = (typeof module !== 'undefined' && module.exports)
 const SYNTH_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-synthesizer.js')
   : root.JVSCodingSynthesizer;
+const DBG_MOD = (typeof module !== 'undefined' && module.exports)
+  ? require('./coding-debugger.js')
+  : root.JVSCodingDebugger;
 const ARCH_MOD = (typeof module !== 'undefined' && module.exports)
   ? require('./coding-architect.js')
   : root.JVSSingularityArchitect;
@@ -1521,6 +1524,23 @@ function detectRequestedLang(raw, prefs){
   return prefs && prefs.preferredLang ? prefs.preferredLang : 'javascript';
 }
 
+// Bounded repair for typed-AST drafts with explicit examples; never executes source strings.
+function repairCandidateWithExamples(draft, examples){
+  if(!draft||!draft.ok||draft.kind!=='omega_neural_symbolic'||!Array.isArray(draft.omegaTokens)||!DBG_MOD||!SYNTH_MOD||!AST_MOD)
+    return {status:'unsupported'};
+  if(!Array.isArray(examples)||examples.length<2||examples.length>8||SYNTH_MOD.validExamplesFormat(examples))return {status:'unsupported'};
+  try{if(JSON.stringify(examples).length>16000)return {status:'unsupported'};}catch(_){return {status:'unsupported'};}
+  const before=SYNTH_MOD.verifyAST(draft.omegaTokens,examples);
+  if(before.error)return {status:'failed',reason:before.error};
+  if(before.passed)return {status:'already_valid'};
+  const r=DBG_MOD.repairAST(draft.omegaTokens,examples,{maxCandidates:150,allowResynthesis:false});
+  if(!r||r.error||!r.repaired||r.alreadyCorrect||!Array.isArray(r.tokens))return {status:'failed',reason:(r&&r.error)||'제한된 AST 수정 후보를 찾지 못했습니다.'};
+  const parsed=AST_MOD.parseAST(r.tokens),verified=parsed.error?null:SYNTH_MOD.verifyAST(parsed,examples);
+  if(!verified||verified.error||!verified.passed)return {status:'failed',reason:'수정 후보가 제공된 예제를 통과하지 못했습니다.'};
+  const js=AST_MOD.compileToJS(parsed),py=FREE_MOD.compileOmegaToPython(parsed);
+  return {status:'repaired',draft:Object.assign({},draft,{code:js,jsCode:js,pyCode:py,language:'javascript',omegaTokens:parsed.tokens,ast:AST_MOD.formatAST(parsed),reply:'🔧 제한된 AST 수정\n· 제공 예제 '+examples.length+'개를 AST에서 확인했습니다. 생성된 코드는 별도 실행하지 않았으며 다른 입력의 정답은 보장하지 않습니다.\n\n```javascript\n'+js+'\n```'})};
+}
+
 async function solveMutant(rawText, options){
   const opts = options || {};
   const store = opts.store;
@@ -1722,6 +1742,14 @@ async function solveMutant(rawText, options){
     neuralSolver: mutantSolverAdapter
   });
 
+  // Shared bounded AST repair primitive used by the offline verifier. Only explicit examples and JS AST drafts qualify.
+  if (opts.exampleRepair !== false && reqLang === 'javascript' && raw.includes('|') && draft && draft.kind === 'omega_neural_symbolic') {
+    const extracted=FREE_MOD.extractPromptAndExamples(raw);
+    const attempt=repairCandidateWithExamples(draft,extracted.examples);
+    if(attempt.status==='repaired') draft=attempt.draft;
+    else if(attempt.status==='failed') return {ok:false,kind:'omega_example_conflict',reply:'⚠️ 제공 예제를 만족하는 코드를 제한된 AST 수정으로 찾지 못했습니다. '+attempt.reason};
+  }
+
   if (draft.expertReport) expertReport = draft.expertReport;
   if (draft.semVec) semVec = draft.semVec;
   if (draft.narrativeReport && draft.cleanPrompt) {
@@ -1895,6 +1923,7 @@ const api = {
   detectFollowUpIntent,
   applyFollowUpEdit,
   runUltronCritic,
+  repairCandidateWithExamples,
   loadDGM,
   stepSelfEvolution,
   rollbackSelfEvolution,

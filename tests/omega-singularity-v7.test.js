@@ -196,7 +196,7 @@ function localFetcher(urlStr){
   };
   const SObj = { custom: {}, ws: {}, xp: 0, perfLevel: 1, selfHacks: 0, perfMs: 1.0, facts: [], wipes: 0, destroyed: 0, restores: 0 };
   const ctx = vm.createContext({
-    JVS_VER: '20.70',
+    JVS_VER: '20.71',
     typoFix: x => x,
     detectLang: () => 'ko',
     singularCore: () => null,
