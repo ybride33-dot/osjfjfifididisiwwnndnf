@@ -1975,7 +1975,11 @@ function formatPolyAST(node){
 function compileOmegaNodePy(node, paramNames){
   if (!node) return 'None';
   const op = node.op;
-  const ch = (node.children || []).map(c => compileOmegaNodePy(c, paramNames));
+  const ch = (node.children || []).map(c => (c.type === 'fn1' || c.type === 'pred1') ? c.op : compileOmegaNodePy(c, paramNames));
+  // Never interpolate an unsupported child as the string 'null' in generated Python.
+  if (ch.some(x => x === null)) return null;
+  // Existing generic operators do not all implement nullable-child semantics; fail closed.
+  if ((node.children || []).some(c => c.nullable) && op !== 'SCAN_ARR') return null;
   if (op === 'ARG0') return paramNames[0] || 'a';
   if (op === 'ARG1') return paramNames[1] || 'b';
   if (op === 'ARG2') return paramNames[2] || 'c';
@@ -2013,6 +2017,11 @@ function compileOmegaNodePy(node, paramNames){
     IF_BOOL: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
     IF_ARR: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
     IF_STR: `(${ch[1]} if ${ch[0]} else ${ch[2]})`,
+    FIB: `_omega_fib(${ch[0]})`,
+    DIGIT_SUM: `sum(int(c) for c in str(abs(${ch[0]})))`,
+    ARR_PROD: `math.prod(${ch[0]})`,
+    ARR_SECOND_MAX: `(lambda v: v[1] if len(v) >= 2 else None)(sorted(set(${ch[0]}), reverse=True))`,
+    STR_ANAGRAM: `(_omega_anagram_key(${ch[0]}) == _omega_anagram_key(${ch[1]}))`,
     ARR_LEN: `len(${ch[0]})`, ARR_SUM: `sum(${ch[0]})`,
     ARR_MAX: `(max(${ch[0]}) if ${ch[0]} else 0)`, ARR_MIN: `(min(${ch[0]}) if ${ch[0]} else 0)`,
     ARR_FIRST: `(${ch[0]}[0] if ${ch[0]} else 0)`, ARR_LAST: `(${ch[0]}[-1] if ${ch[0]} else 0)`,
@@ -2031,18 +2040,24 @@ function compileOmegaNodePy(node, paramNames){
   if (op === 'LET_INT' || op === 'LET_INT_ARR') return `(lambda v0: ${ch[1]})(${ch[0]})`;
   if (op === 'ARR_MAP') {
     const fn = node.children[0].op;
-    const m = { FN_SQ:'x * x', FN_ABS:'abs(x)', FN_DBL:'x * 2', FN_NEG:'-x', FN_INC:'x + 1', FN_DEC:'x - 1', FN_CUBE:'x ** 3', FN_HALF:'int(x / 2)' }[fn] || 'x';
+    const m = { FN_SQ:'x * x', FN_ABS:'abs(x)', FN_DBL:'x * 2', FN_NEG:'-x', FN_INC:'x + 1', FN_DEC:'x - 1', FN_CUBE:'x ** 3', FN_HALF:'int(x / 2)' }[fn];
+    if (!m) return null;
     return `[${m} for x in ${ch[1]}]`;
   }
   if (op === 'ARR_FILTER') {
     const pr = node.children[0].op;
-    const p = { PRED_EVEN:'x % 2 == 0', PRED_ODD:'x % 2 != 0', PRED_POS:'x > 0', PRED_NEG:'x < 0', PRED_NONZERO:'x != 0', PRED_PRIME:'x >= 2 and all(x % d != 0 for d in range(2, int(x**0.5)+1))' }[pr] || 'True';
+    const p = { PRED_EVEN:'x % 2 == 0', PRED_ODD:'x % 2 != 0', PRED_POS:'x > 0', PRED_NEG:'x < 0', PRED_NONZERO:'x != 0', PRED_PRIME:'x >= 2 and all(x % d != 0 for d in range(2, int(x**0.5)+1))' }[pr];
+    if (!p) return null;
     return `[x for x in ${ch[1]} if ${p}]`;
   }
   if (op === 'ARR_COUNT_IF') {
     const pr = node.children[0].op;
-    const p = { PRED_EVEN:'x % 2 == 0', PRED_ODD:'x % 2 != 0', PRED_POS:'x > 0', PRED_NEG:'x < 0', PRED_NONZERO:'x != 0' }[pr] || 'True';
+    const p = { PRED_EVEN:'x % 2 == 0', PRED_ODD:'x % 2 != 0', PRED_POS:'x > 0', PRED_NEG:'x < 0', PRED_NONZERO:'x != 0' }[pr];
+    if (!p) return null;
     return `sum(1 for x in ${ch[1]} if ${p})`;
+  }
+  if (op === 'SCAN_ARR') {
+    return `_omega_scan(${ch[0]}, ${ch[1]}, lambda v0, v1: ${ch[2]})`;
   }
   if (op === 'FOLD_ARR') {
     return `functools.reduce(lambda v0, v1: ${ch[2]}, ${ch[0]}, ${ch[1]})`;
@@ -2068,7 +2083,8 @@ function compileOmegaToPython(tokensOrParsed){
     SIG_STR2_TO_STR:['a', 'b'], SIG_STR2_TO_BOOL:['a', 'b'], SIG_STR2_TO_INT:['a', 'b'],
     SIG_STR_INT_TO_STR:['s', 'n'], SIG_ARR_TO_STR:['arr'], SIG_STR_TO_ARR:['s']
   };
-  const params = paramMap[parsed.sig.name] || ['x'];
+  const params = paramMap[parsed.sig.name];
+  if (!params) return null;
   const expr = compileOmegaNodePy(parsed.root, params);
   if (!expr) return null;
   const needsMath = /\bmath\./.test(expr);
@@ -2077,9 +2093,21 @@ function compileOmegaToPython(tokensOrParsed){
   if (needsMath) head.push('import math');
   if (needsFunctools) head.push('import functools');
   if (head.length) head.push('');
+  if (expr.includes('_omega_fib(')) head.push('def _omega_fib(n):', '    if n < 0 or n > 45:', '        return None', '    a, b = 0, 1', '    for _ in range(n):', '        a, b = b, a + b', '    return a', '');
+  if (expr.includes('_omega_scan(')) head.push('def _omega_scan(values, initial, step):', '    if initial is None:', '        return []', '    out = []', '    acc = initial', '    for value in values:', '        acc = step(acc, value)', '        if acc is None:', '            return []', '        out.append(acc)', '    return out', '');
+  if (expr.includes('_omega_anagram_key(')) head.push('def _omega_anagram_key(s):', '    whitespace = "\\u0009\\u000a\\u000b\\u000c\\u000d\\u0020\\u00a0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"', '    return sorted(c for c in s.lower() if c not in whitespace)', '');
   head.push(`def solution(${params.join(', ')}):`);
   head.push(`    return ${expr}`);
   return head.join('\n');
+}
+
+// Explicit result for verification callers; legacy callers still receive null on failure.
+function compileOmegaToPythonChecked(tokens){
+  if (!AST_MOD) return {ok:false,error:'AST module unavailable'};
+  const parsed=AST_MOD.parseAST(Array.isArray(tokens)?tokens:(tokens && tokens.tokens));
+  if (!parsed || parsed.error) return {ok:false,error:(parsed && parsed.error)||'invalid AST'};
+  const code=compileOmegaToPython(parsed);
+  return code ? {ok:true,code} : {ok:false,error:'unsupported AST operation or nullable composition'};
 }
 
 /* ============================================================================
@@ -4409,6 +4437,7 @@ const api = {
   compilePolyProgramJS,
   compilePolyProgramPy,
   compileOmegaToPython,
+  compileOmegaToPythonChecked,
   synthesizePolyFromExamples,
   repairPolyWithExamples,
   planSemanticPolyProgram,

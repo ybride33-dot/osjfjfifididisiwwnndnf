@@ -198,18 +198,18 @@ async function runTests() {
   JVSWebAgent.executeStepOnDOM(extDoc, mockWin, { op: 'click', targetHint: '주문 제출' });
   assert.strictEqual(submitClicked, true, 'Click step must click external submit button');
 
-  console.log('=== [5] Security & Wiring Checks (Zero eval / v20.70 / SW 114) ===');
+  console.log('=== [5] Security & Wiring Checks (Zero eval / v20.71 / SW 114) ===');
   const agentSrc = fs.readFileSync(path.join(__dirname, '..', 'jarvis-web-agent.js'), 'utf8');
   assert(!/\beval\s*\(/.test(agentSrc), 'jarvis-web-agent.js must contain zero eval()');
   assert(!/\bnew\s+Function\s*\(/.test(agentSrc), 'jarvis-web-agent.js must contain zero new Function()');
 
   const indexSrc = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert(indexSrc.includes("const JVS_VER='20.70'"), 'index.html JVS_VER should be 20.70');
+  assert(indexSrc.includes("const JVS_VER='20.71'"), 'index.html JVS_VER should be 20.71');
   assert(indexSrc.includes('JVS_STAGE_FORM_SUBMIT'), 'index.html mountLiveStageCard must handle JVS_STAGE_FORM_SUBMIT');
   assert(indexSrc.includes('__jvsActivePilot'), 'index.html must wire __jvsActivePilot for in-place follow-up site control');
 
   const swSrc = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-  assert(swSrc.includes("const CV='jarvis-v4-single-131'"), 'sw.js CV should be jarvis-v4-single-131');
+  assert(swSrc.includes("const CV='jarvis-v4-single-132'"), 'sw.js CV should be jarvis-v4-single-132');
 
   console.log('✅ ALL J.A.R.V.I.S Web-Pilot v3 Live External Site DOM Control tests passed!');
 }

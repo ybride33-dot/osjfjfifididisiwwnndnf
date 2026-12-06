@@ -1,0 +1,7 @@
+'use strict';
+const assert=require('node:assert/strict'),cp=require('node:child_process');
+function audit(entry){const r=cp.spawnSync(process.execPath,['--expose-internals','tools/runtime-audit.js','--entry='+entry],{encoding:'utf8',timeout:20000,maxBuffer:10*1024*1024});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);}
+(async()=>{const worker=audit('coding-worker.js'),app=audit('index.html');for(const x of [worker,app]){assert.equal(x.parseErrors.length,0);assert(x.dynamic_calls.length>0);assert.equal(x.counts.total.files,x.counts.static_referenced.files+x.counts.no_static_reference.files);assert.equal(x.counts.total.lines,x.counts.static_referenced.lines+x.counts.no_static_reference.lines);assert(x.dynamic_trace.node_module_loads.includes('coding-mutant.js'));assert(x.dynamic_trace.model_fetches.includes('coding-mutant-weights.json'));}
+ for(const n of ['coding-mutant.js','coding-freeform.js','coding-debugger.js','coding-mutant-weights.json'])assert(worker.static_referenced.includes(n),n);
+ for(const n of ['coding-weights.json','instruction-weights.json','composer-weights.json','transformer-coding-weights.json']){assert(worker.no_static_reference.includes(n),n);assert(app.static_referenced.includes(n),n+' still referenced by app');}
+ assert(app.static_referenced.includes('coding-worker.js'));console.log('PASS syntactic dependency traversal and dynamic-loader probe; non-reference is not proof of dead code');})().catch(e=>{console.error(e);process.exitCode=1});
