@@ -1,0 +1,52 @@
+{
+  "success": true,
+  "controls": [
+    {
+      "id": "syntax-extra-brace",
+      "detected": true,
+      "repaired": true,
+      "hidden": true,
+      "patch": "parser_regeneration",
+      "before": {
+        "pass": false,
+        "reason": "Unexpected token '}'",
+        "type": "SyntaxError"
+      },
+      "reason": null
+    },
+    {
+      "id": "logical-operator",
+      "detected": true,
+      "repaired": true,
+      "hidden": true,
+      "patch": "op-mutate",
+      "before": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 5
+        },
+        "expected": 9
+      },
+      "reason": null
+    },
+    {
+      "id": "logical-square",
+      "detected": true,
+      "repaired": true,
+      "hidden": true,
+      "patch": "op-mutate",
+      "before": {
+        "pass": false,
+        "reason": "case 1",
+        "actual": {
+          "value": 6
+        },
+        "expected": 9
+      },
+      "reason": null
+    }
+  ],
+  "python_negative": "python_repair_unsupported",
+  "contradictory_negative": "no_candidate"
+}
