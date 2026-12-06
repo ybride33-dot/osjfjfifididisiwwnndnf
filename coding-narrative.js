@@ -581,7 +581,7 @@ function isLongNarrativeProblem(rawText){
   const t = String(rawText || '').trim();
   if (!t || t.length < 45) return false;
   // Never intercept explicit JARVIS system commands, persona toggles, pasted JS debug snippets, or custom HTML5 app requests
-  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹|오메가\s*(?:뮤턴트|싱귤래리티|리더|제네시스))/.test(t)) {
+  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|개념|진화|디버그|리팩토링)|울트론\s*모드|자비스\s*모드|시작하라@|자기해킹|오메가\s*(?:뮤턴트|싱귤래리티|리더|제네시스))/.test(t)) {
     return false;
   }
   if (/function\s+[A-Za-z_$][\w$]*\s*\(/.test(t) && /고쳐|버그|오류|디버그/.test(t)) return false;

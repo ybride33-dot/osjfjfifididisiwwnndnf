@@ -2747,7 +2747,7 @@ function detectNaturalCodingIntent(rawText){
   const t = String(rawText || '').trim();
   if (!t || t.length < 3) return null;
   // Never hijack explicit system / legacy test routes or phone hardware commands
-  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|초지능|개념|진화|디버그|리팩토링)|코드\s*자동완성|결과\s*비교)/.test(t)) {
+  if (/^(?:자비스\s*)?(?:코딩\s*(?:도움말|엔진|생성|실행|예제|시험|수업|심화|설계|대화|연습|트랜스포머|학습|요청|모델|오메가|개념|진화|디버그|리팩토링)|코드\s*자동완성|결과\s*비교)/.test(t)) {
     return null;
   }
   if (t.length < 70 && !t.includes('\n') && /손전등|진동|알람|타이머\s*\d|배터리|gps|현재\s*위치|수도|날씨|검색\s*:|기억해|잊어버려|스타크\s*모드|홀로그램|자기해킹|자율성장|특이점|포맷|워크스페이스/.test(t) && !/function\s|=>|코드|함수/.test(t)) {
